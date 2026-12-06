@@ -13,6 +13,8 @@
 - Mac: element actions are refused when something covers the element, when it's off screen, or when its id no longer
   names the same element in the same window.
 - `bench/`: a benchmark of screenshot-only against elements-first, on ten tasks.
+- iPhone, iPad and Apple Watch: a few hidden surprises, with hints in Settings › About (where a switch turns them off).
+  They only change what your device shows; the Mac never sees them.
 
 ## 0.6.0
 

@@ -76,11 +76,11 @@ Build complete
 
 <section class="wrap split" id="ai">
   <div><h2>Let Claude use your Mac, on your terms</h2>
-  <p>AI apps on the same Mac, such as Claude Code, can see the screen through Open0 and, if you allow it, use the mouse, keyboard and clipboard. It speaks the Model Context Protocol, so one command connects it.</p>
+  <p>AI apps on the same Mac, such as Claude Code, can see the screen through Open0 and, if you allow it, use the mouse, keyboard and clipboard. In Claude Code, add the <a href="https://github.com/open0dev/claude-plugin">Open0 plugin</a>. Any other app that speaks the Model Context Protocol can run <code>/Applications/Open0.app/Contents/MacOS/open0-host mcp</code> as a local server.</p>
   <p>It's off until you turn it on. You approve each app on the Mac, a bar shows while one is working, and Stop or ⌃⌥⌘. ends it at once. Moving the mouse pauses it. Password fields, the lock screen and password managers stay off-limits, and everything goes in the connection log. Needs the GitHub version of Open0.</p></div>
-  <div class="term" role="img" aria-label="Illustration: connecting Claude Code to Open0 in Terminal"><div class="tl"><i></i><i></i><i></i></div><pre aria-hidden="true"><u>studio</u> ~ % claude mcp add open0 -- \
-    /Applications/Open0.app/Contents/MacOS/open0-host mcp
-<u>studio</u> ~ % claude
+  <div class="term" role="img" aria-label="Illustration: adding the Open0 plugin in Claude Code"><div class="tl"><i></i><i></i><i></i></div><pre aria-hidden="true"><u>studio</u> ~ % claude
+&gt; /plugin marketplace add open0dev/claude-plugin
+&gt; /plugin install open0@open0
 &gt; take a screenshot and tidy up my Desktop<em></em></pre></div>
 </section>
 

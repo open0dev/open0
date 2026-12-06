@@ -3634,6 +3634,46 @@
         }
       }
     },
+    "All quiet.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Alles ruhig."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Todo tranquilo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tout est calme."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tutto tranquillo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "静かです。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tudo calmo."
+          }
+        }
+      }
+    },
     "Allow": {
       "localizations": {
         "de": {
@@ -12926,6 +12966,46 @@
         }
       }
     },
+    "Hidden in Open0": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Versteckt in Open0"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Escondido en Open0"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Caché dans Open0"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nascosto in Open0"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 に隠されたもの"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Escondido no Open0"
+          }
+        }
+      }
+    },
     "Hide": {
       "localizations": {
         "de": {
@@ -13282,6 +13362,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mantenha o botão pressionado até clicar novamente"
+          }
+        }
+      }
+    },
+    "In a session, spread five fingers over the Mac. Read the name again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Spreize in einer Sitzung fünf Finger über dem Mac. Lies den Namen noch einmal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "En una sesión, separa cinco dedos sobre el Mac. Vuelve a leer el nombre."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pendant une session, écartez cinq doigts sur le Mac. Relisez le nom."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "In una sessione, allarga cinque dita sul Mac. Rileggi il nome."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "セッション中に、Mac の画面の上で5本の指を広げてみてください。名前をもう一度読んでみて。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Numa sessão, abra cinco dedos sobre o Mac. Leia o nome de novo."
           }
         }
       }
@@ -16692,6 +16812,46 @@
         }
       }
     },
+    "No one is connected, so your Macs are having a nap.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Niemand ist verbunden, also machen deine Macs ein Nickerchen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No hay nadie conectado, así que tus Mac se están echando una siesta."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Personne n’est connecté, vos Mac font la sieste."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nessuno è connesso, quindi i tuoi Mac fanno un pisolino."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "誰も接続していないので、Mac はお昼寝中です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ninguém está conectado, então seus Macs estão tirando um cochilo."
+          }
+        }
+      }
+    },
     "No one is connected.": {
       "localizations": {
         "de": {
@@ -17888,6 +18048,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ativado"
+          }
+        }
+      }
+    },
+    "On Apple Watch, hold the stop button when no one is connected.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Halte auf der Apple Watch die Stopp-Taste, wenn niemand verbunden ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "En el Apple Watch, mantén pulsado el botón de detener cuando no haya nadie conectado."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sur l’Apple Watch, maintenez le bouton d’arrêt quand personne n’est connecté."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Su Apple Watch, tieni premuto il pulsante di stop quando nessuno è connesso."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "誰も接続していないとき、Apple Watch で停止ボタンを長押ししてみてください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No Apple Watch, segure o botão de parar quando ninguém estiver conectado."
           }
         }
       }
@@ -27978,6 +28178,46 @@
         }
       }
     },
+    "Surprises": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Überraschungen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sorpresas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Surprises"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sorprese"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "サプライズ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Surpresas"
+          }
+        }
+      }
+    },
     "Suspend (Control-Z)": {
       "localizations": {
         "de": {
@@ -30664,6 +30904,46 @@
         }
       }
     },
+    "They only change what this device shows. The Mac never sees them.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sie ändern nur, was dieses Gerät zeigt. Der Mac sieht sie nie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solo cambian lo que muestra este dispositivo. El Mac nunca las ve."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Elles ne changent que ce qu’affiche cet appareil. Le Mac ne les voit jamais."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cambiano solo ciò che mostra questo dispositivo. Il Mac non le vede mai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このデバイスの表示が変わるだけです。Mac には一切見えません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Só mudam o que este dispositivo mostra. O Mac nunca as vê."
+          }
+        }
+      }
+    },
     "They open Open0, choose Get Help and send you a link. You see their screen; you can't touch it.": {
       "localizations": {
         "de": {
@@ -31460,6 +31740,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Esta solicitação terminou."
+          }
+        }
+      }
+    },
+    "Three fingers remember an old code: ↑ ↑ ↓ ↓ ← →. Do it again to undo it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Drei Finger kennen einen alten Code: ↑ ↑ ↓ ↓ ← →. Noch einmal, und es ist wieder aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tres dedos recuerdan un viejo código: ↑ ↑ ↓ ↓ ← →. Repítelo para deshacerlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Trois doigts se souviennent d’un vieux code : ↑ ↑ ↓ ↓ ← →. Recommencez pour l’annuler."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tre dita ricordano un vecchio codice: ↑ ↑ ↓ ↓ ← →. Ripetilo per annullarlo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "3本の指は昔のコードを覚えています：↑ ↑ ↓ ↓ ← →。もう一度で元に戻ります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Três dedos lembram um código antigo: ↑ ↑ ↓ ↓ ← →. Repita para desfazer."
           }
         }
       }
