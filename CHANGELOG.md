@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Security: SECURITY.md explains Open0's post-quantum protection. The Mac's pairing window and `open0-host` say to treat a pairing link like a password, and the Mac checks at start that its Tailcat key keeps its pre-shared key.
 - Mac: AI apps see less and miss less. New tools: `elements` lists the front window's controls and text (password
   fields without their values), `press` and `set_value` act on them by id without moving the pointer, `read_text`
   reads text on screen on the Mac, and `wait_for` waits for text or a still screen. `click`, `type` and `scroll` take an

@@ -132,6 +132,9 @@ server.onEvent = { event in
         }
         print(QRCode.terminal(info.url) ?? "")
         print(info.url + "\n")
+        if info.kind == .tailcat {
+            print("Treat this link like a password: scan the code in person, or send it only in an end-to-end encrypted chat such as Messages.\n")
+        }
     case .pairingRequested(let r):
         pendingPairing.set(r)
         print("\n\(r.name) wants to pair. Code: \(r.code)\nType y + Return only if that device shows the same code; n to refuse.")
