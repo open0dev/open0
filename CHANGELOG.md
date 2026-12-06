@@ -1,7 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.6.1
 
+- iPhone, iPad and Mac: sessions over Tailcat no longer end after a few seconds with "The connection was lost." The status lights and answering for your Macs now share the session's connection to the Mac instead of opening their own.
 - iPhone, iPad and Apple Watch: a few hidden surprises, with hints in Settings › About (where a switch turns them off).
   They only change what your device shows; the Mac never sees them.
 
