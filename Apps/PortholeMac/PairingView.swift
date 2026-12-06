@@ -122,6 +122,7 @@ struct PairingView: View {
 
         if info.kind == .tailcat {
             footnote(String(localized: "Single use. Devices you don't use for \(daysText) are removed automatically. You can remove one any time in Settings › Devices."))
+            footnote(String(localized: "Treat this link like a password: scan the code in person, or send it only in an end-to-end encrypted chat such as Messages."))
         } else {
             footnote(String(localized: "This link holds no secret, so it can't grant access. Only your tailnet policy can."))
         }

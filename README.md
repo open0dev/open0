@@ -156,7 +156,9 @@ On **iPhone or iPad**, get it from the [App Store](https://apps.apple.com/app/id
 **2. Connect.** Pick one:
 
 - **Tailscale on both devices:** tap **+**, choose *On my tailnet* and type the Mac's name. That's all.
+  Tailscale 1.106 or later on both adds post-quantum encryption.
 - **No Tailscale:** choose **Add a Device…** on the Mac and scan the code with **+ › Scan code**.
+  If you send the link instead, use an end-to-end encrypted chat such as Messages.
   Check that both show the same 4-digit code, then allow it on the Mac.
 
 <div align="center">

@@ -32104,6 +32104,46 @@
         }
       }
     },
+    "Treat this link like a password: scan the code in person, or send it only in an end-to-end encrypted chat such as Messages.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Behandle diesen Link wie ein Passwort: Scanne den Code vor Ort oder sende ihn nur in einem Ende-zu-Ende-verschlüsselten Chat wie Nachrichten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Trata este enlace como una contraseña: escanea el código en persona o envíalo solo por un chat con cifrado de extremo a extremo, como Mensajes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Traitez ce lien comme un mot de passe : scannez le code en personne, ou envoyez-le uniquement dans une messagerie chiffrée de bout en bout comme Messages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tratta questo link come una password: scansiona il codice di persona o invialo solo in una chat crittografata end-to-end come Messaggi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このリンクはパスワードと同じように扱ってください。コードは対面でスキャンするか、「メッセージ」などのエンドツーエンド暗号化されたチャットでのみ送信してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Trate este link como uma senha: escaneie o código pessoalmente ou envie-o só por um chat com criptografia de ponta a ponta, como o Mensagens."
+          }
+        }
+      }
+    },
     "True black, easy on OLED screens and batteries. Always dark.": {
       "localizations": {
         "de": {

@@ -113,3 +113,26 @@ final class HardeningTests: XCTestCase {
         XCTAssertEqual(beta?.download.absoluteString, "https://github.com/open0dev/open0/releases/download/v0.5.0-rc1/Open0-0.5.0-rc1-mac.zip")
     }
 }
+
+final class PostQuantumTests: XCTestCase {
+    /// Every Tailcat identity the Mac makes carries a real pre-shared key: it's what keeps recorded sessions safe
+    /// from a future quantum computer (SECURITY.md, "Post-quantum").
+    func testNewIdentitiesHavePresharedKeys() throws {
+        for _ in 0..<5 { XCTAssertTrue(PostQuantum.hasPresharedKey(try Identity.generate())) }
+    }
+
+    func testSavedIdentityKeepsItsPresharedKey() throws {
+        let identity = try Identity.generate()
+        let reloaded = try Identity(json: identity.json)
+        XCTAssertTrue(PostQuantum.hasPresharedKey(reloaded))
+    }
+
+    func testAllZeroKeyIsCaught() throws {
+        let identity = try Identity.generate()
+        var keys = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(identity.json.utf8)) as? [String: String])
+        keys["preshared_key"] = "psk:" + String(repeating: "0", count: 64)
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: keys), as: UTF8.self)
+        guard let zero = try? Identity(json: json) else { return }     // TailcatKit may refuse it outright, which is fine
+        XCTAssertFalse(PostQuantum.hasPresharedKey(zero))
+    }
+}
