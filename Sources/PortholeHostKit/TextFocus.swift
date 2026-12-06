@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Says whether a click from the client landed in something to type in. Only that yes or no
-// leaves the Mac, never what the field is or holds. Needs Accessibility, so a sandboxed host can't.
+// leaves the Mac, never what the field is or holds. Uses Accessibility where it can; a sandboxed host (the Mac App
+// Store build) can't read other apps, so it goes by the pointer's shape instead.
 
 import AppKit
 import ApplicationServices
@@ -47,7 +48,13 @@ final class TextFocus: @unchecked Sendable {
 
     private func check(_ point: CGPoint) -> Bool? {
         if LockScreen.isLocked { onChange?(true); return true }      // the password box
-        guard Self.available else { return nil }
+        guard Self.available else {
+            // An I-beam under the pointer after a click means text. It can also be text that can only be selected,
+            // so this only ever opens the keyboard: closing it on any other shape would close it after a Send button.
+            guard let now = NSCursor.currentSystem, Self.isIBeam(hotSpot: now.hotSpot, size: now.image.size) else { return nil }
+            onChange?(true)
+            return true
+        }
         let system = AXUIElementCreateSystemWide()
         AXUIElementSetMessagingTimeout(system, 0.4)
         guard let element = Self.element(system, kAXFocusedUIElementAttribute) else {
@@ -69,6 +76,17 @@ final class TextFocus: @unchecked Sendable {
         let result = Self.typing(found)
         if let result { onChange?(result) }
         return result
+    }
+
+    /// Whether a pointer is the text I-beam, at any pointer size (Accessibility › Display can enlarge it).
+    static func isIBeam(hotSpot: CGPoint, size: CGSize) -> Bool {
+        [NSCursor.iBeam, NSCursor.iBeamCursorForVerticalLayout].contains { beam in
+            let s = beam.image.size
+            guard s.width > 0, s.height > 0, size.width > 0 else { return false }
+            let scale = size.width / s.width
+            return abs(size.height - s.height * scale) < 0.75
+                && abs(hotSpot.x - beam.hotSpot.x * scale) < 0.75 && abs(hotSpot.y - beam.hotSpot.y * scale) < 0.75
+        }
     }
 
     private static func value(_ e: AXUIElement, _ name: String) -> CFTypeRef? {
