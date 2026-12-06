@@ -91,9 +91,49 @@ final class CometTrail {
     }
 }
 
-/// Watches touches without taking part: it never wins, and no other gesture can stop it.
+/// Five fingers spreading apart. Pure, so it can be tested without touches.
+struct FiveSpread {
+    static let fingers = 5
+    /// How much wider the hand must open than when the fifth finger landed.
+    static let growth: CGFloat = 1.4
+
+    private var start: CGFloat?
+    /// True once per touch sequence, after it fired.
+    private(set) var fired = false
+
+    /// The mean distance of the points from their middle.
+    static func spread(of points: [CGPoint]) -> CGFloat {
+        guard !points.isEmpty else { return 0 }
+        let n = CGFloat(points.count)
+        let mid = CGPoint(x: points.map(\.x).reduce(0, +) / n, y: points.map(\.y).reduce(0, +) / n)
+        return points.map { hypot($0.x - mid.x, $0.y - mid.y) }.reduce(0, +) / n
+    }
+
+    enum Step: Equatable { case none, landed, fire }
+
+    /// Feed the fingers that are down now. `.landed` when the fifth arrives, `.fire` once when they have spread.
+    mutating func update(_ points: [CGPoint]) -> Step {
+        guard points.count >= Self.fingers else { start = nil; return .none }
+        let s = Self.spread(of: points)
+        guard let start else { self.start = max(s, 1); return .landed }
+        guard !fired, s >= start * Self.growth else { return .none }
+        fired = true
+        return .fire
+    }
+
+    /// Every finger is up: start again.
+    mutating func reset() { start = nil; fired = false }
+}
+
+/// Watches touches without taking part: it never wins, and no other gesture can stop it. It sees every finger, so the
+/// five-finger spread works whichever gesture took the touches first.
 final class TouchWatcher: UIGestureRecognizer {
     var onTouch: ((CGPoint?) -> Void)?
+    /// The fifth finger landed: remember the picture as it is.
+    var onFiveLanded: (() -> Void)?
+    /// Five fingers spread apart.
+    var onFiveSpread: (() -> Void)?
+    private(set) var five = FiveSpread()
 
     override init(target: Any?, action: Selector?) {
         super.init(target: target, action: action)
@@ -105,20 +145,29 @@ final class TouchWatcher: UIGestureRecognizer {
     override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
     override func canBePrevented(by preventingGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { report(touches) }
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { report(touches) }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) { report(touches, event) }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { report(touches, event) }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { finish(event) }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { finish(event) }
 
-    private func report(_ touches: Set<UITouch>) {
-        guard let t = touches.first(where: { $0.type == .direct }), let view else { return }
-        onTouch?(t.location(in: view))
+    private func down(_ event: UIEvent) -> [UITouch] {
+        (event.allTouches ?? []).filter { $0.type == .direct && $0.phase != .ended && $0.phase != .cancelled }
+    }
+
+    private func report(_ touches: Set<UITouch>, _ event: UIEvent) {
+        guard let view else { return }
+        if let t = touches.first(where: { $0.type == .direct }) { onTouch?(t.location(in: view)) }
+        switch five.update(down(event).map { $0.location(in: view) }) {
+        case .landed: onFiveLanded?()
+        case .fire: onFiveSpread?()
+        case .none: break
+        }
     }
 
     private func finish(_ event: UIEvent) {
-        let still = event.allTouches?.contains { $0.phase != .ended && $0.phase != .cancelled } ?? false
-        guard !still else { return }
+        guard down(event).isEmpty else { return }
         onTouch?(nil)
+        five.reset()
         state = .failed     // resets for the next touch
     }
 }
