@@ -75,7 +75,7 @@ extension HostsModel {
                         do {
                             let s = try await withTimeout(.seconds(12)) { try await Connector.connect(h, probeOnly: true, timeout: .seconds(8)) }
                             s.channel.close()
-                            if let c = s.tailcatClient { await c.close() }
+                            if let c = s.tailcatClient { await TailcatClients.shared.release(c) }
                             return (h, .success(s.authOK))
                         } catch {
                             return (h, .failure(error))

@@ -127,7 +127,7 @@ final class SessionModel: ObservableObject {
                 waitingForApproval = false
                 if Task.isCancelled {
                     s.channel.close()
-                    if let c = s.tailcatClient { await c.close() }
+                    if let c = s.tailcatClient { await TailcatClients.shared.release(c) }
                     return
                 }
                 session = s
@@ -191,7 +191,7 @@ final class SessionModel: ObservableObject {
         extras.end()
         if let s = session {
             s.channel.close()
-            if let client = s.tailcatClient { Task { await client.close() } }
+            if let client = s.tailcatClient { Task { await TailcatClients.shared.release(client) } }
         }
         session = nil
     }
