@@ -1,0 +1,60 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    paths: ['Windows/**', 'scripts/bootstrap.sh', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['Windows/**', 'scripts/bootstrap.sh', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+jobs:
+  helper:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: Windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          go version
+          gcc --version | Select-Object -First 1
+          rustup show active-toolchain
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Format and lint
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Protocol, engine and wrapper tests
+        run: cargo test --workspace
+      - name: Build libtailcat.dll
+        run: ./scripts/build-dll.ps1
+      - name: Build the app
+        run: cargo build --release -p open0-helper
+      # The real DLL over real relays: a server starts, and Get Help pairs, connects and ends.
+      - name: Tailcat end to end
+        run: |
+          $env:TAILCAT_LIB = (Resolve-Path target/release/libtailcat.dll).Path
+          cargo test -p open0-tailcat --test real -- --ignored
+          cargo test -p open0-host --test real_tailcat -- --ignored --nocapture
+      # SendInput on the runner's desktop: pointer, keys, Command as Ctrl, releaseAll.
+      - name: Input on the desktop
+        run: cargo test --release -p open0-helper -- --ignored --nocapture
+      - name: Installer
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc /DBuildDir=..\target\release installer\open0.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc failed" }
+      # Unsigned until code signing is set up (docs/WINDOWS.md).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Open0-Setup-unsigned
+          path: Windows/installer/Output/*.exe
+          retention-days: 14
