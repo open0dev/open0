@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- iPhone and iPad: the session controls stay readable over light windows on the Mac; before, the glass turned white and some buttons seemed to vanish.
+- Mac App Store version: clicking a text box from the iPhone or iPad opens their keyboard. That version can't read other apps, so it goes by the pointer: the text pointer after a click opens the keyboard.
+
 ## 0.6.1
 
 - iPhone, iPad and Mac: sessions over Tailcat no longer end after a few seconds with "The connection was lost." The status lights and answering for your Macs now share the session's connection to the Mac instead of opening their own.
