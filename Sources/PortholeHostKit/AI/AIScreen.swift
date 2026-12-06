@@ -177,8 +177,16 @@ enum AIGuard {
         return top == pid ? nil : "Something covers that element. Bring its window to the front, then call elements again."
     }
 
-    /// The process that owns the frontmost window under a global point.
+    /// The process a click at a global point would reach. Asks Accessibility first, which hit-tests like a click does:
+    /// it passes through the clear parts of overlays such as the Dock's, whose window spans the whole screen.
+    /// Falls back to the frontmost window there, which is stricter.
     static func windowOwner(at point: CGPoint) -> pid_t? {
+        var hit: AXUIElement?
+        var pid: pid_t = 0
+        if AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit) == .success,
+           let hit, AXUIElementGetPid(hit, &pid) == .success, pid > 0 {
+            return pid
+        }
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
                 as? [[String: Any]] else { return nil }
         for w in list {
