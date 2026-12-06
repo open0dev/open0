@@ -1,0 +1,59 @@
+{
+  "_comment": "SPDX-License-Identifier: Apache-2.0. Ten tasks for bench/run.py. {fixtures} is the copied fixtures folder, {tomorrow} is tomorrow's date (YYYY-MM-DD). A task passes when check exits 0; answer tasks also need expect in the final reply.",
+  "tasks": [
+    {
+      "id": "textedit-replace",
+      "prompt": "In TextEdit, open {fixtures}/note.txt, replace every \"draft\" with \"final\", and save it.",
+      "check": "! grep -q draft {fixtures}/note.txt && grep -q final {fixtures}/note.txt"
+    },
+    {
+      "id": "settings-read",
+      "prompt": "In System Settings, find after how long the screen saver starts, and tell me. Don't change anything.",
+      "expect_command": "defaults -currentHost read com.apple.screensaver idleTime 2>/dev/null | awk '{ if ($1 == 0) print \"never\"; else print int($1/60) }'",
+      "check": "true"
+    },
+    {
+      "id": "finder-move",
+      "prompt": "In Finder, make a folder named bench-out on the Desktop and move a.txt, b.txt and c.txt from {fixtures} into it.",
+      "check": "test -f ~/Desktop/bench-out/a.txt && test -f ~/Desktop/bench-out/b.txt && test -f ~/Desktop/bench-out/c.txt && ! test -e {fixtures}/a.txt"
+    },
+    {
+      "id": "safari-form",
+      "prompt": "In Safari, open file://{fixtures}/form.html, fill in the name \"Ada Lovelace\" and the city \"London\", and submit the form.",
+      "check": "osascript -e 'tell application \"Safari\" to get URL of front document' | grep -q 'name=Ada' && osascript -e 'tell application \"Safari\" to get URL of front document' | grep -q 'city=London'"
+    },
+    {
+      "id": "notes-checklist",
+      "prompt": "In Notes, make a new note titled \"Bench list\" with a checklist of three items: milk, eggs, bread.",
+      "check": "osascript -e 'tell application \"Notes\" to get body of (first note whose name is \"Bench list\")' | grep -qi milk"
+    },
+    {
+      "id": "calendar-event",
+      "prompt": "In Calendar, add an event tomorrow from 10:00 to 11:00 called \"Bench\".",
+      "check": "osascript bench/checks/calendar.applescript {tomorrow}"
+    },
+    {
+      "id": "preview-pdf",
+      "prompt": "In Preview, open {fixtures}/report.pdf and tell me the title on page 3.",
+      "expect": "Quarterly Harbor Survey",
+      "check": "true"
+    },
+    {
+      "id": "vscode-edit",
+      "prompt": "In Visual Studio Code, open {fixtures}/app.js, change the line `const retries = 3;` to `const retries = 5;`, and save.",
+      "check": "grep -q 'const retries = 5;' {fixtures}/app.js && ! grep -q 'const retries = 3;' {fixtures}/app.js"
+    },
+    {
+      "id": "numbers-sum",
+      "prompt": "Open {fixtures}/sales.csv in Numbers and tell me the total of the Amount column.",
+      "expect": "1234.5",
+      "check": "true"
+    },
+    {
+      "id": "mail-draft",
+      "prompt": "In Mail, reply to the message with the subject \"Bench question\" saying \"Yes, Thursday works.\" Save it as a draft. Don't send it.",
+      "needs": "A Mail account with no server (offline) holding a message with the subject \"Bench question\". Skipped when there is none.",
+      "check": "osascript -e 'tell application \"Mail\" to count (messages of drafts mailbox whose subject contains \"Bench question\")' | grep -qv '^0$'"
+    }
+  ]
+}

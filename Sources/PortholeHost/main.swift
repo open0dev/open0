@@ -25,6 +25,7 @@ usage: open0-host mcp            relay for AI apps (MCP over stdio) to the runni
   --ai on|off                   let AI apps on this Mac see the screen through `open0-host mcp` (default off)
   --ai-control on|off           also let them use the mouse and keyboard (default off)
   --ai-clipboard on|off         also let them read and write the clipboard (default off)
+  --ai-confirm-buttons on|off   ask before an AI presses Send, Buy, Delete and the like (default on)
   --ask-on NAME                 also ask this device (paired or tailnet) when the Mac needs an answer
   --dont-ask-on NAME            take that back
 
@@ -79,6 +80,7 @@ while let arg = it.next() {
     case "--ai": settings.ai.enabled = next { ["on": true, "off": false][$0] }
     case "--ai-control": settings.ai.allowControl = next { ["on": true, "off": false][$0] }
     case "--ai-clipboard": settings.ai.allowClipboard = next { ["on": true, "off": false][$0] }
+    case "--ai-confirm-buttons": settings.ai.confirmButtons = next { ["on": true, "off": false][$0] }
     case "--bitrate": settings.bitrateMbps = next { Int($0).flatMap { $0 > 0 ? $0 : nil } }
     case "--fps": settings.fps = next { Int($0).flatMap { (1...120).contains($0) ? $0 : nil } }
     case "--max-width": settings.maxWidth = next { Int($0).flatMap { $0 >= 320 ? $0 : nil } }
@@ -149,7 +151,8 @@ server.onEvent = { event in
     case .aiAction(let name, let what): print("  AI: \(name) \(what)")
     case .aiAsked(let q):
         pendingQuestion.set(q)
-        print("\n\(q.peer.name) asks: \(q.text)\nType y + Return for yes, n for no.")
+        print(q.byOpen0 ? "\n\(q.text)\nType y + Return to let it, n to refuse."
+              : "\n\(q.peer.name) asks: \(q.text)\nType y + Return for yes, n for no.")
     case .approvalAnswered(let r, let by, let allow):
         print("  \(by) answered \(allow ? "yes" : "no") (\(r.kind.rawValue) from \(r.from))")
     case .approvalClosed: break
@@ -177,6 +180,9 @@ if snap.tailcatActive {
 }
 if snap.aiListening {
     print("✓ AI: apps on this Mac can connect with `open0-host mcp`" + (snap.settings.ai.allowControl ? " and may ask to use the mouse and keyboard" : " (seeing only)"))
+    if snap.settings.ai.allowControl, !snap.settings.ai.confirmButtons {
+        print("! AI: buttons such as Send or Delete are pressed without asking you (--ai-confirm-buttons on to ask)")
+    }
 }
 if pairAtStart || (snap.tailcatActive && snap.devices.isEmpty) {
     _ = try? await server.openPairing()

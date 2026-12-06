@@ -141,17 +141,19 @@ struct AIQuestionView: View {
         VStack(spacing: 14) {
             Image(systemName: "questionmark.bubble").font(.system(size: 30)).foregroundStyle(.orange)
                 .accessibilityHidden(true)
-            Text("\(question.peer.name) asks").font(.headline)
+            Text(question.byOpen0 ? "Open0 checks first" : "\(question.peer.name) asks").font(.headline)
             Text(verbatim: question.text)
                 .font(.body).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 .padding(10).frame(maxWidth: .infinity)
                 .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 8))
-            Text("These are the app's own words. Answer only if you know what it's about; no answer counts as No.")
+            Text(question.byOpen0
+                 ? "\(question.peer.name) is about to press a button that may send, buy or delete something. No answer counts as No."
+                 : "These are the app's own words. Answer only if you know what it's about; no answer counts as No.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 10) {
-                Button("No", role: .cancel) { answer(false) }.keyboardShortcut(.cancelAction)
+                Button(question.byOpen0 ? "Don't Press" : "No", role: .cancel) { answer(false) }.keyboardShortcut(.cancelAction)
                     .frame(maxWidth: .infinity)
-                Button("Yes") { answer(true) }
+                Button(question.byOpen0 ? "Press" : "Yes") { answer(true) }
                     .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
@@ -226,6 +228,7 @@ final class AIHotKey {
 struct AISettingsView: View {
     @EnvironmentObject var model: HostModel
     @State private var copied = false
+    @State private var words = ""
 
     private var ai: AISettings { model.settings.ai }
     private var command: String { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/open0-host").path + " mcp" }
@@ -240,6 +243,16 @@ struct AISettingsView: View {
                     .disabled(!ai.enabled)
                 Toggle("Also let them read and write the clipboard", isOn: Binding(get: { ai.allowClipboard }, set: { model.setAI(\.allowClipboard, $0) }))
                     .disabled(!ai.enabled)
+                Toggle("Ask before pressing Send, Buy, Delete and the like", isOn: Binding(get: { ai.confirmButtons }, set: { model.setConfirmButtons($0) }))
+                    .disabled(!ai.enabled || !ai.allowControl)
+                if ai.confirmButtons {
+                    TextField("Buttons to ask about", text: $words, prompt: Text(AISettings.defaultSensitiveWords.joined(separator: ", ")))
+                        .onAppear { words = ai.sensitiveWords.joined(separator: ", ") }
+                        .onSubmit { model.setSensitiveWords(words) }
+                        .disabled(!ai.enabled || !ai.allowControl)
+                }
+                Text("Open0 asks you here, and on the devices with a bell in Settings › Devices, before an AI app presses or clicks a button with one of these words. Separate them with commas.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Text("A bar shows while an app is connected; Stop or ⌃⌥⌘. ends it. Moving the mouse pauses it, and a connected device always comes first. Password fields, the lock screen, blocked apps and Open0's own windows are always off-limits. Everything it does is in the connection log.")
                     .font(.caption).foregroundStyle(.secondary)
             }

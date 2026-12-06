@@ -13,11 +13,21 @@ public struct AISettings: Codable, Equatable, Sendable {
     public var allowClipboard = false
     /// Bundle IDs left out of screenshots and never clicked or typed into.
     public var blockedApps = AISettings.defaultBlockedApps
+    /// Ask the person before an AI presses or clicks a button such as Send, Buy or Delete. On by default
+    /// (docs/AI-NEXT.md): Open0's own check, whatever the AI asked.
+    public var confirmButtons = true
+    /// The words that make a button sensitive. Matched as whole words, ignoring case.
+    public var sensitiveWords = AISettings.defaultSensitiveWords
 
     public static let defaultBlockedApps = [
         "com.1password.1password", "com.agilebits.onepassword7", "com.bitwarden.desktop", "com.apple.keychainaccess",
         "com.apple.Passwords", "com.lastpass.LastPass", "com.dashlane.dashlanephonefinal", "in.sinew.Enpass-Desktop",
         "com.keepassium.KeePassium", "org.keepassxc.keepassxc",
+    ]
+
+    public static let defaultSensitiveWords = [
+        "Send", "Buy", "Pay", "Purchase", "Order", "Checkout", "Check Out", "Delete", "Erase", "Remove", "Trash",
+        "Submit", "Publish", "Post", "Transfer", "Confirm", "Subscribe", "Sign",
     ]
 
     public init() {}
@@ -29,6 +39,8 @@ public struct AISettings: Codable, Equatable, Sendable {
         allowControl = try c.decodeIfPresent(Bool.self, forKey: .allowControl) ?? d.allowControl
         allowClipboard = try c.decodeIfPresent(Bool.self, forKey: .allowClipboard) ?? d.allowClipboard
         blockedApps = try c.decodeIfPresent([String].self, forKey: .blockedApps) ?? d.blockedApps
+        confirmButtons = try c.decodeIfPresent(Bool.self, forKey: .confirmButtons) ?? d.confirmButtons
+        sensitiveWords = try c.decodeIfPresent([String].self, forKey: .sensitiveWords) ?? d.sensitiveWords
     }
 }
 
