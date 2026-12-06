@@ -85,6 +85,13 @@ So the listing should say Claude Code and Cowork, not "Claude Desktop". An `.mcp
 
 ## 2. Tools
 
+Since 0.6: `elements`, `read_text`, `wait_for`, `press`, `set_value`, `element` on click, type and scroll, and
+`region` and `changed_since` on screenshot, described in [AI-NEXT.md](AI-NEXT.md). Element actions get every refusal a
+click gets, and more: the element must be on screen with nothing covering it (no other app's window, no sheet of its
+own app, no Open0 or approval window), an id from an earlier `elements` call that no longer names the same element in
+the same window is refused rather than acting elsewhere, `set_value` takes text fields only, and `type` with `element`
+needs the element's app in front.
+
 All coordinates are **pixels of the last screenshot of that display**; the server maps them back to points, so the
 model never deals with Retina scale or display origins. Each tool has a `title` and `readOnlyHint` /
 `destructiveHint` annotations, which the [Software Directory Policy][policy] requires (5.E), and read and write tools
@@ -166,6 +173,12 @@ The first time an app connects, Open0 shows a prompt (a window like `PairingView
 - **Blocked apps:** a list, prefilled with password managers and Keychain Access, that screenshots leave out
   (`SCContentFilter(excludingApplications:)`) and input refuses when the target window belongs to one (frontmost app and
   window under the point via Accessibility, as `TextFocus` already does).
+- **Sensitive buttons** (on by default, Settings › AI or `open0-host --ai-confirm-buttons off` to turn off; turning
+  it off needs Touch ID): before `press` or a `click` on a button, menu item or link whose label has a word from a
+  short, editable list (Send, Buy, Pay, Delete, Submit…), Open0 asks the person at the Mac and on the devices with a
+  bell, through the same path as `ask_person`. A click by position checks the control under the point the same way.
+  No answer in two minutes is no. The log records the kind and app ("asked before it pressed a sensitive button in
+  Mail: allowed"), never the label.
 - **Rate limits:** 10 input actions per second, 2 screenshots per second, 1000 characters per `type`, one AI
   connection at a time. A phone session and an AI session never control at once, and **the phone wins**: a phone
   connecting pauses the AI (its input tools fail with "a device is using this Mac") until the phone disconnects, and an

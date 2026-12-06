@@ -351,6 +351,69 @@ final class AIHostTests: XCTestCase {
         XCTAssertTrue(store.snapshot.aiApps.isEmpty)
     }
 
+    func testSensitiveButtonAsksTheMacAndDevicesAndLogsNoLabel() async throws {
+        let store = try HostStore(directory: dir, service: service)
+        store.update { $0.settings.ai.enabled = true }
+        let events = Events()
+        let hub = ApprovalHub()
+        let host = AIHost(directory: dir, store: store, approvals: hub, phoneInControl: { false }, emit: { events.add($0) })
+        let (a, b) = PipeStream.pair()
+        let device = MessageChannel(b)
+        let listener = hub.attach(key: "phone", name: "iPhone", channel: MessageChannel(a))
+        let peer = AIPeer(id: "path:/test", name: "Claude", detail: "Claude", pid: getpid())
+
+        let yes = Task.detached { await host.confirmPress(peer, label: "Send to Pat Doe", kind: "button", app: "Mail") }
+        let pending = try await device.expect(.approvalPending, as: ApprovalRequest.self, timeout: .seconds(3))
+        XCTAssertEqual(pending.kind, .question)
+        XCTAssertEqual(pending.question, "Open0 checks first: let Claude press the button \u{201C}Send to Pat Doe\u{201D} in Mail?")
+        XCTAssertEqual(host.question?.byOpen0, true, "the Mac shows it too, as Open0's question")
+        XCTAssertTrue(hub.answer(ApprovalAnswer(id: pending.id, allow: true), from: listener))
+        let allowed = await yes.value
+        XCTAssertTrue(allowed)
+
+        let no = Task.detached { await host.confirmPress(peer, label: "Delete Everything", kind: "button", app: nil) }
+        try await Task.sleep(for: .milliseconds(200))
+        guard let q = host.question else { return XCTFail("no question at the Mac") }
+        host.answer(q, false)
+        let refused = await no.value
+        XCTAssertFalse(refused)
+
+        let none = Task.detached { await host.confirmPress(peer, label: "Buy", kind: "link", app: nil) }
+        try await Task.sleep(for: .milliseconds(200))
+        guard let q2 = host.question else { return XCTFail("no question at the Mac") }
+        host.answer(q2, nil)
+        let unanswered = await none.value
+        XCTAssertFalse(unanswered, "no answer is no")
+
+        let log = events.actions
+        XCTAssertTrue(log.contains("Open0 asked before it pressed a sensitive button in Mail: allowed"))
+        XCTAssertTrue(log.contains("Open0 asked before it pressed a sensitive button: not allowed"))
+        XCTAssertFalse(log.contains { $0.contains("Pat") || $0.contains("Everything") }, "the log never keeps the label")
+        XCTAssertFalse(events.all.map { AuditLog.line(for: $0) ?? "" }.contains { $0.contains("Pat") })
+    }
+
+    func testElementToolsNeverLogWhatTheAISent() async throws {
+        if LockScreen.isLocked { throw XCTSkip("Open0 refuses to see while the Mac is locked") }
+        let store = try HostStore(directory: dir, service: service)
+        store.update { $0.settings.ai.enabled = true; $0.settings.ai.allowControl = true }
+        let events = Events()
+        let host = AIHost(directory: dir, store: store, phoneInControl: { false }, emit: { events.add($0) })
+        events.host = host
+        try host.start()
+        defer { host.stop() }
+        let (fd, ask) = try client(host.socketURL.path)
+        defer { close(fd) }
+        let listed = ask(#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"elements","arguments":{"app":"zz-secret-app-name"}}}"#)
+        XCTAssertEqual(listed?["result"]?["isError"], true)
+        // Without elements first, an id names nothing: refused, never acted on somewhere else.
+        let pressed = ask(#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"press","arguments":{"element":1}}}"#)
+        XCTAssertEqual(pressed?["result"]?["isError"], true)
+        let typed = ask(#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_value","arguments":{"element":1,"text":"hunter2-secret"}}}"#)
+        XCTAssertEqual(typed?["result"]?["isError"], true)
+        XCTAssertFalse(events.actions.contains { $0.contains("zz-secret") || $0.contains("hunter2") })
+        XCTAssertFalse(events.actions.contains { $0.hasPrefix("pressed") || $0.hasPrefix("set the text") })
+    }
+
     func testDeniedAndAlwaysAndStop() async throws {
         let store = try HostStore(directory: dir, service: service)
         store.update { $0.settings.ai.enabled = true }

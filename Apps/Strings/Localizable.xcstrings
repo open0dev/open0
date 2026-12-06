@@ -507,6 +507,46 @@
         }
       }
     },
+    "%@ is about to press a button that may send, buy or delete something. No answer counts as No.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ will gleich eine Taste drücken, die etwas senden, kaufen oder löschen kann. Keine Antwort gilt als Nein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ va a pulsar un botón que puede enviar, comprar o eliminar algo. Si no respondes, cuenta como No."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ va appuyer sur un bouton qui peut envoyer, acheter ou supprimer quelque chose. Sans réponse, c’est Non."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ sta per premere un pulsante che può inviare, acquistare o eliminare qualcosa. Nessuna risposta vale come No."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ が、何かを送信・購入・削除する可能性のあるボタンを押そうとしています。応答がない場合は「いいえ」とみなします。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@ vai apertar um botão que pode enviar, comprar ou apagar algo. Sem resposta conta como Não."
+          }
+        }
+      }
+    },
     "%@ is always dark.": {
       "localizations": {
         "de": {
@@ -5114,6 +5154,46 @@
         }
       }
     },
+    "Ask before pressing Send, Buy, Delete and the like": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vor „Senden“, „Kaufen“, „Löschen“ und Ähnlichem fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preguntar antes de pulsar Enviar, Comprar, Eliminar y similares"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Demander avant d’appuyer sur Envoyer, Acheter, Supprimer et autres"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiedi prima di premere Invia, Acquista, Elimina e simili"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "「送信」「購入」「削除」などを押す前に確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perguntar antes de apertar Enviar, Comprar, Apagar e afins"
+          }
+        }
+      }
+    },
     "Ask on %@": {
       "localizations": {
         "de": {
@@ -5790,6 +5870,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tela integrada"
+          }
+        }
+      }
+    },
+    "Buttons to ask about": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tasten, bei denen gefragt wird"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Botones por los que preguntar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Boutons pour lesquels demander"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pulsanti per cui chiedere"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "確認するボタン"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Botões para perguntar"
           }
         }
       }
@@ -10070,6 +10190,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Não Permitir"
+          }
+        }
+      }
+    },
+    "Don't Press": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nicht drücken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No pulsar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ne pas appuyer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non premere"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "押さない"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Não Apertar"
           }
         }
       }
@@ -19612,6 +19772,46 @@
         }
       }
     },
+    "Open0 asks you here, and on the devices with a bell in Settings › Devices, before an AI app presses or clicks a button with one of these words. Separate them with commas.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 fragt dich hier und auf den Geräten mit Glocke unter Einstellungen › Geräte, bevor eine KI-App eine Taste mit einem dieser Wörter drückt oder anklickt. Trenne sie mit Kommas."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 te pregunta aquí, y en los dispositivos con campana en Ajustes › Dispositivos, antes de que una app de IA pulse o haga clic en un botón con una de estas palabras. Sepáralas con comas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 vous demande ici, et sur les appareils avec une cloche dans Réglages › Appareils, avant qu’une app d’IA appuie ou clique sur un bouton contenant l’un de ces mots. Séparez-les par des virgules."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 ti chiede qui, e sui dispositivi con la campanella in Impostazioni › Dispositivi, prima che un’app di IA prema o clicchi un pulsante con una di queste parole. Separale con virgole."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "AIアプリがこれらの語を含むボタンを押す・クリックする前に、Open0 がここと、設定 › デバイス でベルが付いたデバイスで確認します。語はカンマで区切ります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O Open0 pergunta aqui, e nos dispositivos com sino em Ajustes › Dispositivos, antes que um app de IA aperte ou clique num botão com uma destas palavras. Separe-as com vírgulas."
+          }
+        }
+      }
+    },
     "Open0 can add the rule it needs to your tailnet policy. You see the exact change first, and nothing is saved until you confirm. You need to be an admin of the tailnet.": {
       "localizations": {
         "de": {
@@ -19648,6 +19848,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "O Open0 pode adicionar a regra necessária à sua política da tailnet. Você verá a alteração exata primeiro e nada será salvo até que você confirme. É necessário ser um administrador da tailnet."
+          }
+        }
+      }
+    },
+    "Open0 checks first": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 fragt zuerst"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 pregunta primero"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 vérifie d’abord"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 controlla prima"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 が先に確認します"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O Open0 confirma antes"
           }
         }
       }
@@ -22214,6 +22454,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Praticar gestos"
+          }
+        }
+      }
+    },
+    "Press": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Drücken"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pulsar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Appuyer"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "押す"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apertar"
           }
         }
       }
@@ -35398,6 +35678,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "permitir que %@ abra um terminal"
+          }
+        }
+      }
+    },
+    "let AI apps press buttons without asking": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "KI-Apps Tasten ohne Nachfrage drücken lassen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "dejar que las apps de IA pulsen botones sin preguntar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "laisser les apps d’IA appuyer sur des boutons sans demander"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "lasciare che le app di IA premano pulsanti senza chiedere"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "AIアプリに確認なしでボタンを押させる"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "deixar apps de IA apertarem botões sem perguntar"
           }
         }
       }

@@ -21,8 +21,10 @@ public struct AIRequest: Sendable, Equatable, Identifiable {
 public struct AIQuestion: Sendable, Equatable, Identifiable {
     public let id = UUID()
     public var peer: AIPeer
-    /// The app's own words. Shown as they are, never acted on.
+    /// The app's own words. Shown as they are, never acted on. When `byOpen0`, Open0's words.
     public var text: String
+    /// Open0 asks before the app presses a button such as Send (`AISettings.confirmButtons`), not the app.
+    public var byOpen0 = false
 }
 
 /// The connected AI app, for the bar, the menu and the log.
@@ -243,7 +245,24 @@ final class AIHost: @unchecked Sendable {
     /// Asks the person yes or no, at the Mac and on the devices they chose. Nil: nobody answered in time,
     /// or a newer question replaced it.
     func askPerson(_ conn: AIConnection, _ text: String) async -> Bool? {
-        let question = AIQuestion(peer: conn.peer, text: String(text.prefix(ApprovalRequest.maxQuestion)))
+        let answer = await askQuestion(AIQuestion(peer: conn.peer, text: String(text.prefix(ApprovalRequest.maxQuestion))))
+        // The log keeps that a question was asked and how it ended, never its words.
+        record(conn.peer.name, "asked the person a question: " + (answer.map { $0 ? "yes" : "no" } ?? "no answer"))
+        return answer
+    }
+
+    /// Open0's own check before an AI presses a sensitive button: at the Mac and on the chosen devices.
+    /// True only on the person's yes. The log gets the kind and app, never the label.
+    func confirmPress(_ peer: AIPeer, label: String, kind: String, app: String?) async -> Bool {
+        let place = app.map { " in \($0)" } ?? ""
+        let text = "Open0 checks first: let \(peer.name) press the \(kind) \u{201C}\(AIElements.clip(label, 60))\u{201D}\(place)?"
+        let answer = await askQuestion(AIQuestion(peer: peer, text: String(text.prefix(ApprovalRequest.maxQuestion)), byOpen0: true))
+        record(peer.name, "Open0 asked before it pressed a sensitive \(kind)\(place): "
+               + (answer.map { $0 ? "allowed" : "not allowed" } ?? "no answer, not pressed"))
+        return answer == true
+    }
+
+    private func askQuestion(_ question: AIQuestion) async -> Bool? {
         let answer = await withCheckedContinuation { (c: CheckedContinuation<Bool?, Never>) in
             let previous = lock.withLock { () -> CheckedContinuation<Bool?, Never>? in
                 defer { asking = (question, c) }
@@ -251,7 +270,7 @@ final class AIHost: @unchecked Sendable {
             }
             previous?.resume(returning: nil)
             emit(.aiAsked(question))
-            approvals.open(ApprovalRequest(id: question.id.uuidString, kind: .question, from: conn.peer.name, question: question.text,
+            approvals.open(ApprovalRequest(id: question.id.uuidString, kind: .question, from: question.peer.name, question: question.text,
                                            secondsLeft: Int(Self.consentTimeout)),
                            deadline: Date().addingTimeInterval(Self.consentTimeout)) { [weak self] yes in
                 self?.answer(question, yes)
@@ -262,8 +281,6 @@ final class AIHost: @unchecked Sendable {
             }
         }
         approvals.close(question.id.uuidString)
-        // The log keeps that a question was asked and how it ended, never its words.
-        record(conn.peer.name, "asked the person a question: " + (answer.map { $0 ? "yes" : "no" } ?? "no answer"))
         emit(.stateChanged)
         return answer
     }

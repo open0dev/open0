@@ -39,3 +39,4 @@ fastlane/test_output/
 .githooks/*
 !.githooks/pre-commit
 Fuzz/crash-*
+bench/results/

@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Mac: AI apps see less and miss less. New tools: `elements` lists the front window's controls and text (password
+  fields without their values), `press` and `set_value` act on them by id without moving the pointer, `read_text`
+  reads text on screen on the Mac, and `wait_for` waits for text or a still screen. `click`, `type` and `scroll` take an
+  element id; `screenshot` takes a `region` and `changed_since`. Same refusals and log as before; the log records
+  counts, never what's on screen. Details: docs/AI-NEXT.md.
+- Mac: before an AI app presses or clicks a button such as Send, Buy, Pay or Delete, Open0 asks you, on the Mac and on
+  the devices with a bell. On by default; Settings › AI turns it off or edits the words, and so does
+  `open0-host --ai-confirm-buttons on|off`. The log keeps the kind of control and the app, never its label.
+- Mac: element actions are refused when something covers the element, when it's off screen, or when its id no longer
+  names the same element in the same window.
+- `bench/`: a benchmark of screenshot-only against elements-first, on ten tasks.
 - iPhone, iPad and Apple Watch: a few hidden surprises, with hints in Settings › About (where a switch turns them off).
   They only change what your device shows; the Mac never sees them.
 

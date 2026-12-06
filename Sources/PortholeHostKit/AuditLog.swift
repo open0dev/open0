@@ -41,7 +41,7 @@ public final class AuditLog: @unchecked Sendable {
         }
     }
 
-    private static func line(for event: HostEvent) -> String? {
+    static func line(for event: HostEvent) -> String? {
         switch event {
         case .stateChanged, .pairingOpened, .pairingClosed: return nil   // too noisy to keep
         case .pairingRequested(let r): return "Pairing requested by \(r.name)"   // never the code
@@ -56,7 +56,9 @@ public final class AuditLog: @unchecked Sendable {
         case .aiStarted(let s): return "AI: \(s.peer.detail) connected"
         case .aiEnded(let s): return "AI: \(s.peer.detail) disconnected"
         case .aiAction(let name, let what): return "AI: \(name): \(what)"
-        case .aiAsked(let q): return "AI: \(q.peer.detail) asked the person a question"   // never its words
+        case .aiAsked(let q):   // never its words, nor the button's label
+            return q.byOpen0 ? "AI: Open0 asked the person before \(q.peer.detail) pressed a sensitive button"
+                : "AI: \(q.peer.detail) asked the person a question"
         case .approvalAnswered(let r, let by, let allow):
             let what: String
             switch r.kind {

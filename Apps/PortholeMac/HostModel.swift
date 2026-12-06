@@ -154,6 +154,24 @@ final class HostModel: ObservableObject {
     }
 
     /// Turning something on asks first; turning it off never does.
+    /// Turning the check off is the risky way, so that's the one behind Touch ID.
+    func setConfirmButtons(_ on: Bool) {
+        Task {
+            if !on, !(await AppLock.shared.require(String(localized: "let AI apps press buttons without asking"))) { return }
+            update { $0.ai.confirmButtons = on }
+        }
+    }
+
+    /// Commas between words; an empty list goes back to the defaults rather than asking about nothing.
+    func setSensitiveWords(_ text: String) {
+        let list = text.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let removing = !Set(settings.ai.sensitiveWords).isSubset(of: Set(list))
+        Task {
+            if removing, !(await AppLock.shared.require(String(localized: "let AI apps press buttons without asking"))) { return }
+            update { $0.ai.sensitiveWords = list.isEmpty ? AISettings.defaultSensitiveWords : list }
+        }
+    }
+
     func setAI(_ key: WritableKeyPath<AISettings, Bool>, _ on: Bool) {
         Task {
             if on, !(await AppLock.shared.require(String(localized: "let AI apps use this Mac"))) { return }
