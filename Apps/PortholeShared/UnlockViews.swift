@@ -30,6 +30,7 @@ struct UnlockBanner: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background(Color.black.opacity(0.4), in: RoundedRectangle(cornerRadius: 14, style: .continuous))     // white text over any window
                 .foregroundStyle(.white)
                 .frame(maxWidth: 430)
                 .padding(.horizontal, 12)
