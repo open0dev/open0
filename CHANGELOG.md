@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- iPhone, iPad and Apple Watch: a few hidden surprises, with hints in Settings › About (where a switch turns them off).
+  They only change what your device shows; the Mac never sees them.
+
 ## 0.6.0
 
 - Mac: Settings is a sidebar window, like System Settings: General, Connections, Devices, Permissions, Screen Sharing, AI Apps, Security & Privacy, Notifications, Other Macs, Updates and About. It opens on the page you used last.

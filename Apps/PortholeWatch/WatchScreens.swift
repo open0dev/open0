@@ -2,6 +2,7 @@
 // Request, Mac and Kill switch. Saying no is one tap; Allow needs an unlocked Watch on the wrist.
 
 import SwiftUI
+import WatchKit
 
 // MARK: - Request
 
@@ -176,5 +177,54 @@ struct KillSwitchView: View {
             busy = false
             dismiss()
         }
+    }
+}
+
+// MARK: - A surprise
+
+/// Long-press the kill switch with no one connected: a Mac yawns, a few z's drift up, and it closes itself.
+struct SleepyMacView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var still
+    @State private var start = Date()
+
+    var body: some View {
+        TimelineView(.animation(paused: still)) { t in
+            let s = t.date.timeIntervalSince(start)
+            VStack(spacing: 8) {
+                ZStack {
+                    Image(systemName: "laptopcomputer")
+                        .font(.system(size: 54))
+                        .foregroundStyle(.tint)
+                        // A slow breath, and one big yawn near the start.
+                        .scaleEffect(still ? 1 : 1 + 0.03 * sin(s * 2) + yawn(s))
+                    ForEach(0..<3, id: \.self) { i in
+                        let phase = (s * 0.5 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
+                        Text(verbatim: "z")
+                            .font(.system(size: 12 + 8 * phase, weight: .semibold, design: .rounded))
+                            .foregroundStyle(.secondary)
+                            .opacity(still ? (i == 0 ? 1 : 0) : 1 - phase)
+                            .offset(x: 30 + 12 * phase, y: -24 - 40 * phase)
+                    }
+                }
+                .frame(height: 100)
+                Text("All quiet.").font(.headline)
+                Text("No one is connected, so your Macs are having a nap.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .onTapGesture { dismiss() }
+        .task {
+            WKInterfaceDevice.current().play(.click)
+            // A tap already closed it when the sleep is cancelled.
+            guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+            dismiss()
+        }
+    }
+
+    private func yawn(_ s: Double) -> Double {
+        guard s > 0.6, s < 2.2 else { return 0 }
+        return 0.12 * sin((s - 0.6) / 1.6 * .pi)
     }
 }

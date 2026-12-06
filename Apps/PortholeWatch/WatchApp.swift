@@ -30,6 +30,7 @@ extension WatchState {
 struct HomeView: View {
     @EnvironmentObject private var model: WatchModel
     @State private var killing = false
+    @State private var napping = false
     @State private var path = NavigationPath()
 
     var body: some View {
@@ -40,13 +41,21 @@ struct HomeView: View {
             .navigationTitle("Open0")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { killing = true } label: {
-                        Image(systemName: "stop.circle.fill").foregroundStyle(.red)
+                    if model.state.sessionCount == 0 {
+                        // Nothing to end. Held for a second, it shows a Mac having a nap (a surprise, see About).
+                        Image(systemName: "stop.circle.fill").foregroundStyle(.red).opacity(0.4)
+                            .onLongPressGesture(minimumDuration: 1) { napping = true }
+                            .accessibilityLabel(Text("End every session"))
+                            .accessibilityValue(Text("No one is connected."))
+                    } else {
+                        Button { killing = true } label: {
+                            Image(systemName: "stop.circle.fill").foregroundStyle(.red)
+                        }
+                        .accessibilityLabel(Text("End every session"))
                     }
-                    .accessibilityLabel(Text("End every session"))
-                    .disabled(model.state.sessionCount == 0)
                 }
             }
+            .sheet(isPresented: $napping) { SleepyMacView() }
             .navigationDestination(for: WatchRequest.self) { RequestView(request: $0) }
             .navigationDestination(for: WatchMac.ID.self) { MacView(id: $0) }
             .sheet(isPresented: $killing) { KillSwitchView() }

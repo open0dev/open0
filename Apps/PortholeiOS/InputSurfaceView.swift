@@ -34,6 +34,12 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     private var lastPinch: CGPoint = .zero
     private var lastPinchScale: CGFloat = 1
     private var pinchTouches = 0
+    // Surprises (EasterEggs.swift): drawn here only, never sent to the Mac.
+    private var pinchStart: ScreenZoom?
+    private var zeroPlayed = false
+    private var swipeCode = SwipeCode()
+    private var pictureSwipe: CGPoint = .zero
+    private var comet: CometTrail?
     private var keyboardHeight: CGFloat = 0
     /// Half folded: the picture stays in the upper half, and the lower half is the trackpad.
     var laptop = false { didSet { if laptop != oldValue { setNeedsLayout() } } }
@@ -83,6 +89,7 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        comet?.layer.frame = bounds
         updateZoomSpace()
         if let pointer { zoom.reveal(pointer) }
         placePicture()
@@ -188,6 +195,17 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             lastPinch = p
             lastPinchScale = g.scale
             pinchTouches = g.numberOfTouches
+            pinchStart = zoom
+            zeroPlayed = false
+        case .changed where zeroPlayed:
+            return
+        case .changed where g.numberOfTouches >= 5 && g.scale > 1.5 && Surprises.enabled
+                            && !UIAccessibility.isReduceMotionEnabled:
+            // Five fingers spreading: the picture becomes a 0 and opens again, and the zoom stays as it was.
+            zeroPlayed = true
+            if let pinchStart { zoom = pinchStart }
+            zoomChanged()
+            ZeroEffect.play(on: renderer.layer, tint: tintColor)
         case .changed:
             // The middle jumps when a finger is added or lifted.
             if g.numberOfTouches != pinchTouches { pinchTouches = g.numberOfTouches; lastPinch = p }
@@ -196,17 +214,39 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             lastPinchScale = g.scale
             zoomChanged()
         default:
-            if zoom.scale < 1.08 { zoom.reset() }
+            if !zeroPlayed, zoom.scale < 1.08 { zoom.reset() }
             zoomChanged()
             showPointer()
         }
     }
 
     @objc private func onMovePicture(_ g: UIPanGestureRecognizer) {
-        zoom.pan(by: g.translation(in: self))
+        if g.state == .began { pictureSwipe = .zero }
+        let t = g.translation(in: self)
+        pictureSwipe.x += t.x
+        pictureSwipe.y += t.y
+        zoom.pan(by: t)
         g.setTranslation(.zero, in: self)
         placePicture()
         if g.state == .ended || g.state == .cancelled { showPointer() }
+        if g.state == .ended, Surprises.enabled, let d = SwipeCode.direction(of: pictureSwipe),
+           swipeCode.add(d, at: CACurrentMediaTime()) {
+            toggleComet()
+        }
+    }
+
+    /// The swipe code turns a comet trail behind your finger on or off, for this session.
+    private func toggleComet() {
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        if let comet {
+            comet.layer.removeFromSuperlayer()
+            self.comet = nil
+            return
+        }
+        let c = CometTrail(color: tintColor)
+        c.layer.frame = bounds
+        layer.addSublayer(c.layer)
+        comet = c
     }
 
     // Three fingers would otherwise mean undo, copy or paste.
@@ -297,6 +337,13 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
         let hover = UIHoverGestureRecognizer(target: self, action: #selector(onHover(_:)))
         addGestureRecognizer(hover)
+
+        let watcher = TouchWatcher(target: nil, action: nil)
+        watcher.onTouch = { [weak self] p in
+            guard let comet = self?.comet else { return }
+            if let p { comet.follow(p) } else { comet.stop() }
+        }
+        addGestureRecognizer(watcher)
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

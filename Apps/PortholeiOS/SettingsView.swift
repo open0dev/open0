@@ -317,6 +317,8 @@ private struct HelpTipsPage: View {
 }
 
 private struct AboutPage: View {
+    @AppStorage(Surprises.key) private var surprises = true
+
     var body: some View {
         Form {
             Section {
@@ -335,8 +337,28 @@ private struct AboutPage: View {
                 Link("Privacy policy", destination: URL(string: "https://github.com/open0dev/open0/blob/main/PRIVACY.md")!)
                 Link("Source code", destination: URL(string: "https://github.com/open0dev/open0")!)
             }
+            Section {
+                Toggle("Surprises", isOn: $surprises)
+                if surprises {
+                    hint("hand.raised.fingers.spread", "In a session, spread five fingers over the Mac. Read the name again.")
+                    hint("arrow.up.arrow.down", "Three fingers remember an old code: ↑ ↑ ↓ ↓ ← →. Do it again to undo it.")
+                    hint("applewatch", "On Apple Watch, hold the stop button when no one is connected.")
+                }
+            } header: {
+                Text("Hidden in Open0")
+            } footer: {
+                Text("They only change what this device shows. The Mac never sees them.")
+            }
         }
         .themedForm()
+    }
+}
+
+private extension AboutPage {
+    func hint(_ symbol: String, _ text: LocalizedStringKey) -> some View {
+        Label { Text(text).font(.callout).foregroundStyle(.secondary) } icon: {
+            Image(systemName: symbol).foregroundStyle(.tint)
+        }
     }
 }
 
