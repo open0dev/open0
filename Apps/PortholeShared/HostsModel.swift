@@ -453,12 +453,14 @@ enum Connector {
             }
         }
         if let text = tailcatAddress, let address = TailcatAddress(rawValue: text) {
-            let client = try TailcatClient(address: address, identity: identity)
+            // Shared with this app's other connections to the Mac: a second client would take over this device's
+            // traffic and stall a session that's open (TailcatClients).
+            let client = try await TailcatClients.shared.acquire(address, identity: identity)
             do {
                 let conn = try await client.connect(port: port, timeout: .seconds(20))
                 return (TailcatStream(conn, owner: client), client, "Tailcat")
             } catch {
-                await client.close()
+                await TailcatClients.shared.release(client)
                 throw error
             }
         }
@@ -480,7 +482,7 @@ enum Connector {
         let channel = MessageChannel(stream)
         defer {
             channel.close()
-            if let client { Task { await client.close() } }
+            if let client { Task { await TailcatClients.shared.release(client) } }
         }
         let name = await deviceName()
         channel.send(.pairRequest, json: PairRequest(token: token, deviceName: name,
@@ -499,7 +501,7 @@ enum Connector {
                                port: port, pairedAt: Date())
         let session = try await connect(probe, probeOnly: true)
         session.channel.close()
-        if let c = session.tailcatClient { await c.close() }
+        if let c = session.tailcatClient { await TailcatClients.shared.release(c) }
         return PairedHost(id: session.authOK.hostID, name: session.authOK.hostName, deviceID: nil, deviceSecret: nil,
                           routes: HostRoutes(tailcatAddress: nil, tailscaleEndpoint: endpoint),
                           port: port, pairedAt: Date(), noTerminal: session.authOK.hostsTerminal == false ? true : nil,
@@ -579,7 +581,7 @@ enum Connector {
             return OpenedSession(channel: channel, tailcatClient: client, route: route, authOK: ok, hostKey: proven)
         } catch {
             channel.close()
-            if let client { await client.close() }
+            if let client { await TailcatClients.shared.release(client) }
             throw error
         }
     }
