@@ -172,8 +172,10 @@ Compare the code with them, then allow it. They can see the screen but can't tou
 
 **AI apps (Mac, GitHub version):** turn on Settings › AI to let an AI app on the same Mac, such as Claude Code, see the
 screen and, if you allow it, use the mouse and keyboard. You approve each app on the Mac, a bar shows while one is
-connected, and ⌃⌥⌘. stops it. Connect Claude Code with
-`claude mcp add open0 -- /Applications/Open0.app/Contents/MacOS/open0-host mcp`. Details: `docs/AI-CONNECTOR.md`.
+connected, and ⌃⌥⌘. stops it. In Claude Code, add the [Open0 plugin](https://github.com/open0dev/claude-plugin):
+`/plugin marketplace add open0dev/claude-plugin`, then `/plugin install open0@open0`. Other MCP apps run
+`/Applications/Open0.app/Contents/MacOS/open0-host mcp` as a local (stdio) server.
+Details: `docs/AI-CONNECTOR.md`.
 
 **Updates:** Settings › About shows your version and where it came from, checks for updates, and can install them.
 
