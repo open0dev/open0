@@ -45,3 +45,51 @@ final class SwipeCodeTests: XCTestCase {
         XCTAssertTrue(Surprises.enabled)
     }
 }
+
+final class FiveSpreadTests: XCTestCase {
+    private func hand(_ r: CGFloat, count: Int = 5) -> [CGPoint] {
+        (0..<count).map { i in
+            let a = CGFloat(i) / CGFloat(count) * 2 * .pi
+            return CGPoint(x: 200 + r * cos(a), y: 400 + r * sin(a))
+        }
+    }
+
+    func testFiresOnceWhenFiveFingersSpread() {
+        var f = FiveSpread()
+        XCTAssertEqual(f.update(hand(40, count: 4)), .none)
+        XCTAssertEqual(f.update(hand(40)), .landed)
+        XCTAssertEqual(f.update(hand(50)), .none)
+        XCTAssertEqual(f.update(hand(60)), .fire)
+        XCTAssertEqual(f.update(hand(90)), .none)
+        XCTAssertTrue(f.fired)
+    }
+
+    func testPinchingInDoesNothing() {
+        var f = FiveSpread()
+        _ = f.update(hand(80))
+        XCTAssertEqual(f.update(hand(30)), .none)
+        XCTAssertFalse(f.fired)
+    }
+
+    func testLiftingAFingerStartsTheMeasureAgain() {
+        var f = FiveSpread()
+        _ = f.update(hand(40))
+        _ = f.update(hand(50, count: 4))
+        XCTAssertEqual(f.update(hand(55)), .landed)
+        XCTAssertEqual(f.update(hand(70)), .none)
+        XCTAssertEqual(f.update(hand(78)), .fire)
+    }
+
+    func testResetAllowsAnotherZero() {
+        var f = FiveSpread()
+        _ = f.update(hand(40)); _ = f.update(hand(60))
+        f.reset()
+        XCTAssertFalse(f.fired)
+        XCTAssertEqual(f.update(hand(40)), .landed)
+    }
+
+    func testSpreadIsTheMeanDistanceFromTheMiddle() {
+        XCTAssertEqual(FiveSpread.spread(of: hand(30)), 30, accuracy: 0.001)
+        XCTAssertEqual(FiveSpread.spread(of: []), 0)
+    }
+}

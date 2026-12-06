@@ -93,6 +93,23 @@ nothing is paired. The helper sees everything on the screen, so it relies on sha
 indicator show while someone is connected, with a one-click Disconnect. Held keys
 and buttons are released when a session ends.
 
+## Post-quantum
+
+A large enough quantum computer would break today's key exchange and signatures (X25519, Ed25519) but not
+symmetric crypto. The urgent risk is someone recording sessions now to decrypt them later.
+
+| Part | Today |
+| --- | --- |
+| Tailscale mode | WireGuard by Tailscale. Tailscale 1.106 and later add a hybrid ML-KEM-768 exchange, on by default, between devices that both have it; otherwise it is classical. Use 1.106 or later on the Mac and the device. |
+| Tailcat mode | WireGuard plus a random 256-bit pre-shared key that travels in the Mac's address. While that address stays secret, recorded sessions stay safe. The Mac checks at start that its key has one. |
+| Pairing | The link or QR code holds the throwaway pairing server's address, so it carries that server's pre-shared key. Someone who records the pairing and also gets the link could, with a quantum computer, learn the Mac's address and the device secret, and then read the sessions they recorded. Scan the code in person, or send the link only in an end-to-end encrypted chat such as Messages. |
+| Session sign-in, saved passwords | HMAC-SHA256, HKDF-SHA256 and AES-256-GCM with 256-bit keys: already fine. |
+| Mac identity (pinned key) | Ed25519. Forging it needs a quantum computer at the time of the attack, not later. It moves to Ed25519 with ML-DSA-65 once the apps need iOS and macOS 26. |
+| Backend and push | HTTPS through URLSession, which uses hybrid post-quantum TLS on iOS and macOS 26 when the server offers it. |
+
+Tailcat also has an experimental hybrid ML-KEM handshake whose protection doesn't depend on the address staying
+secret. TailcatKit's Swift API doesn't expose it yet; Open0 will use it once it does.
+
 ## Backend (official apps only)
 
 The backend takes no part in connecting or granting access, so compromising it cannot open a session.
@@ -111,6 +128,7 @@ APNs and database keys exist only as environment variables on the server.
   are pinned by WireGuard keys, so that doesn't apply.
 - The pairing code is 4 digits and derived from the link's token and the device's key. It stops a photographed
   code from being used unnoticed, not someone who also chooses what your device shows.
+- Over Tailcat, post-quantum protection depends on the pairing link staying private (see Post-quantum).
 - Tailcat's API can add allowlist keys but not remove them, so revocation restarts
   the listener and briefly drops other Tailcat sessions. An upstream `disallow`
   call would remove that step.
