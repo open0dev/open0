@@ -108,6 +108,8 @@ public final class HostServer: @unchecked Sendable {
     private var running = false
     private var tailcatServer: TailcatServer?
     private var tailcatAddress: TailcatAddress?
+    /// Removed devices' keys on the running Tailcat allowlist.
+    private var removedKeysAllowed: Set<String> = []
     private var restartingTailcat = false
     private var nwListener: NWListener?
     private var pairing: PairingWindow?
@@ -463,10 +465,11 @@ public final class HostServer: @unchecked Sendable {
         let relay: RelaySelection = snap.tailcatRegionID.map { .region($0) } ?? .automatic
         // Tailcat lets everyone in when this list is empty, so it never is: the key of an
         // identity nobody keeps stands in.
+        // Removed devices can still reach the listener, only to hear that they were removed.
+        let removedKeys = snap.removedDevices.filter(\.current).compactMap { $0.tailcatPublicKey.flatMap(NodePublicKey.init(rawValue:)) }
         let allowed = [try Identity.generate().publicKey]
             + snap.devices.compactMap { $0.tailcatPublicKey.flatMap(NodePublicKey.init(rawValue:)) }
-            // Removed devices can still reach the listener, only to hear that they were removed.
-            + snap.removedDevices.filter(\.current).compactMap { $0.tailcatPublicKey.flatMap(NodePublicKey.init(rawValue:)) }
+            + removedKeys
 
         let server = try TailcatServer(configuration: .init(identity: identity, relay: relay, allowedClients: allowed))
         let listener = try await server.listen(on: snap.settings.port)
@@ -479,6 +482,7 @@ public final class HostServer: @unchecked Sendable {
         lock.lock()
         tailcatServer = server
         tailcatAddress = address
+        removedKeysAllowed = Set(removedKeys.map(\.rawValue))
         lock.unlock()
         acceptLoop(listener, owner: server, pairingOnly: false)
     }
@@ -627,6 +631,7 @@ public final class HostServer: @unchecked Sendable {
     func sweepExpired() async {
         lock.lock(); let stale = Set(shells.filter { $0.value.isStale }.keys); lock.unlock()
         if !stale.isEmpty { endShells { stale.contains($0) } }
+        await dropToldKeys()
         let snap = store.snapshot
         let days = snap.settings.autoRevokeDays
         guard days > 0 else { return }
@@ -650,6 +655,17 @@ public final class HostServer: @unchecked Sendable {
             emit(.revoked(name: d.name, reason: "Not used for \(days) days"))
         }
         await restartTailcat()
+    }
+
+    /// Forgets removals that are no longer told, and takes their keys off the Tailcat allowlist once no session
+    /// would be dropped by the restart.
+    private func dropToldKeys() async {
+        if store.snapshot.removedDevices.contains(where: { !$0.current }) {
+            store.update { $0.removedDevices.removeAll { !$0.current } }
+        }
+        let keep = Set(store.snapshot.removedDevices.compactMap(\.tailcatPublicKey))
+        let restart = lock.withLock { !removedKeysAllowed.isSubset(of: keep) && activeSession == nil }
+        if restart { await restartTailcat() }
     }
 
     private func terminalStillAllowed(_ info: SessionInfo) -> Bool {
@@ -833,7 +849,7 @@ public final class HostServer: @unchecked Sendable {
             let key = installID ?? "name:\(HelpCode.safeName(hello.deviceName))"
             switch snap.tailnetAccess(installID: installID, key: key, login: login, isOwner: isOwner, probe: hello.probe == true) {
             case .removed:
-                store.update { $0.removedDevices.removeAll { $0.installID == installID } }
+                store.update { $0.markTold { installID != nil && $0.installID == installID } }
                 return refuse(channel, "\(hostName) removed this device.", code: .removed)
             case .allowed:
                 if hello.probe != true && hello.kind != .approve { touchTailnet(key, info: hello.device?.checked) }
@@ -860,10 +876,10 @@ public final class HostServer: @unchecked Sendable {
 
         case .tailcat:
             guard let deviceID = hello.deviceID, let device = store.device(id: deviceID) else {
-                if let id = hello.deviceID, snap.removedDevices.contains(where: { $0.deviceID == id }) {
-                    // Told now, so its key can leave the allowlist.
-                    store.update { $0.removedDevices.removeAll { $0.deviceID == id } }
-                    Task { [weak self] in try? await Task.sleep(for: .seconds(3)); await self?.restartTailcat() }
+                if let id = hello.deviceID {
+                    // Its key leaves the allowlist after the grace period, at the next restart (see sweepExpired).
+                    // Restarting now would drop everyone else's sessions.
+                    store.update { $0.markTold { $0.deviceID == id } }
                 }
                 return refuse(channel, "\(hostName) removed this device. Scan a new pairing code to add it again.", code: .removed)
             }
