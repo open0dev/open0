@@ -43,6 +43,8 @@ struct Rig {
     host: Host,
     /// Answer every pairing request with this.
     allow: Arc<Mutex<bool>>,
+    /// How long the person takes to answer.
+    answer_after: Arc<Mutex<Duration>>,
     prompts: Arc<Mutex<Vec<PairingPrompt>>>,
 }
 
@@ -54,6 +56,7 @@ fn timing() -> Timing {
         idle: Duration::from_secs(5),
         help_grace: Duration::from_millis(300),
         help_first_connect: Duration::from_secs(5),
+        pairing_linger: Duration::from_millis(100),
     }
 }
 
@@ -65,10 +68,11 @@ fn rig() -> Rig {
 fn rig_with(desktop: Arc<FakeDesktop>, features: Features, kind: &str) -> Rig {
     let net = Arc::new(FakeNet::default());
     let allow = Arc::new(Mutex::new(true));
+    let answer_after = Arc::new(Mutex::new(Duration::ZERO));
     let prompts = Arc::new(Mutex::new(Vec::new()));
     let host_slot: Arc<Mutex<Option<Host>>> = Arc::default();
     let host = {
-        let (allow, prompts, slot) = (allow.clone(), prompts.clone(), host_slot.clone());
+        let (allow, prompts, slot, after) = (allow.clone(), prompts.clone(), host_slot.clone(), answer_after.clone());
         Host::new(
             net.clone(),
             features,
@@ -79,9 +83,10 @@ fn rig_with(desktop: Arc<FakeDesktop>, features: Features, kind: &str) -> Rig {
             move |e| {
                 if let Event::PairingRequest(p) = e {
                     prompts.lock().unwrap().push(p.clone());
-                    let (slot, allow) = (slot.clone(), *allow.lock().unwrap());
+                    let (slot, allow, after) = (slot.clone(), *allow.lock().unwrap(), *after.lock().unwrap());
                     // Answer from another thread, as the UI would.
                     std::thread::spawn(move || {
+                        std::thread::sleep(after);
                         let host = slot.lock().unwrap().clone().unwrap();
                         host.answer_pairing(p.id, allow);
                     });
@@ -90,7 +95,7 @@ fn rig_with(desktop: Arc<FakeDesktop>, features: Features, kind: &str) -> Rig {
         )
     };
     *host_slot.lock().unwrap() = Some(host.clone());
-    Rig { net, desktop, host, allow, prompts }
+    Rig { net, desktop, host, allow, answer_after, prompts }
 }
 
 struct Client {
@@ -241,6 +246,18 @@ fn trusted_device_pairs_connects_and_controls() {
 
     // Trusted devices stay.
     connect(&r, &p, None).unwrap();
+}
+
+#[test]
+fn a_slow_answer_still_reaches_the_device() {
+    // The spent link's server used to close a few seconds after the request, while the person was
+    // still deciding, which dropped the answer: the iPhone said the connection closed.
+    let r = rig();
+    *r.answer_after.lock().unwrap() = Duration::from_millis(500);
+    for access in [Access::Help, Access::Trusted] {
+        let p = pair(&r, access, "nodekey:phone").unwrap();
+        connect(&r, &p, None).unwrap();
+    }
 }
 
 #[test]

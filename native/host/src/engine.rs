@@ -134,6 +134,21 @@ pub struct Timing {
     pub help_grace: Duration,
     /// After pairing for help, how long the helper may take to connect the first time.
     pub help_first_connect: Duration,
+    /// How long a spent pairing server stays after its answer, so the answer reaches the device.
+    pub pairing_linger: Duration,
+}
+
+/// Closes a server a little after it's dropped.
+struct CloseLater(Arc<dyn Server>, Duration);
+
+impl Drop for CloseLater {
+    fn drop(&mut self) {
+        let (server, after) = (self.0.clone(), self.1);
+        thread::spawn(move || {
+            thread::sleep(after);
+            server.close();
+        });
+    }
 }
 
 impl Default for Timing {
@@ -145,6 +160,7 @@ impl Default for Timing {
             idle: Duration::from_secs(20),
             help_grace: Duration::from_secs(120),
             help_first_connect: Duration::from_secs(10 * 60),
+            pairing_linger: Duration::from_secs(3),
         }
     }
 }
@@ -731,13 +747,9 @@ impl Inner {
         let Some(window) = window else {
             return Self::refuse(tx, "This link is invalid or has expired. Ask for a new one.");
         };
-        {
-            let server = window.server.clone();
-            thread::spawn(move || {
-                thread::sleep(Duration::from_secs(3));
-                server.close();
-            });
-        }
+        // The link is spent, so its server goes, but only once this exchange is over: closing it
+        // drops this connection too, and the person may take a while to answer.
+        let _close = CloseLater(window.server.clone(), self.timing.pairing_linger);
         self.emit(Event::Changed);
         let Some(key) = req.tailcat_public_key.clone().filter(|k| k.starts_with("nodekey:") && k.len() < 200) else {
             return Self::refuse(tx, "Missing device key.");
