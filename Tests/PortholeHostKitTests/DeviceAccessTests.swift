@@ -65,6 +65,22 @@ final class DeviceAccessTests: XCTestCase {
         XCTAssertEqual(state(removed: [old]).tailnetAccess(installID: phone, key: phone, login: nil, isOwner: false, probe: true), .needsApproval)
     }
 
+    func testARemovedDeviceIsToldForTenMinutesAfterItFirstHears() {
+        var s = state(removed: [RemovedDevice(installID: phone, login: nil, removedAt: Date()),
+                                RemovedDevice(deviceID: "D", tailcatPublicKey: "nodekey:abc", removedAt: Date())])
+        let first = Date()
+        s.markTold({ $0.installID == phone }, now: first)
+        // Asked again (another connection from the same device): still told, and the clock doesn't restart.
+        s.markTold({ $0.installID == phone }, now: first.addingTimeInterval(300))
+        XCTAssertEqual(s.removedDevices[0].toldAt, first)
+        XCTAssertNil(s.removedDevices[1].toldAt)
+        XCTAssertEqual(s.tailnetAccess(installID: phone, key: phone, login: nil, isOwner: false, probe: true), .removed)
+        XCTAssertTrue(s.removedDevices[0].isCurrent(at: first.addingTimeInterval(RemovedDevice.toldGrace - 1)))
+        XCTAssertFalse(s.removedDevices[0].isCurrent(at: first.addingTimeInterval(RemovedDevice.toldGrace + 1)))
+        // Never told: kept the full thirty days.
+        XCTAssertTrue(s.removedDevices[1].isCurrent(at: first.addingTimeInterval(29 * 86_400)))
+    }
+
     func testOldStateFilesStillLoad() throws {
         let json = #"{"hostID":"H","settings":{"mode":"auto","port":7300},"devices":[]}"#
         let s = try JSONDecoder().decode(HostState.self, from: Data(json.utf8))
@@ -77,7 +93,8 @@ final class DeviceAccessTests: XCTestCase {
     func testNewStateRoundTrips() throws {
         var s = HostState()
         s.tailnetDevices = [allowed(phone)]
-        s.removedDevices = [RemovedDevice(deviceID: "D", tailcatPublicKey: "nodekey:abc", removedAt: Date())]
+        s.removedDevices = [RemovedDevice(deviceID: "D", tailcatPublicKey: "nodekey:abc", removedAt: Date()),
+                            RemovedDevice(installID: phone, login: nil, removedAt: Date(), toldAt: Date())]
         s.history = [ConnectionRecord(deviceName: "Phone", deviceKey: phone, startedAt: Date(), seconds: 90, via: .tailscale, kind: .screen,
                                       averageMbps: 4.2, averageFPS: 55)]
         let back = try JSONDecoder().decode(HostState.self, from: JSONEncoder().encode(s))
