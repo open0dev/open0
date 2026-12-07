@@ -67,9 +67,13 @@ fn post(e: UiEvent) {
     if let UiEvent::Engine(Event::Error(m)) = &e {
         log::line(&format!("error: {m}"));
     }
-    let s = shared();
-    s.queue.lock().unwrap().push_back(e);
-    let hwnd = *s.hwnd.lock().unwrap();
+    shared().queue.lock().unwrap().push_back(e);
+    wake();
+}
+
+/// Asks the window to handle the queued events.
+fn wake() {
+    let hwnd = *shared().hwnd.lock().unwrap();
     if hwnd != 0 {
         unsafe {
             let _ = PostMessageW(Some(HWND(hwnd as *mut _)), WM_APP_EVENT, WPARAM(0), LPARAM(0));
@@ -92,8 +96,19 @@ thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
 }
 
+/// Runs `f` on the app. A message box inside `f` runs its own message loop, so the window procedure
+/// can be called again while `f` is still running: then the app is busy and this returns `None`.
+/// Events that arrive meanwhile wait in the queue and are handled once `f` returns.
 fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
-    APP.with(|a| a.borrow_mut().as_mut().map(f))
+    let r = APP.with(|a| a.try_borrow_mut().ok()?.as_mut().map(f));
+    if r.is_some() && !shared().queue.lock().unwrap().is_empty() {
+        wake();
+    }
+    r
+}
+
+fn app_busy() -> bool {
+    APP.with(|a| a.try_borrow_mut().is_err())
 }
 
 pub fn run() {
@@ -680,6 +695,10 @@ impl App {
 unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     match msg {
         WM_APP_EVENT => {
+            if app_busy() {
+                // A message box is open: with_app wakes the window again when it closes.
+                return LRESULT(0);
+            }
             loop {
                 let next = shared().queue.lock().unwrap().pop_front();
                 let Some(e) = next else { break };
