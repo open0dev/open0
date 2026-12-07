@@ -131,8 +131,10 @@ extension HostsModel {
     }
 
     /// A session or check was told this device was removed.
-    func removedByMac(_ host: PairedHost) {
-        guard let h = hosts.first(where: { $0.id == host.id }) else { return }
+    func removedByMac(_ host: PairedHost) { removedByMac(hostID: host.id) }
+
+    func removedByMac(hostID: String) {
+        guard let h = hosts.first(where: { $0.id == hostID }) else { return }
         status[h.id] = nil
         remove(h)
     }
