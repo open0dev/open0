@@ -56,6 +56,17 @@ jobs:
           path: native/target/screen.h264
           if-no-files-found: ignore
           retention-days: 7
+      # Every screen drawn with sample data, to check the design.
+      - name: Render screens
+        run: |
+          $p = Start-Process -FilePath target\release\open0-helper.exe -ArgumentList '--render-screens', "$PWD\target\screens" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "render failed" }
+          Get-ChildItem target\screens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: native/target/screens/*.png
+          retention-days: 14
       - name: Installer
         run: |
           $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
