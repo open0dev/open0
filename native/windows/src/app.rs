@@ -552,8 +552,10 @@ impl App {
         let link = match (&snap.pairing, self.busy) {
             (Some(p), _) => Some(ui::LinkView {
                 help: p.access == Access::Help,
-                web: Some(p.url.clone()),
-                app_link: false,
+                // The web link is the one to send (it's tappable in chats); the QR and
+                // "Copy for Add a Mac" keep porthole://, which the apps read directly.
+                web: Some(open0_proto::pairing::web_link(&p.url).unwrap_or_else(|| p.url.clone())),
+                app_link: true,
                 qr: ui::qr(&p.url),
                 seconds_left: p.seconds_left,
                 copied: self.copied,
@@ -901,7 +903,11 @@ impl App {
             }
             Action::CopyLink | Action::CopyAppLink => {
                 if let Some(p) = &self.snap.pairing {
-                    if set_clipboard(self.hwnd, &p.url) {
+                    let text = match a {
+                        Action::CopyLink => open0_proto::pairing::web_link(&p.url).unwrap_or_else(|| p.url.clone()),
+                        _ => p.url.clone(),
+                    };
+                    if set_clipboard(self.hwnd, &text) {
                         self.copied = a == Action::CopyLink;
                         self.app_copied = a == Action::CopyAppLink;
                     }

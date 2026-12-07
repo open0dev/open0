@@ -4,6 +4,18 @@
 
 use crate::b64;
 
+/// The web page that opens a pairing link: `https://open0.dev/pair#<the porthole://pair query>`.
+/// Messaging apps make it tappable (they don't for `porthole://`), and the part after `#` never
+/// reaches the server.
+pub const WEB_PAIR: &str = "https://open0.dev/pair#";
+
+/// `porthole://pair?…` → `https://open0.dev/pair#…`, with the query unchanged.
+pub fn web_link(app_link: &str) -> Option<String> {
+    let rest = app_link.trim().strip_prefix("porthole://pair")?;
+    let query = rest.strip_prefix('/').unwrap_or(rest).strip_prefix('?')?;
+    Some(format!("{WEB_PAIR}{query}"))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PairingInvite {
     pub host_name: String,
@@ -123,6 +135,15 @@ mod tests {
         let token = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX";
         let swift = format!("porthole://pair?v=1&name=Dad's%20PC%20%26%20co+1&port=7300&t={token}&tc=tc1abc/def%3D");
         assert_eq!(PairingInvite::parse(&swift), Some(invite()));
+    }
+
+    #[test]
+    fn web_link_keeps_the_query() {
+        let url = invite().url();
+        let web = web_link(&url).unwrap();
+        assert!(web.starts_with(WEB_PAIR));
+        assert_eq!(&web[WEB_PAIR.len()..], &url["porthole://pair?".len()..]);
+        assert_eq!(web_link("porthole://help?i=x"), None);
     }
 
     #[test]
