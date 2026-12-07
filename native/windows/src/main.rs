@@ -13,6 +13,8 @@ mod desktop;
 #[cfg(windows)]
 mod encoder;
 #[cfg(windows)]
+mod log;
+#[cfg(windows)]
 mod startup;
 #[cfg(windows)]
 mod tray;

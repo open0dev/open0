@@ -3,6 +3,7 @@
 //! and the engine. Engine events arrive on other threads and are posted to the window.
 
 use crate::desktop::WinDesktop;
+use crate::log;
 use crate::tray;
 use crate::vault::Dpapi;
 use crate::wide::w;
@@ -63,6 +64,9 @@ fn shared() -> &'static Shared {
 }
 
 fn post(e: UiEvent) {
+    if let UiEvent::Engine(Event::Error(m)) = &e {
+        log::line(&format!("error: {m}"));
+    }
     let s = shared();
     s.queue.lock().unwrap().push_back(e);
     let hwnd = *s.hwnd.lock().unwrap();
@@ -94,13 +98,31 @@ fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 
 pub fn run() {
     let background = std::env::args().any(|a| a == "--background");
+    log::line(&format!("start {} {}", env!("CARGO_PKG_VERSION"), if background { "--background" } else { "" }));
+    std::panic::set_hook(Box::new(|info| {
+        log::line(&format!("panic: {info}"));
+        let text = format!("Open0 stopped because of an error:\n\n{info}\n\nDetails are in {}.", log::path().display());
+        message(None, &text, MB_ICONERROR | MB_OK);
+    }));
     unsafe {
         // One copy at a time: a second start shows the first one's window.
         let _mutex = CreateMutexW(None, true, wl!("Local\\Open0Helper"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
-            if let Ok(other) = FindWindowW(CLASS, None) {
-                let _ = PostMessageW(Some(other), WM_APP_SHOW, WPARAM(0), LPARAM(0));
+            // The first copy may still be starting: give it a few seconds to make its window.
+            for _ in 0..30 {
+                if let Ok(other) = FindWindowW(CLASS, None) {
+                    log::line("already running: showing that copy");
+                    let _ = PostMessageW(Some(other), WM_APP_SHOW, WPARAM(0), LPARAM(0));
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
             }
+            log::line("already running, but that copy has no window");
+            message(
+                None,
+                "Open0 is already running, but its window didn't open.\n\nIn Task Manager, on the Details tab, end open0-helper.exe, then start Open0 again.",
+                MB_ICONWARNING | MB_OK,
+            );
             return;
         }
         let _ = InitCommonControlsEx(&INITCOMMONCONTROLSEX {
@@ -109,12 +131,17 @@ pub fn run() {
         });
     }
 
+    log::capture_stderr();
+    log::line(&format!("loading {}", open0_tailcat::default_path().display()));
     if let Err(e) = open0_tailcat::load(None) {
+        log::line(&format!("Tailcat didn't load: {e}"));
         message(None, &format!("Open0 can't start: {e}\n\nReinstall Open0 to fix this."), MB_ICONERROR | MB_OK);
         return;
     }
+    log::line("Tailcat loaded");
 
     let store = Store::open(&state_path(), Box::new(Dpapi));
+    log::line("settings read");
     let host = Host::new(
         Arc::new(Tailcat),
         Features::screen(Arc::new(WinDesktop::default())),
@@ -127,6 +154,7 @@ pub fn run() {
 
     let icon = load_icon();
     let hwnd = create_window(icon);
+    log::line("window made");
     *shared().hwnd.lock().unwrap() = hwnd.0 as isize;
     tray::add(hwnd, WM_APP_TRAY, icon, "Open0");
 
@@ -136,8 +164,12 @@ pub fn run() {
     APP.with(|a| *a.borrow_mut() = Some(app));
 
     std::thread::spawn(move || {
-        if let Err(e) = host.start() {
-            post(UiEvent::Engine(Event::Error(format!("Couldn't listen for trusted devices: {e}"))));
+        match host.start() {
+            Ok(_) => log::line("listening for trusted devices"),
+            Err(e) => {
+                log::line(&format!("couldn't listen for trusted devices: {e}"));
+                post(UiEvent::Engine(Event::Error(format!("Couldn't listen for trusted devices: {e}"))));
+            }
         }
         post(UiEvent::Done);
     });
@@ -146,6 +178,7 @@ pub fn run() {
         a.refresh();
         if !background {
             a.show();
+            log::line("window shown");
         }
         a.ask_about_sign_in();
     });
@@ -162,9 +195,13 @@ pub fn run() {
     }
 }
 
-fn state_path() -> PathBuf {
+pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-    base.join("Open0").join("host.json")
+    base.join("Open0")
+}
+
+fn state_path() -> PathBuf {
+    data_dir().join("host.json")
 }
 
 fn computer_name() -> String {
