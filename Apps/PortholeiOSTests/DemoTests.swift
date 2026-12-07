@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
+import Combine
 import PortholeCore
 import UIKit
 import XCTest
@@ -62,8 +63,13 @@ final class DemoTests: XCTestCase {
     func testFilesAreRefusedPolitely() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("a.txt")
         try Data("hi".utf8).write(to: url)
+        // A notice shows for only 4 seconds: keep every one rather than poll for it.
+        let seen = Notices()
+        let watch = model.extras.$notice.sink { if let n = $0 { seen.add(n) } }
+        defer { watch.cancel() }
+        try await until("files") { self.model.extras.hasClipboard }
         model.extras.send([url])
-        try await until("refusal") { self.model.extras.notice?.contains("a.txt") == true }
+        try await until("refusal") { seen.contains("a.txt") }
         XCTAssertNil(model.extras.progress)
     }
 
@@ -98,4 +104,11 @@ final class DemoTests: XCTestCase {
         try await until("end") { if case .ended = t.state { return true }; return false }
         t.stop()
     }
+}
+
+private final class Notices: @unchecked Sendable {
+    private let lock = NSLock()
+    private var all: [String] = []
+    func add(_ n: String) { lock.withLock { all.append(n) } }
+    func contains(_ text: String) -> Bool { lock.withLock { all.contains { $0.contains(text) } } }
 }

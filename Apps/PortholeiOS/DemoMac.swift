@@ -36,8 +36,15 @@ private final class DemoDesktop: @unchecked Sendable {
     private let channel: MessageChannel
     private let encoder = FrameEncoder(fps: 30, bitrate: 6_000_000)
     private var files: FileTransfers!
+    /// The demo's own queue, apart from the encoder's: building an encoder takes seconds on a slow
+    /// device (the simulator on CI), and the clipboard, displays and input shouldn't wait for it.
+    private let queue = DispatchQueue(label: "porthole.demo", qos: .userInteractive)
+    /// Handing pictures to the encoder: only the newest waits, and none once the session is over.
+    private let handLock = NSLock()
+    private var waitingPicture: CVPixelBuffer?
+    private var ended = false
 
-    // Everything below belongs to the encoder's queue.
+    // Everything below belongs to `queue`.
     private var size = CGSize(width: 1280, height: 800)
     private let scale: CGFloat = 1.5
     private var pool: CVPixelBufferPool?
@@ -100,23 +107,24 @@ private final class DemoDesktop: @unchecked Sendable {
         encoder.onFormat = { channel.send(.videoFormat, $0.encoded()) }
         encoder.onFrame = { channel.send(.videoFrame, $0.encoded(), droppable: true, maxPending: .max) }
         encoder.start()
-        let t = DispatchSource.makeTimerSource(queue: encoder.queue)
+        let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: .milliseconds(33))
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
-        encoder.queue.async { self.timer = t }
+        queue.async { self.timer = t }
         while let frame = try? await channel.nextFrame() {
             switch frame.type {
             case .ping: channel.pong(frame)
             case .requestKeyframe: encoder.requestKeyframe()
             case .fileOffer, .fileAnswer, .fileAck, .fileData: files.handle(frame)
-            default: encoder.queue.async { self.take(frame) }
+            default: queue.async { self.take(frame) }
             }
         }
         t.cancel()
+        handLock.withLock { ended = true; waitingPicture = nil }
         files.close()
         encoder.stop()
-        encoder.queue.async { self.tone = nil }
+        queue.async { self.tone = nil }
         channel.close()
     }
 
@@ -264,7 +272,7 @@ private final class DemoDesktop: @unchecked Sendable {
         sample = 0
         channel.send(.audioFormat, e.format.encoded())
         playing = true
-        let t = DispatchSource.makeTimerSource(queue: encoder.queue)
+        let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: .milliseconds(20), leeway: .milliseconds(1))
         t.setEventHandler { [weak self] in
             guard let self, self.playing, let b = AVAudioPCMBuffer(pcmFormat: pcm, frameCapacity: 960) else { return }
@@ -301,7 +309,7 @@ private final class DemoDesktop: @unchecked Sendable {
         guard dirty, let b = buffer() else { return }
         dirty = false
         CVPixelBufferLockBaseAddress(b, [])
-        defer { CVPixelBufferUnlockBaseAddress(b, []); encoder.submit(b) }
+        defer { CVPixelBufferUnlockBaseAddress(b, []); hand(b) }
         let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b)
         guard let c = CGContext(data: CVPixelBufferGetBaseAddress(b), width: w, height: h, bitsPerComponent: 8,
                                 bytesPerRow: CVPixelBufferGetBytesPerRow(b), space: CGColorSpace(name: CGColorSpace.sRGB)!,
@@ -311,6 +319,20 @@ private final class DemoDesktop: @unchecked Sendable {
         UIGraphicsPushContext(c)
         draw(c)
         UIGraphicsPopContext()
+    }
+
+    private func hand(_ b: CVPixelBuffer) {
+        let first = handLock.withLock { () -> Bool in
+            guard !ended else { return false }
+            defer { waitingPicture = b }
+            return waitingPicture == nil
+        }
+        guard first else { return }
+        let encoder = self.encoder
+        encoder.queue.async { [self] in
+            let b = handLock.withLock { () -> CVPixelBuffer? in defer { waitingPicture = nil }; return waitingPicture }
+            if let b { encoder.submit(b) }
+        }
     }
 
     private func buffer() -> CVPixelBuffer? {

@@ -106,7 +106,10 @@ public final class FileTransfers: @unchecked Sendable {
     /// Called before a finished file gets its name.
     public var prepare: @Sendable (URL) -> Void = { _ in }
 
-    private let queue = DispatchQueue(label: "porthole.files", qos: .utility)
+    /// Not `.utility`: someone picked these files and is watching them go. The same session streams the
+    /// screen at `.userInteractive`, and a busy device runs a utility queue seconds late, so every hop of
+    /// an offer, answer or ack stalled while the picture kept moving.
+    private let queue = DispatchQueue(label: "porthole.files", qos: .userInitiated)
     private let send: @Sendable (MessageType, Data) -> Bool
     /// What an honest sender can have under way: a window of data and some small messages.
     private static let maxWaiting = 256, maxControl = 8 * 1024

@@ -9,10 +9,12 @@ struct StoredPushGrant: Codable, Equatable {
     var id: String
     var token: String
     var deviceID: String?       // Tailcat pairing it came from, if any
+    var tailnetKey: String?     // or the tailnet device it came from
     var lastSeen: Date
 }
 
-enum PushKind: String { case connected, paired, removed, restarted }
+/// `attention`: "Open0 on one of your Macs needs you". Like the rest, it never names the Mac, the app or the question.
+enum PushKind: String { case connected, paired, removed, restarted, attention }
 
 struct PushSender {
     let store: HostStore
@@ -21,11 +23,12 @@ struct PushSender {
 
     static var available: Bool { Backend.current != nil && FeatureFlags.isOn(.push) }
 
-    func remember(_ g: PushGrant, deviceID: String?) {
+    func remember(_ g: PushGrant, deviceID: String?, tailnetKey: String? = nil) {
         guard Self.available, g.isValid else { return }
         store.update { s in
             s.pushGrants.removeAll { $0.id == g.id || $0.lastSeen < Date(timeIntervalSinceNow: -Self.maxAge) }
-            s.pushGrants.append(StoredPushGrant(id: g.id, token: g.token, deviceID: deviceID, lastSeen: Date()))
+            s.pushGrants.append(StoredPushGrant(id: g.id, token: g.token, deviceID: deviceID, tailnetKey: deviceID == nil ? tailnetKey : nil,
+                                                lastSeen: Date()))
             s.pushGrants = Array(s.pushGrants.suffix(Self.maxGrants))
         }
     }
@@ -38,6 +41,14 @@ struct PushSender {
             store.update { $0.pushGrants.removeAll { ids.contains($0.id) } }
         }
         return mine
+    }
+
+    /// The grants of these devices (paired device IDs or tailnet keys).
+    func grants(for keys: Set<String>) -> [StoredPushGrant] {
+        let oldest = Date(timeIntervalSinceNow: -Self.maxAge)
+        return store.snapshot.pushGrants.filter { g in
+            g.lastSeen > oldest && ((g.deviceID.map(keys.contains) ?? false) || (g.tailnetKey.map(keys.contains) ?? false))
+        }
     }
 
     func notifyAll(_ kind: PushKind, except id: String? = nil) {

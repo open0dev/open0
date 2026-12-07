@@ -59,6 +59,11 @@ final class AppLock: ObservableObject {
         return await authenticate(reason)
     }
 
+    /// Always asks, lock on or off: for answers that give access, such as allowing a Mac's request from this device.
+    func confirmOwner(_ reason: String) async -> Bool {
+        await authenticate(reason)
+    }
+
     func allowConnection(to name: String) async -> Bool {
         if policy.on, policy.everyConnection { return await authenticate(String(localized: "connect to \(name)")) }
         #if os(iOS)

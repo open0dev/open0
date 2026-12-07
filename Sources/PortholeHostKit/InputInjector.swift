@@ -95,7 +95,7 @@ public final class InputInjector {
         else { type = .mouseMoved; button = .left }
         guard let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: position, mouseButton: button) else { return }
         e.flags = flags
-        e.post(tap: .cghidEventTap)
+        send(e)
     }
 
     private func postButton(_ button: MouseButton, down: Bool, clickCount: Int) {
@@ -124,7 +124,7 @@ public final class InputInjector {
         e.setIntegerValueField(.mouseEventClickState, value: Int64(clickCount))
         e.setIntegerValueField(.mouseEventNumber, value: eventNumber)
         e.flags = flags
-        e.post(tap: .cghidEventTap)
+        send(e)
         if button == .left, !down { onClick?(position) }
     }
 
@@ -147,7 +147,7 @@ public final class InputInjector {
         }
         e.location = position
         e.flags = flags
-        e.post(tap: .cghidEventTap)
+        send(e)
     }
 
     // MARK: Keyboard
@@ -160,11 +160,11 @@ public final class InputInjector {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return }
             e.type = .flagsChanged
             e.flags = flags
-            e.post(tap: .cghidEventTap)
+            send(e)
         } else {
             guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return }
             e.flags = flags.union(Self.keyFlags(macCode: code))
-            e.post(tap: .cghidEventTap)
+            send(e)
         }
         if down { keysDown.insert(code) } else { keysDown.remove(code) }
     }
@@ -215,7 +215,7 @@ public final class InputInjector {
         for down in [true, false] {
             let e = CGEvent(keyboardEventSource: source, virtualKey: s.code, keyDown: down)
             e?.flags = mask
-            e?.post(tap: .cghidEventTap)
+            send(e)
         }
         for (code, flag) in held.reversed() {
             mask.remove(flag)
@@ -238,7 +238,7 @@ public final class InputInjector {
                 for down in [true, false] {
                     let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down)
                     e?.flags = flags
-                    e?.post(tap: .cghidEventTap)
+                    send(e)
                 }
             }
             let shown = { LockScreen.isShowing }
@@ -263,7 +263,7 @@ public final class InputInjector {
         guard let e = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: down) else { return }
         e.type = .flagsChanged
         e.flags = mask
-        e.post(tap: .cghidEventTap)
+        send(e)
     }
 
     private func postText(_ text: String) {
@@ -276,7 +276,7 @@ public final class InputInjector {
                 guard let e = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: down) else { continue }
                 e.flags = []
                 chunk.withUnsafeBufferPointer { e.keyboardSetUnicodeString(stringLength: $0.count, unicodeString: $0.baseAddress) }
-                e.post(tap: .cghidEventTap)
+                send(e)
             }
             i += 20
         }
@@ -289,9 +289,14 @@ public final class InputInjector {
         queue.sync { releaseAll() }
     }
 
+    /// Returns once everything handed to `handle` has been posted.
+    func waitUntilDone() {
+        queue.sync {}
+    }
+
     private func releaseAll() {
         for code in keysDown {
-            CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false)?.post(tap: .cghidEventTap)
+            send(CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: false))
         }
         keysDown.removeAll()
         for button in buttonsDown {
@@ -302,4 +307,13 @@ public final class InputInjector {
     }
 
     private func clamp01(_ v: Double) -> Double { min(max(v, 0), 1) }
+
+    /// Stamped on every event this injector posts, so a watcher can tell them from the person's own.
+    var marker: Int64 = 0
+
+    private func send(_ e: CGEvent?) {
+        guard let e else { return }
+        if marker != 0 { e.setIntegerValueField(.eventSourceUserData, value: marker) }
+        e.post(tap: .cghidEventTap)
+    }
 }

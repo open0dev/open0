@@ -12,6 +12,8 @@ public enum ConnectionMode: String, Codable, Sendable {
 public enum SessionKind: String, Codable, Sendable, CaseIterable {
     case screen
     case terminal
+    /// Questions the Mac's person can answer from this device (docs/PROTOCOL.md). No video, no input, no shell.
+    case approve
 }
 
 public struct TerminalSize: Codable, Sendable, Equatable {
@@ -48,9 +50,16 @@ public struct Hello: Codable, Sendable {
     public var device: DeviceInfo?
     /// 32 random bytes the Mac signs in `AuthOK.hostProof`.
     public var hostNonce: Data?
+    /// Stable for this install of the app (derived from its device key, never the key itself).
+    /// Over Tailscale the Mac remembers which devices its person allowed by this, together with the Tailscale login.
+    public var installID: String?
+    /// The client understands `waiting` and will wait for the Mac's person to answer.
+    public var canWait: Bool?
     public init(protocolVersion: Int = portholeProtocolVersion, deviceID: String?, deviceName: String, probe: Bool? = nil,
                 kind: SessionKind? = nil, terminalSize: TerminalSize? = nil, findMacs: Bool? = nil,
-                device: DeviceInfo? = nil, hostNonce: Data? = nil) {
+                device: DeviceInfo? = nil, hostNonce: Data? = nil, installID: String? = nil, canWait: Bool? = nil) {
+        self.installID = installID
+        self.canWait = canWait
         self.hostNonce = hostNonce
         self.device = device
         self.findMacs = findMacs
@@ -104,6 +113,10 @@ public struct AuthOK: Codable, Sendable {
     public var hostsTerminal: Bool?
     /// Answer to `findMacs`.
     public var macs: [TailnetMac]?
+    /// Probe answer only: the Mac's person hasn't allowed this device yet; a session will ask them.
+    public var needsApproval: Bool?
+    /// Probe answer only: permissions Open0 lacks on the Mac, so it can't show ("screenRecording") or control ("accessibility").
+    public var missingPermissions: [String]?
     /// The host says when it is locked and can log in with a password the device sealed for it.
     public var acceptsUnlock: Bool?
     /// The host's clipboard can be read and set, and files can be sent.
@@ -216,8 +229,11 @@ public struct PairResponse: Codable, Sendable {
     /// As in `AuthOK`.
     public var hostsTerminal: Bool?
     public var device: DeviceInfo?
+    /// Access for one session only (Get Help on a PC): the client forgets the host when the session closes.
+    public var oneTime: Bool?
     public init(hostID: String, hostName: String, deviceID: String, deviceSecret: Data, routes: HostRoutes, port: UInt16,
-                hostsTerminal: Bool? = nil, device: DeviceInfo? = nil) {
+                hostsTerminal: Bool? = nil, device: DeviceInfo? = nil, oneTime: Bool? = nil) {
+        self.oneTime = oneTime
         self.device = device
         self.hostsTerminal = hostsTerminal
         self.hostID = hostID
@@ -230,12 +246,25 @@ public struct PairResponse: Codable, Sendable {
 }
 
 public struct Refused: Codable, Sendable {
+    public enum Code: String, Codable, Sendable {
+        /// The Mac's person removed this device. The device should forget the Mac.
+        case removed
+        /// The Mac's person hasn't allowed this device yet. Connecting (not probing) asks them.
+        case needsApproval
+        /// The Mac's person said no, or didn't answer.
+        case notAllowed
+        /// `approve` only: the Mac's person hasn't chosen this device to answer its questions.
+        case notAsked
+    }
     public var reason: String
     /// This build of the host can't open terminals, so asking again won't help.
     public var noTerminal: Bool?
-    public init(reason: String, noTerminal: Bool? = nil) {
+    /// Nil from hosts before 0.6.1, and for every other reason.
+    public var code: Code?
+    public init(reason: String, noTerminal: Bool? = nil, code: Code? = nil) {
         self.reason = reason
         self.noTerminal = noTerminal
+        self.code = code
     }
 }
 

@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.6.2
+
+- iPhone and iPad: the session controls stay readable over light windows on the Mac; before, the glass turned white and some buttons seemed to vanish.
+- Mac App Store version: clicking a text box from the iPhone or iPad opens their keyboard. That version can't read other apps, so it goes by the pointer: the text pointer after a click opens the keyboard.
+
+## 0.6.1
+
+- iPhone, iPad and Mac: sessions over Tailcat no longer end after a few seconds with "The connection was lost." The status lights and answering for your Macs now share the session's connection to the Mac instead of opening their own.
+- Security: SECURITY.md explains Open0's post-quantum protection. The Mac's pairing window and `open0-host` say to treat a pairing link like a password, and the Mac checks at start that its Tailcat key keeps its pre-shared key.
+- Mac: AI apps see less and miss less. New tools: `elements` lists the front window's controls and text (password
+  fields without their values), `press` and `set_value` act on them by id without moving the pointer, `read_text`
+  reads text on screen on the Mac, and `wait_for` waits for text or a still screen. `click`, `type` and `scroll` take an
+  element id; `screenshot` takes a `region` and `changed_since`. Same refusals and log as before; the log records
+  counts, never what's on screen. Details: docs/AI-NEXT.md.
+- Mac: before an AI app presses or clicks a button such as Send, Buy, Pay or Delete, Open0 asks you, on the Mac and on
+  the devices with a bell. On by default; Settings › AI turns it off or edits the words, and so does
+  `open0-host --ai-confirm-buttons on|off`. The log keeps the kind of control and the app, never its label.
+- Mac: element actions are refused when something covers the element, when it's off screen, or when its id no longer
+  names the same element in the same window.
+- `bench/`: a benchmark of screenshot-only against elements-first, on ten tasks.
+- iPhone, iPad and Apple Watch: a few hidden surprises, with hints in Settings › About (where a switch turns them off).
+  They only change what your device shows; the Mac never sees them.
+
+## 0.6.0
+
+- Mac: Settings is a sidebar window, like System Settings: General, Connections, Devices, Permissions, Screen Sharing, AI Apps, Security & Privacy, Notifications, Other Macs, Updates and About. It opens on the page you used last.
+- Mac: Connections decides how devices reach this Mac (Tailscale, Tailcat or both); the Tailcat switch in the menu is gone. Devices lists every device with its terminal switch, Add a Device…, auto-remove and Remove All….
+- Mac: Screen Sharing quality presets: Smooth, Balanced, Sharp or Custom.
+- Mac: General can set the name devices see for this Mac.
+- Mac: a new menu panel: status at the top, the live session first, Add Device, Control a Mac and Help Someone, and your three most recent devices.
+- Mac: Add a Device shows a countdown for the code and Share Link…; the Allow prompt and the AI prompt are smaller and centred; Liquid Glass on macOS 26 and later.
+- iPhone and iPad: Settings regrouped into Appearance, Sessions, Security & Privacy, Notifications, Siri and widgets, iCloud, Help & Tips and About. New: Start with Trackpad or Touch, a lower quality on cellular data, and the list of saved Mac passwords.
+- iPhone and iPad: the list is now called Macs, with a Tailscale chip, one status line per Mac, and ⋯ for Mac Info: rename, Connect using, saved password and Forget. Add a Mac is one sheet: Macs found on your tailnet first, then the camera, then typing a name.
+- iPhone and iPad: in a session, one bar at the bottom holds quality, pointer, keyboard, trackpad, clipboard and the click buttons; Mission Control, App Windows, Practice Gestures and Keep Controls Open are under ≡. Close is always one tap.
+- iPhone, iPad and Mac: a Mac that allows only one session (the coming Windows helper's Get Help) is forgotten when that session ends.
+- The demo Mac answers faster.
+- Every Mac now asks Allow or Don't Allow the first time a new device connects, over Tailscale too (the tailnet ACL still decides who can reach it). Settings › Devices lists the allowed tailnet devices, with a switch to let your own devices in without asking.
+- Removing a device on a Mac now reaches the device: it forgets that Mac, and with iCloud sync on, your other devices forget it too unless the Mac allows them on their own.
+- Each Mac in your list has a light: grey when it can't be reached, red when it answers but this device can't use it (not allowed yet, or Open0 there lacks Screen Recording or Accessibility), green when it's ready.
+- Connection history on both sides: when, how long, Tailscale or Tailcat, screen or terminal, and how smooth it was. On iPhone and iPad in Mac Info, on a Mac under History… for each Mac and in Settings › Devices.
+- Apple Watch: Open0 for Apple Watch comes with the iPhone app. It shows your Macs with their lights and the sessions open from this iPhone, ends them, and has a kill switch that ends every session and can pause access for an hour. It talks only to the iPhone, never to a Mac, and holds no keys.
+- Answer your Macs from your iPhone and Apple Watch. On the Mac, Settings › Devices has a bell next to each device (Touch ID to turn it on). A new device asking to use the Mac, an AI app asking for access and an AI's yes/no question then also show on that device while Open0 is open on it. The first answer wins and the Mac's panel closes. Allow asks for Face ID on the iPhone and needs the Watch on your wrist; a device's Allow for an AI app is for this time only. Tailcat pairing codes are still compared on the Mac.
+- AI apps can ask you a yes/no question with the new `ask_person` tool. The log records that a question was asked and how it ended, never its words.
+- iPhone and iPad: themes. Settings › Appearance has five styles that set the backgrounds, cards, lights and session controls together (Standard, High Contrast, Midnight for OLED, Paper and Dusk), ten accent colors plus one you pick, a Compact layout next to Cards and List, matching app icons, and a live preview. The Watch follows the accent. Free for everyone.
+- iPhone, iPad and Mac: each light has a shape as well as a color (a dot when ready, a diamond when it answers but can't be used, a ring when off), so they stay apart without color.
+- Command line: `open0-host --ask-on NAME` and `--dont-ask-on NAME` choose which devices answer this Mac's questions.
+
+## 0.5.0
+
+- Mac: AI apps on the same Mac, such as Claude Code, can see the screen and, if you allow it, use the mouse, keyboard and
+  clipboard through Open0 (`open0-host mcp`, the Model Context Protocol). Off by default, in Settings › AI. You approve each
+  app on the Mac; a bar shows while one is connected; Stop or ⌃⌥⌘. ends it; moving the mouse pauses it; password
+  fields, the lock screen, password managers and Open0 itself are off-limits; everything is in the connection log.
+  GitHub version only. Details: docs/AI-CONNECTOR.md.
+- Command line: `open0-host mcp`, and `--ai`, `--ai-control` and `--ai-clipboard`.
+- Mac (download from GitHub): Settings › About › Updates has "Get beta updates". With it on, the Mac also updates to release candidates (tags like v0.5.0-rc1); a release candidate comes before its final release.
+
 ## 0.4.2
 
 - iPhone, iPad and Mac: Mission Control and App Windows buttons in a screen session, and an option to pin the session controls so they stay open.

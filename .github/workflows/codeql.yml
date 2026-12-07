@@ -31,7 +31,7 @@ jobs:
           persist-credentials: false
       - if: matrix.language == 'swift'
         run: brew install go xcodegen && ./scripts/bootstrap.sh
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: ${{ matrix.build-mode }}
@@ -41,6 +41,6 @@ jobs:
           swift build
           xcodebuild -project Apps/Porthole.xcodeproj -scheme PortholeMac -destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO build
           xcodebuild -project Apps/Porthole.xcodeproj -scheme PortholeiOS -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}

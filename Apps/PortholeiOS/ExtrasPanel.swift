@@ -66,7 +66,7 @@ struct ExtrasPanel: View {
         .scrollBounceBehavior(.basedOnSize)
         .frame(minWidth: 300, idealWidth: 340, maxWidth: 420)
         .presentationCompactAdaptation(.popover)
-        .presentationBackground(.thickMaterial)
+        .sessionPopover()
     }
 
     private var copyButton: some View {
@@ -238,7 +238,7 @@ struct HistoryControlButton: View {
             Image(systemName: "list.clipboard")
                 .font(.callout.weight(.semibold))
                 .frame(width: 34, height: 34)
-                .background(Color.white.opacity(0.12), in: Circle())
+                .chromeFill(in: Circle())
                 .contentShape(Circle().inset(by: -5))
         }
         .buttonStyle(.plain)
@@ -248,6 +248,7 @@ struct HistoryControlButton: View {
                 history.copyLocal(content)
                 extras.pushClipboard(content)
             }
+            .sessionPopover()
         }
     }
 }
@@ -266,7 +267,7 @@ struct ExtrasButton: View {
                 Image(systemName: "ellipsis")
                     .font(.callout.weight(.semibold))
                     .frame(width: 34, height: 34)
-                    .background(extras.soundOn || extras.fitted ? Color.accentColor : Color.white.opacity(0.12), in: Circle())
+                    .chromeFill(extras.soundOn || extras.fitted, in: Circle())
                     .contentShape(Circle().inset(by: -5))
             }
             .buttonStyle(.plain)
@@ -281,5 +282,14 @@ struct ExtrasButton: View {
     /// A picker can't open while the panel is closing.
     private func later(_ work: @escaping () -> Void) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+}
+
+extension View {
+    /// For panels over a session. The session is always dark, so its panels are too. Glass alone takes its brightness
+    /// from the Mac's picture behind it, which made white text sit on a light panel.
+    func sessionPopover() -> some View {
+        environment(\.colorScheme, .dark)
+            .presentationBackground(Color(white: 0.12).opacity(0.96))
     }
 }

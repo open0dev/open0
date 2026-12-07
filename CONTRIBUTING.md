@@ -30,7 +30,8 @@ For a device build, create `Apps/Local.xcconfig` (gitignored) with your
 - Start each Swift file with `// SPDX-License-Identifier: Apache-2.0`.
 - Swift 5 language mode, macOS 14+, iOS 17+. Apple frameworks and TailcatKit only; no GPL dependencies.
 - Never drop encoded video frames. Skip encoding instead.
-- Add tests for wire or authentication changes, and update [docs/PROTOCOL.md](docs/PROTOCOL.md).
+- New features and bug fixes come with tests (`Tests/`, `Apps/PortholeiOSTests`) where they can be tested. Wire or authentication changes always need tests and an update to [docs/PROTOCOL.md](docs/PROTOCOL.md).
+- CI must pass: build and tests, the leak check, the string check, and the fuzz target.
 - Contributions are licensed under Apache-2.0.
 
 Report vulnerabilities as described in [SECURITY.md](SECURITY.md), never in an issue or pull request.

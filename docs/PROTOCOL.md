@@ -20,7 +20,7 @@ closes. The ACL already decided whether the device could reach the Mac.
 
 ```
 client → host   pairRequest  {protocolVersion, token, deviceName, tailcatPublicKey}
-host   → client pairResponse {hostID, hostName, deviceID, deviceSecret, routes{tailcatAddress?, tailscaleEndpoint?}, port, hostsTerminal?}
+host   → client pairResponse {hostID, hostName, deviceID, deviceSecret, routes{tailcatAddress?, tailscaleEndpoint?}, port, hostsTerminal?, oneTime?}
                 or refused   {reason, noTerminal?}
 ```
 
@@ -28,13 +28,16 @@ Before answering, the person at the Mac is shown a 4-digit code, the first 4 byt
 SHA-256("porthole-v1-pairing-code" ‖ token ‖ tailcatPublicKey) as a big-endian number mod 10000, and must
 allow it within 90 s. The device shows the same code.
 
+`oneTime: true` (Get Help on a PC, see [WINDOWS.md](WINDOWS.md)) means the access lasts for one session: the client forgets the
+host when that session closes, and never syncs it. Clients that don't know the field keep the entry, which then fails to connect.
+
 Links: `porthole://pair?v=1&name=…&port=…&tc=<pairing tailcat addr>&t=<token b64url>[&ts=<ip:port>]`
 (Tailcat), or `porthole://pair?v=1&name=…&port=…&ts=<ip:port>` (Tailscale quick-add, no secret).
 
 ## Session handshake
 
 ```
-client → host   hello     {protocolVersion, deviceID?, deviceName, probe?, findMacs?, device?, hostNonce?}
+client → host   hello     {protocolVersion, deviceID?, deviceName, probe?, kind?, findMacs?, device?, hostNonce?, installID?, canWait?}
 
 over Tailscale (ACL already passed; host runs `tailscale whois`):
 host   → client authOK    {hostID, hostName, via, peerDescription, displays, autoRevokeDays? (Tailcat only), acceptsPush?, device?, hostKey?, hostProof?}
@@ -54,7 +57,24 @@ stays in the Mac's Keychain; resetting Open0 there makes a new one, and devices 
 `device` is `{kind, model?, os?}` (also in `pairRequest` and `pairResponse`), such as `{macbook, "MacBook Air", "macOS 27.2"}`.
 It is shown next to the name and decides nothing; receivers keep only plain short text and the kinds they know.
 
-Either path may end in `refused {reason}`. `hostsTerminal` (in `authOK` and `pairResponse`) and
+**Allowing devices (0.6.1).** The Mac's person allows each device once, over Tailscale too: the tailnet ACL decides who can
+reach the Mac, and the Mac decides who may use it. A device sends `installID`, 32 hex characters of SHA-256 over
+"porthole-v1-install" ‖ its device public key, the same on every connection from this install. Over Tailscale the Mac keys an
+allowed device by `installID` and the Tailscale login `whois` reports (or the device name, where whois can't run). A device
+it doesn't know gets, for `probe`, the usual `authOK` with `needsApproval: true`; for a session, the Mac asks its person, first sending
+`waiting` (type 8, empty) if the hello said `canWait: true`, and the client then waits up to 100 seconds for `authOK` or
+`refused {code: notAllowed}`. A setting lets devices signed in to Tailscale as the Mac's owner in without asking.
+
+When the person removes a device, the Mac remembers that for 30 days (for Tailcat, it keeps the device's key on the
+allowlist that long) and answers that device's hellos, probe or not, with `refused {code: removed}` until 10 minutes after
+the first such answer, so each of its connections (a check, the approvals listener, a session) hears it and a lost answer is
+sent again. After that the device is unknown, and its Tailcat key leaves the allowlist at the next listener restart that
+drops no session. A device told `removed`, by any of its connections, forgets the Mac and, with iCloud sync on, its other
+devices forget it too unless the Mac allows them on their own. Over Tailcat, an unknown `deviceID` is also `removed`.
+Hosts that never send `removed` (Macs before 0.6.1, the Windows helper so far) leave the client timing out; see
+docs/REMOVED-DEVICES.md.
+
+Either path may end in `refused {reason, code?}`. `hostsTerminal` (in `authOK` and `pairResponse`) and
 `noTerminal` say whether this build of the host can open terminals at all; clients hide Terminal when it can't. With `probe: true` the host sends
 `authOK` with no displays and closes without starting a session. With `findMacs: true` too, over Tailscale and only for a peer
 `whois` shows is signed in as the host's own Tailscale user, it adds `macs: [{name}]`: that user's other online Macs, by tailnet
@@ -120,7 +140,45 @@ Separate QUIC streams (video as datagrams), video of several displays at once.
 
 ## Session kinds
 
-`hello.kind` is `screen` (default) or `terminal`, with an optional `terminalSize`. A session is one
+`hello.kind` is `screen` (default), `terminal` (with an optional `terminalSize`) or `approve` (below). A session is one
 kind: a terminal session carries no video or input events. The host repeats the kind in `authOK`;
 a client that asked for a terminal must check it, because older hosts open the screen. A host ends a
 session after 20 s without any message, and clients ping every second.
+
+## Approve sessions (0.6.2)
+
+A Mac can be waiting on its person: a new tailnet device asking to use it, an AI app asking for See, Control or Clipboard,
+or an AI app's yes/no question (`ask_person`, docs/AI-CONNECTOR.md). The Mac shows each in a panel, and the person can also
+choose, per device in Settings › Devices (the bell), devices that get them over an **approve session**. The first answer from
+anywhere wins; every other place is told it's closed.
+
+```
+client → host   hello     {…, kind: "approve"}
+host   → client authOK    {…, kind: "approve", acceptsPush?}       or refused {code: notAsked | needsApproval | removed}
+host   → client approvalPending (80) {id, kind: device|aiAccess|question, from, scope?, question?, secondsLeft}
+client → host   approvalAnswer  (81) {id, allow}
+host   → client approvalClosed  (82) {id, yours?}
+```
+
+- **Who may listen.** A Tailcat-paired device the person turned the bell on for; or a tailnet device with an `installID` that
+  `whois` shows signed in as the Mac's own Tailscale user, with the bell on. Anyone else gets `refused {code: notAsked}`.
+  An approve session never asks the person whether a device may connect: a device not allowed yet gets `needsApproval`.
+- **What it carries.** Control messages only: no video, input, shell, clipboard or files. It never takes over the screen,
+  ends another session, counts as a session in the Mac's history, or pauses an AI app. `pushGrant` and `ping` are accepted.
+  The host ends it after 60 s without a message; clients ping every 20 s. A newer approve session from the same device
+  replaces the older one, and at most 8 devices listen at once.
+- **Requests.** On connecting, the host sends every request still waiting, then each new one. `from` is a name for display
+  (at most 80 characters), `scope` is `see`, `control` or `clipboard` for `aiAccess`, `question` is the app's own words for
+  `question` (at most 300 characters), and `secondsLeft` is relative, so clocks needn't agree. No screenshot is sent.
+- **Answers.** `allow: true` means Allow (for `aiAccess`, this time only: "Always Allow" is only offered at the Mac) or Yes.
+  The answer that arrives first while the request is waiting is taken; the host then sends `approvalClosed` to every
+  listener, with `yours: true` to the one whose answer it took. A late answer gets `approvalClosed` without `yours`.
+  Answering counts as using the Mac for auto-removal; merely listening doesn't.
+- **Clients** ask for Face ID (or the passcode) before sending Allow; the Apple Watch needs an unlocked Watch on the wrist,
+  and Double Tap can only say no.
+- **Pairing codes stay at the Mac.** A Tailcat pairing request shows a code the person compares with the new device's screen,
+  so it is never sent to other devices.
+- **Older Macs** don't know `approve` and close the connection; clients try again much later.
+- **Push.** When a request opens and a chosen device isn't listening, the Mac sends that device's push grant the fixed
+  `attention` kind ("Open0 on one of your Macs needs you"), at most once a minute. It never names the Mac, the app or the
+  question; the device opens the app, which connects and gets the request over this session.

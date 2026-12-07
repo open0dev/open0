@@ -47,19 +47,34 @@ struct PairingView: View {
     }
 
     private func approval(_ request: HostServer.PairingRequest) -> some View {
-        VStack(spacing: 16) {
-            Text("\(request.name) wants to control this Mac").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
-            Text(request.code).font(.system(size: 64, weight: .bold, design: .monospaced))
-                .accessibilityLabel(request.code.map(String.init).joined(separator: " "))
-            Text("Allow only if your device shows the same code.").foregroundStyle(.secondary)
-            HStack(spacing: 12) {
+        VStack(spacing: 14) {
+            Image(systemName: "lock.shield").font(.system(size: 30)).foregroundStyle(Color.accentColor)
+            Text("\(request.name) wants to control this Mac").font(.headline).multilineTextAlignment(.center)
+            HStack(spacing: 8) {
+                ForEach(Array(request.code.enumerated()), id: \.offset) { _, digit in
+                    Text(String(digit))
+                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .frame(width: 48, height: 58)
+                        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(request.code.map(String.init).joined(separator: " "))
+            Text("Allow only if your device shows the same code.").font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
                 Button("Don't Allow", role: .cancel) { model.answerPairing(request, allow: false) }
                     .keyboardShortcut(.cancelAction)
+                    .frame(maxWidth: .infinity)
                 Button("Codes Match, Allow") { model.answerPairing(request, allow: true) }
                     .buttonStyle(.borderedProminent)
+                    .frame(maxWidth: .infinity)
             }
             .controlSize(.large)
         }
+        .padding(22)
+        .frame(maxWidth: 340)
+        .panelGlass(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .frame(maxWidth: .infinity, minHeight: 300)
     }
 
@@ -82,18 +97,32 @@ struct PairingView: View {
                 if let expires = info.expires {
                     TimelineView(.periodic(from: .now, by: 1)) { _ in
                         let left = max(0, Int(expires.timeIntervalSinceNow))
-                        Label(left > 0 ? String(localized: "Expires in \(Duration.seconds(left).formatted(.time(pattern: .minuteSecond)))") : String(localized: "Expired"),
-                              systemImage: "timer")
-                            .font(.callout.monospacedDigit())
-                            .foregroundStyle(left < 60 ? .orange : .secondary)
+                        HStack(spacing: 10) {
+                            CountdownRing(left: left, total: 300)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(left > 0 ? "Works once, for 5 minutes" : "Expired").font(.callout)
+                                Text(left > 0 ? "Or send the link: AirDrop, Messages…" : "Make a new code to pair.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
 
+        if info.kind == .tailcat, model.snapshot?.tailscaleActive == true {
+            Label("On your tailnet? No code needed. The device finds this Mac under Found on your tailnet.", systemImage: "point.3.connected.trianglepath.dotted")
+                .font(.callout)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Color.accentColor.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+
         if info.kind == .tailcat {
-            footnote(String(localized: "Single use. Devices you don't use for \(daysText) are removed automatically. You can remove one any time from the menu."))
+            footnote(String(localized: "Single use. Devices you don't use for \(daysText) are removed automatically. You can remove one any time in Settings › Devices."))
+            footnote(String(localized: "Treat this link like a password: scan the code in person, or send it only in an end-to-end encrypted chat such as Messages."))
         } else {
             footnote(String(localized: "This link holds no secret, so it can't grant access. Only your tailnet policy can."))
         }
@@ -104,6 +133,9 @@ struct PairingView: View {
                 copied = true
             } label: {
                 Label(copied ? String(localized: "Copied") : String(localized: "Copy Link"), systemImage: copied ? "checkmark" : "link")
+            }
+            if let url = URL(string: info.url) {
+                ShareLink(item: url) { Label("Share Link…", systemImage: "square.and.arrow.up") }
             }
             if info.kind == .tailcat {
                 Button {
@@ -150,5 +182,24 @@ struct PairingView: View {
 
     private func footnote(_ text: String) -> some View {
         Text(text).font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// How much of the pairing code's life is left.
+private struct CountdownRing: View {
+    let left: Int
+    let total: Int
+    var body: some View {
+        ZStack {
+            Circle().stroke(.quaternary, lineWidth: 4)
+            Circle()
+                .trim(from: 0, to: CGFloat(left) / CGFloat(max(total, left, 1)))
+                .stroke(left < 60 ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 1), value: left)
+            Text(Duration.seconds(left).formatted(.time(pattern: .minuteSecond)))
+                .font(.caption2.weight(.semibold).monospacedDigit())
+        }
+        .frame(width: 44, height: 44)
     }
 }

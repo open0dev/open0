@@ -60,6 +60,9 @@ Apps/PortholeMac          SwiftUI MenuBarExtra app (panel, pairing window, setti
 Apps/PortholeWatcher      helper inside the Mac app that reopens it after a crash
 Apps/PortholeiOS          SwiftUI + UIKit app (home cards, add flow, session view,
                           InputSurfaceView gestures/keyboard, VideoRenderer)
+Apps/PortholeWatch        Apple Watch app (docs/WATCH.md): a remote for the iPhone app over WatchConnectivity
+                          (WatchBridge.swift on the iPhone). Never reaches a Mac, holds no secrets
+Apps/PortholeWatchShared  WatchMessage: what the iPhone and Watch say to each other (names, kinds, times only)
 Apps/project.yml          XcodeGen spec for both apps → Apps/Porthole.xcodeproj
 vendor/tailcat            (gitignored) pinned github.com/tailscale/tailcat; TailcatKit
                           Swift package at vendor/tailcat/swift
@@ -77,6 +80,7 @@ docs/PROTOCOL.md          wire protocol v1;  docs/SPIKE.md  test matrix + pass/f
 - macOS 14+, iOS 17+. Apple frameworks only, plus TailcatKit and later SwiftTerm (MIT).
 - `PortholeCore` re-exports TailcatKit (`@_exported import`).
 - Every file starts with `// SPDX-License-Identifier: Apache-2.0`.
+- `site/privacy.html` (open0.dev/privacy) is made from PRIVACY.md: after editing PRIVACY.md run `scripts/privacy-page.py` (CI checks it).
 - Host state: `~/Library/Application Support/Porthole/host.json` (0600). Its secrets live in
   one login-keychain item (`HostSecrets.swift`); the file has them blanked.
 - Never drop *encoded* video frames (that breaks the P-frame chain). Back-pressure skips

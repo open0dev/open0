@@ -40,6 +40,15 @@ public struct HostSettings: Codable, Equatable, Sendable {
     public var shareAudio = true
     public var allowResize = true
 
+    /// AI apps on this Mac, through the local MCP socket. Off by default.
+    public var ai = AISettings()
+
+    /// The name devices see. Empty uses the Mac's own name.
+    public var displayName = ""
+
+    /// Over Tailscale, devices signed in as this Mac's owner come in without asking.
+    public var trustMyTailnetDevices = false
+
     public init() {}
 
     public init(from decoder: Decoder) throws {
@@ -59,6 +68,9 @@ public struct HostSettings: Codable, Equatable, Sendable {
         shareClipboard = try c.decodeIfPresent(Bool.self, forKey: .shareClipboard) ?? d.shareClipboard
         shareAudio = try c.decodeIfPresent(Bool.self, forKey: .shareAudio) ?? d.shareAudio
         allowResize = try c.decodeIfPresent(Bool.self, forKey: .allowResize) ?? d.allowResize
+        ai = (try? c.decodeIfPresent(AISettings.self, forKey: .ai)) ?? d.ai
+        displayName = try c.decodeIfPresent(String.self, forKey: .displayName) ?? d.displayName
+        trustMyTailnetDevices = try c.decodeIfPresent(Bool.self, forKey: .trustMyTailnetDevices) ?? d.trustMyTailnetDevices
     }
 
     var streamConfig: ScreenStreamer.Config {
@@ -66,7 +78,101 @@ public struct HostSettings: Codable, Equatable, Sendable {
     }
 }
 
-/// A device paired over Tailcat. (Tailscale devices are never stored: the ACL decides.)
+/// A device the person allowed over Tailscale. The tailnet ACL decides who can reach the Mac; this decides who may use it.
+public struct TailnetDevice: Codable, Identifiable, Hashable, Sendable {
+    /// The device's `InstallID`, or "name:" and the device name where it sent none.
+    public var id: String
+    public var name: String
+    /// The Tailscale login whois reported when it was allowed. Nil where whois can't run (App Store build).
+    public var login: String?
+    public var allowedAt: Date
+    public var lastUsed: Date?
+    public var info: DeviceInfo?
+    /// The person chose this device to answer the Mac's questions too. Only for devices signed in as the
+    /// Mac's own Tailscale user that sent an install ID. Nil = no.
+    public var asks: Bool?
+
+    public var lastActivity: Date { lastUsed ?? allowedAt }
+    /// Whether "Ask on this device" can be offered: a real install ID, and the Mac's own Tailscale user.
+    public func canAsk(ownerLogin: String?) -> Bool {
+        guard InstallID.isValid(id), let login, let ownerLogin else { return false }
+        return login.caseInsensitiveCompare(ownerLogin) == .orderedSame
+    }
+}
+
+/// A device the person removed, kept so the device can be told.
+struct RemovedDevice: Codable, Hashable, Sendable {
+    var deviceID: String?
+    var installID: String?
+    var login: String?
+    /// Kept on the Tailcat allowlist while current, so the device can hear it.
+    var tailcatPublicKey: String?
+    var removedAt: Date
+    /// When the device first heard it. It is told again for `toldGrace` after that, so each of its connections
+    /// (a check, the approvals listener, a session) hears it, and a lost answer is sent again.
+    var toldAt: Date?
+
+    static let keepDays = 30
+    static let toldGrace: TimeInterval = 600
+    var current: Bool { isCurrent(at: Date()) }
+    func isCurrent(at now: Date) -> Bool {
+        removedAt > now.addingTimeInterval(-Double(Self.keepDays) * 86_400)
+            && (toldAt.map { $0 > now.addingTimeInterval(-Self.toldGrace) } ?? true)
+    }
+}
+
+/// One finished session, for the history in Settings › Devices.
+public struct ConnectionRecord: Codable, Identifiable, Hashable, Sendable {
+    public var id = UUID()
+    public var deviceName: String
+    /// `PairedDevice.id` or `TailnetDevice.id`.
+    public var deviceKey: String?
+    public var startedAt: Date
+    public var seconds: Int
+    public var via: ConnectionMode
+    public var kind: SessionKind
+    /// Average picture sent, when it was a screen session.
+    public var averageMbps: Double?
+    public var averageFPS: Double?
+
+    public init(deviceName: String, deviceKey: String?, startedAt: Date, seconds: Int, via: ConnectionMode,
+                kind: SessionKind, averageMbps: Double? = nil, averageFPS: Double? = nil) {
+        (self.deviceName, self.deviceKey, self.startedAt, self.seconds, self.via, self.kind, self.averageMbps, self.averageFPS)
+            = (deviceName, deviceKey, startedAt, seconds, via, kind, averageMbps, averageFPS)
+    }
+    static let keep = 300
+}
+
+/// What a Mac does with a hello over Tailscale.
+enum TailnetAccess: Equatable {
+    /// The person removed it: say so, once.
+    case removed
+    case allowed
+    /// Signed in as the Mac's owner, and the person lets those in without asking.
+    case allowOwner
+    /// A probe from a device not allowed yet: answer, flagged.
+    case needsApproval
+    /// A session from a device not allowed yet: ask the person.
+    case ask
+}
+
+extension HostState {
+    /// Notes that a removed device heard it; the first time starts the grace period.
+    mutating func markTold(_ matches: (RemovedDevice) -> Bool, now: Date = Date()) {
+        for i in removedDevices.indices where removedDevices[i].toldAt == nil && matches(removedDevices[i]) {
+            removedDevices[i].toldAt = now
+        }
+    }
+
+    func tailnetAccess(installID: String?, key: String, login: String?, isOwner: Bool, probe: Bool) -> TailnetAccess {
+        if let installID, removedDevices.contains(where: { $0.current && $0.installID == installID && $0.login == login }) { return .removed }
+        if tailnetDevices.contains(where: { $0.id == key && $0.login == login }) { return .allowed }
+        if settings.trustMyTailnetDevices && isOwner { return .allowOwner }
+        return probe ? .needsApproval : .ask
+    }
+}
+
+/// A device paired over Tailcat.
 public struct PairedDevice: Codable, Identifiable, Hashable, Sendable {
     public var id: String
     public var name: String
@@ -78,6 +184,8 @@ public struct PairedDevice: Codable, Identifiable, Hashable, Sendable {
     public var terminalAllowed: Bool?
     /// What the device said it is. Only for show.
     public var info: DeviceInfo?
+    /// The person chose this device to answer the Mac's questions too (`approve` sessions). Nil = no.
+    public var asks: Bool?
 
     public var lastActivity: Date { lastUsed ?? pairedAt }
 
@@ -99,6 +207,11 @@ struct HostState: Codable {
     var devices: [PairedDevice] = []
     var pushGrants: [StoredPushGrant] = []
     var unlockKeys: [StoredUnlockKey] = []
+    /// AI apps the person chose "Always Allow" for.
+    var aiApps: [AIApp] = []
+    var tailnetDevices: [TailnetDevice] = []
+    var removedDevices: [RemovedDevice] = []
+    var history: [ConnectionRecord] = []
     /// The secrets above are blanked in the file and kept in the Keychain.
     var secretsInKeychain = false
 
@@ -114,6 +227,10 @@ struct HostState: Codable {
         devices = try c.decodeIfPresent([PairedDevice].self, forKey: .devices) ?? []
         pushGrants = try c.decodeIfPresent([StoredPushGrant].self, forKey: .pushGrants) ?? []
         unlockKeys = (try? c.decodeIfPresent([StoredUnlockKey].self, forKey: .unlockKeys)) ?? []
+        aiApps = (try? c.decodeIfPresent([AIApp].self, forKey: .aiApps)) ?? []
+        tailnetDevices = (try? c.decodeIfPresent([TailnetDevice].self, forKey: .tailnetDevices)) ?? []
+        removedDevices = (try? c.decodeIfPresent([RemovedDevice].self, forKey: .removedDevices)) ?? []
+        history = (try? c.decodeIfPresent([ConnectionRecord].self, forKey: .history)) ?? []
         secretsInKeychain = try c.decodeIfPresent(Bool.self, forKey: .secretsInKeychain) ?? false
     }
 }
@@ -127,9 +244,20 @@ final class HostStore: @unchecked Sendable {
     private var savedSecrets: HostSecrets?
 
     convenience init() throws {
+        if let dir = Self.overrideDirectory {
+            // A second host for testing, apart from the app's state and Keychain item.
+            try self.init(directory: dir, service: SecretVault.defaultService + ".test")
+            return
+        }
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Porthole", isDirectory: true)   // kept after the rename to Open0: existing state lives here
         try self.init(directory: dir, service: SecretVault.defaultService)
+    }
+
+    /// `OPEN0_STATE_DIR`, for `open0-host` only: keep state in that folder instead.
+    static var overrideDirectory: URL? {
+        guard let path = ProcessInfo.processInfo.environment["OPEN0_STATE_DIR"], path.hasPrefix("/") else { return nil }
+        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     /// `service` names the Keychain item; tests use their own.

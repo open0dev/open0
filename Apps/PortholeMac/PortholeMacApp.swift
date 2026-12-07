@@ -48,9 +48,11 @@ struct PortholeMacApp: App {
             if let open, let host = hosts.hosts.first(where: { $0.id == open.hostID }), !hosts.isThisMac(host) {
                 LockGate(reason: "connect", connectingTo: host.name) {
                     ClientSessionView(model: SessionModel(host: host, kind: open.kind, onConnected: { hosts.markConnected(host, device: $0, hostKey: $1, answeredAs: $2) },
-                                                          onHostsTerminal: { hosts.setHostsTerminal($0, for: host) }))
+                                                          onHostsTerminal: { hosts.setHostsTerminal($0, for: host) },
+                                                          onRemoved: { hosts.removedByMac(host) }))
                         .environmentObject(clipboard)
                 }
+                .onDisappear { hosts.sessionClosed(host) }
                 .id(open)
                 .themed()
             }
@@ -65,7 +67,7 @@ struct PortholeMacApp: App {
     }
 
     private var menuIcon: Image {
-        if model.snapshot?.session != nil { return Image("MenuActive") }
+        if model.snapshot?.session != nil || model.snapshot?.ai != nil { return Image("MenuActive") }
         if !model.permissionsOK || model.startError != nil { return Image(systemName: "exclamationmark.circle") }
         return Image("Menu")
     }
@@ -80,6 +82,18 @@ struct Card<Content: View>: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+extension View {
+    /// Liquid Glass on macOS 26 and later, a material below. Both follow Reduce Transparency.
+    @ViewBuilder
+    func panelGlass<S: Shape>(_ shape: S) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+        }
     }
 }
 

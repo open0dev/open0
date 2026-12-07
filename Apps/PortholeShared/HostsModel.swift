@@ -36,6 +36,11 @@ struct PairedHost: Codable, Identifiable, Hashable {
     /// The Mac's signing key, pinned when it was added or first answered (see `HostProof`).
     /// Stays on this device.
     var hostKey: Data?
+    /// Paired for one session only (Get Help on a PC): forgotten when that session closes, never synced.
+    var oneTime: Bool?
+    /// The Mac last said this device may use it (over Tailscale its person allowed it). Keeps the Mac here
+    /// when another of your devices was removed from it.
+    var allowed: Bool?
     var symbol: String { device?.symbol ?? "desktopcomputer" }
 
     /// Synced from a device that pairs with it: this device has no way in yet.
@@ -108,6 +113,9 @@ enum Keychain {
 @MainActor
 final class HostsModel: ObservableObject {
     @Published private(set) var hosts: [PairedHost] = []
+    /// Each Mac's light: checked when the app comes to the front. Missing = not checked yet.
+    @Published var status: [String: MacStatus] = [:]
+    var statusTask: Task<Void, Never>?
 
     init() {
         if let data = Keychain.get("hosts"), let saved = try? JSONDecoder().decode([PairedHost].self, from: data) {
@@ -117,7 +125,14 @@ final class HostsModel: ObservableObject {
         for stale in Self.staleDuplicates(hosts) { remove(stale) }
         sync()
         publish()
+        removedObserver = NotificationCenter.default.addObserver(forName: Connector.removedNotification, object: nil,
+                                                                 queue: .main) { [weak self] note in
+            guard let id = note.object as? String else { return }
+            MainActor.assumeIsolated { self?.removedByMac(hostID: id) }
+        }
     }
+
+    private var removedObserver: NSObjectProtocol?
 
     /// Same Tailscale address, ignoring case and a trailing dot.
     static func sameAddress(_ a: String?, _ b: String?) -> Bool {
@@ -187,8 +202,8 @@ final class HostsModel: ObservableObject {
             forgotten = forgotten.filter { f in !hosts.contains { $0.id == f.key } }
             UserDefaults.standard.set(forgotten, forKey: Self.forgottenKey)
 
-            let local = hosts.map { h in
-                MacSync.Local(mac: h.synced, paired: h.deviceSecret != nil, fromSync: h.fromSync == true)
+            let local = hosts.filter { $0.oneTime != true }.map { h in
+                MacSync.Local(mac: h.synced, paired: h.deviceSecret != nil || h.allowed == true, fromSync: h.fromSync == true)
             }
             let result = MacSync.merge(local: local, remote: remote, unreadable: unreadable)
             let before = hosts
@@ -242,8 +257,16 @@ final class HostsModel: ObservableObject {
         }
         guard let i = hosts.firstIndex(where: { $0.id == host.id }) else { return }
         hosts[i].lastConnected = Date()
+        hosts[i].allowed = true
+        status[host.id] = .ready
         if let device { hosts[i].device = device }
         if hosts[i].hostKey == nil, let hostKey { hosts[i].hostKey = hostKey }
+        save()
+    }
+
+    func setAllowed(_ value: Bool, for host: PairedHost) {
+        guard let i = hosts.firstIndex(where: { $0.id == host.id }), hosts[i].allowed != (value ? true : nil) else { return }
+        hosts[i].allowed = value ? true : nil
         save()
     }
 
@@ -323,7 +346,7 @@ final class HostsModel: ObservableObject {
     func remove(_ host: PairedHost) {
         drop(host)
         save()
-        guard syncOn else { return }
+        guard syncOn, host.oneTime != true else { return }
         var forgotten = UserDefaults.standard.dictionary(forKey: Self.forgottenKey) as? [String: Date] ?? [:]
         forgotten[host.id] = Date()
         UserDefaults.standard.set(forgotten, forKey: Self.forgottenKey)
@@ -332,6 +355,7 @@ final class HostsModel: ObservableObject {
 
     private func drop(_ host: PairedHost) {
         UnlockStore.remove(host.id)
+        ConnectionHistory.forget(hostID: host.id)
         #if os(iOS)
         AccessReminder.cancel(hostID: host.id)
         Task { await PushModel.shared.forget(hostID: host.id) }
@@ -339,10 +363,16 @@ final class HostsModel: ObservableObject {
         hosts.removeAll { $0.id == host.id }
     }
 
-    /// Siri, Spotlight and widgets follow the list.
+    /// After a session window closes: a one-time host's access has ended, so it goes.
+    func sessionClosed(_ host: PairedHost) {
+        guard let h = hosts.first(where: { $0.id == host.id }), h.oneTime == true else { return }
+        remove(h)
+    }
+
+    /// Siri, Spotlight and widgets follow the list, without one-time hosts.
     func publish() {
         #if os(iOS)
-        SystemLinks.update(hosts)
+        SystemLinks.update(hosts.filter { $0.oneTime != true })
         #endif
     }
 
@@ -364,6 +394,14 @@ struct OpenedSession {
 
 enum ConnectorError: LocalizedError {
     case noRoute(String)
+    /// The Mac's person removed this device.
+    case removed(String)
+    /// The Mac's person didn't allow this device.
+    case notAllowed(String)
+    /// The Mac said no for another reason.
+    case refused(String)
+    /// `approve` only: the Mac's person hasn't chosen this device to answer its questions.
+    case notAsked(String)
     case notPaired
     case noTerminal(String)
     case notThisMac
@@ -371,13 +409,18 @@ enum ConnectorError: LocalizedError {
         switch self {
         case .notThisMac:
             return String(localized: "This isn't the Mac you added: it couldn't prove it's the same Open0. If Open0 was reinstalled or reset on that Mac, remove it here and add it again.")
-        case .noRoute(let why), .noTerminal(let why): return why
+        case .noRoute(let why), .noTerminal(let why), .removed(let why), .notAllowed(let why), .refused(let why), .notAsked(let why): return why
         case .notPaired: return String(localized: "This Mac needs a pairing code for Tailcat. Scan one from the Mac's Open0 menu.")
         }
     }
 }
 
 enum Connector {
+    /// Posted on the main queue when any connection (a check, the approvals listener, a session) hears that a Mac
+    /// removed this device. `object` is the host ID. The Mac says so only for a few minutes, so whoever hears it
+    /// must pass it on: `HostsModel` forgets that Mac.
+    static let removedNotification = Notification.Name("app.porthole.removedByMac")
+
     /// This device's Tailcat identity (WireGuard key). The Mac allowlists its
     /// public key at pairing time. Kept in the Keychain, never leaves the device.
     static func deviceIdentity() throws -> Identity {
@@ -422,12 +465,14 @@ enum Connector {
             }
         }
         if let text = tailcatAddress, let address = TailcatAddress(rawValue: text) {
-            let client = try TailcatClient(address: address, identity: identity)
+            // Shared with this app's other connections to the Mac: a second client would take over this device's
+            // traffic and stall a session that's open (TailcatClients).
+            let client = try await TailcatClients.shared.acquire(address, identity: identity)
             do {
                 let conn = try await client.connect(port: port, timeout: .seconds(20))
                 return (TailcatStream(conn, owner: client), client, "Tailcat")
             } catch {
-                await client.close()
+                await TailcatClients.shared.release(client)
                 throw error
             }
         }
@@ -449,7 +494,7 @@ enum Connector {
         let channel = MessageChannel(stream)
         defer {
             channel.close()
-            if let client { Task { await client.close() } }
+            if let client { Task { await TailcatClients.shared.release(client) } }
         }
         let name = await deviceName()
         channel.send(.pairRequest, json: PairRequest(token: token, deviceName: name,
@@ -458,7 +503,7 @@ enum Connector {
         let r = try await channel.expect(.pairResponse, as: PairResponse.self, timeout: .seconds(100))
         return PairedHost(id: r.hostID, name: r.hostName, deviceID: r.deviceID, deviceSecret: r.deviceSecret,
                           routes: r.routes, port: r.port, pairedAt: Date(), noTerminal: r.hostsTerminal == false ? true : nil,
-                          device: r.device?.checked)
+                          device: r.device?.checked, oneTime: r.oneTime == true ? true : nil)
     }
 
     /// Tailscale: no pairing. Connect once to learn the Mac's ID and name.
@@ -468,7 +513,7 @@ enum Connector {
                                port: port, pairedAt: Date())
         let session = try await connect(probe, probeOnly: true)
         session.channel.close()
-        if let c = session.tailcatClient { await c.close() }
+        if let c = session.tailcatClient { await TailcatClients.shared.release(c) }
         return PairedHost(id: session.authOK.hostID, name: session.authOK.hostName, deviceID: nil, deviceSecret: nil,
                           routes: HostRoutes(tailcatAddress: nil, tailscaleEndpoint: endpoint),
                           port: port, pairedAt: Date(), noTerminal: session.authOK.hostsTerminal == false ? true : nil,
@@ -492,8 +537,10 @@ enum Connector {
         return key
     }
 
+    /// `onWaiting`: the Mac is asking its person whether this device may use it.
     static func connect(_ host: PairedHost, kind: SessionKind = .screen, size: TerminalSize? = nil,
-                        probeOnly: Bool = false, findMacs: Bool = false) async throws -> OpenedSession {
+                        probeOnly: Bool = false, findMacs: Bool = false, timeout: Duration = .seconds(20),
+                        onWaiting: (@MainActor @Sendable () -> Void)? = nil) async throws -> OpenedSession {
         let identity = try deviceIdentity()
         let (stream, client, route) = try await open(tailscaleEndpoint: host.activeRoutes.tailscaleEndpoint,
                                                      tailcatAddress: host.activeRoutes.tailcatAddress,
@@ -504,10 +551,15 @@ enum Connector {
             let nonce = SessionAuth.randomBytes(HostProof.nonceLength)
             channel.send(.hello, json: Hello(deviceID: host.deviceID, deviceName: name, probe: probeOnly ? true : nil,
                                            kind: kind, terminalSize: size, findMacs: findMacs ? true : nil, device: .current,
-                                           hostNonce: nonce))
+                                           hostNonce: nonce, installID: InstallID.from(publicKey: identity.publicKey.rawValue),
+                                           canWait: probeOnly ? nil : true))
             // Over Tailscale the host answers authOK right away (the ACL already
             // let us in). Over Tailcat it challenges for the paired secret.
-            var frame = try await withTimeout(.seconds(20)) { try await channel.nextFrame() }
+            var frame = try await withTimeout(timeout) { try await channel.nextFrame() }
+            if frame.type == .waiting {
+                await onWaiting?()
+                frame = try await withTimeout(.seconds(100)) { try await channel.nextFrame() }
+            }
             if frame.type == .challenge {
                 // The secret is only ever used over Tailcat, whose address is fixed at pairing.
                 guard client != nil, let deviceID = host.deviceID, let secret = host.deviceSecret else { throw ConnectorError.notPaired }
@@ -518,7 +570,15 @@ enum Connector {
             if frame.type == .refused {
                 let refused = try? frame.decodeJSON(Refused.self)
                 let why = refused?.reason ?? String(localized: "The Mac refused the connection.")
-                throw refused?.noTerminal == true ? ConnectorError.noTerminal(why) : ConnectorError.noRoute(why)
+                switch refused?.code {
+                case .removed:
+                    let id = host.id
+                    DispatchQueue.main.async { NotificationCenter.default.post(name: removedNotification, object: id) }
+                    throw ConnectorError.removed(why)
+                case .notAllowed: throw ConnectorError.notAllowed(why)
+                case .notAsked: throw ConnectorError.notAsked(why)
+                default: throw refused?.noTerminal == true ? ConnectorError.noTerminal(why) : ConnectorError.refused(why)
+                }
             }
             guard frame.type == .authOK else { throw WireError.unexpected("unexpected \(frame.type)") }
             let ok = try frame.decodeJSON(AuthOK.self)
@@ -527,14 +587,41 @@ enum Connector {
             if let pinned = host.hostKey, !(proven.map { SessionAuth.constantTimeEqual($0, pinned) } ?? false) {
                 throw ConnectorError.notThisMac
             }
+            if kind == .approve, ok.kind != .approve {
+                throw ConnectorError.notAsked(String(localized: "Update Open0 on the Mac to answer its questions here."))
+            }
             if kind == .terminal, !probeOnly, ok.kind != .terminal {
                 throw ConnectorError.noRoute(String(localized: "Update Open0 on the Mac to use the terminal."))
             }
             return OpenedSession(channel: channel, tailcatClient: client, route: route, authOK: ok, hostKey: proven)
         } catch {
             channel.close()
-            if let client { await client.close() }
+            if let client { await TailcatClients.shared.release(client) }
             throw error
         }
     }
 }
+
+#if DEBUG
+extension HostsModel {
+    /// `-sampleMacs YES`: made-up Macs with each status light, for screenshots. In memory only, never saved.
+    static let samples = UserDefaults.standard.bool(forKey: "sampleMacs")
+
+    func showSamples() {
+        func mac(_ id: String, _ name: String, _ kind: DeviceInfo.Kind, _ model: String, used: TimeInterval?, terminal: Bool = true) -> PairedHost {
+            var h = PairedHost(id: id, name: name, deviceID: "sample", deviceSecret: nil,
+                               routes: HostRoutes(tailcatAddress: nil, tailscaleEndpoint: "\(id).example.ts.net:7300"), port: 7300, pairedAt: Date())
+            h.device = DeviceInfo(kind: kind, model: model, os: "macOS 27.2")
+            h.lastConnected = used.map { Date().addingTimeInterval(-$0) }
+            h.noTerminal = terminal ? nil : true
+            return h
+        }
+        hosts = [mac("studio", "Studio", .macstudio, "Mac Studio", used: 300),
+                 mac("air", "MacBook Air", .macbook, "MacBook Air", used: 86_400),
+                 mac("mini", "Mini", .macmini, "Mac mini", used: nil, terminal: false),
+                 mac("office", "Office iMac", .imac, "iMac", used: 604_800)]
+        status = ["studio": .ready, "air": .ready,
+                  "mini": .noAccess(String(localized: "Not allowed yet: connect to ask")), "office": .off(String(localized: "Not reachable"))]
+    }
+}
+#endif

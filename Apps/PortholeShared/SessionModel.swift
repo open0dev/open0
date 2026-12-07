@@ -27,7 +27,14 @@ final class SessionModel: ObservableObject {
         case ended(String)
     }
 
-    @Published var state: State = .connecting
+    @Published var state: State = .connecting {
+        didSet { if case .ended = state { recordHistory() } }
+    }
+    /// The Mac is asking its person whether this device may use it.
+    @Published private(set) var waitingForApproval = false
+    /// For the history: when this connection started, and samples of how it went.
+    private var connectedAt: Date?
+    private var fpsTotal = 0.0, fpsSamples = 0, latencyTotal = 0.0, latencySamples = 0
     @Published var route = ""
     @Published var path = ""
     @Published var latencyMs: Int?
@@ -46,6 +53,8 @@ final class SessionModel: ObservableObject {
     @Published private(set) var canRetry = true
     private var advisor = QualityAdvisor()
     static let suggestKey = "suggestQuality"
+    /// The quality to start with on cellular data or a hotspot. Missing or "high": the same as Wi-Fi.
+    static let cellularKey = "cellularQuality"
 
     /// Gets the Mac's key once it proves one, so a reconnect checks it too.
     private(set) var host: PairedHost
@@ -85,9 +94,12 @@ final class SessionModel: ObservableObject {
     private let onConnected: (DeviceInfo?, Data?, String) -> Void
     /// The Mac said whether it can open terminals.
     private let onHostsTerminal: (Bool) -> Void
+    /// The Mac's person removed this device.
+    private let onRemoved: () -> Void
 
     init(host: PairedHost, kind: SessionKind = .screen, onConnected: @escaping (DeviceInfo?, Data?, String) -> Void = { _, _, _ in },
-         onHostsTerminal: @escaping (Bool) -> Void = { _ in }) {
+         onHostsTerminal: @escaping (Bool) -> Void = { _ in }, onRemoved: @escaping () -> Void = {}) {
+        self.onRemoved = onRemoved
         self.host = host
         self.kind = kind
         self.onConnected = onConnected
@@ -95,6 +107,7 @@ final class SessionModel: ObservableObject {
     }
 
     func start() {
+        NetworkCost.start()
         stop()
         latencyMs = nil
         suggestion = nil
@@ -106,17 +119,21 @@ final class SessionModel: ObservableObject {
         tasks.append(Task {
             do {
                 #if os(iOS)
-                let s = host.id == DemoMac.id ? DemoMac.open(kind) : try await Connector.connect(host, kind: kind, size: terminalSize)
+                let s = host.id == DemoMac.id ? DemoMac.open(kind)
+                    : try await Connector.connect(host, kind: kind, size: terminalSize, onWaiting: { [weak self] in self?.waitingForApproval = true })
                 #else
-                let s = try await Connector.connect(host, kind: kind, size: terminalSize)
+                let s = try await Connector.connect(host, kind: kind, size: terminalSize, onWaiting: { [weak self] in self?.waitingForApproval = true })
                 #endif
+                waitingForApproval = false
                 if Task.isCancelled {
                     s.channel.close()
-                    if let c = s.tailcatClient { await c.close() }
+                    if let c = s.tailcatClient { await TailcatClients.shared.release(c) }
                     return
                 }
                 session = s
                 route = s.route
+                connectedAt = Date()
+                (fpsTotal, fpsSamples, latencyTotal, latencySamples) = (0, 0, 0, 0)
                 shellStays = s.authOK.via == .tailcat
                 state = .connected
                 if kind == .terminal { watchForOutput() }
@@ -125,6 +142,9 @@ final class SessionModel: ObservableObject {
                 // The answer must come from the Mac the password was saved for.
                 canUnlock = kind == .screen && s.authOK.acceptsUnlock == true && s.authOK.hostID == host.id
                 advisor.restart(LockPolicy.now())
+                // Settings › Sessions › On cellular data. Only for a new session's first quality.
+                if canChangeQuality, quality == .high, NetworkCost.expensive,
+                   let q = QualityLevel(rawValue: UserDefaults.standard.string(forKey: Self.cellularKey) ?? "") { quality = q }
                 if canChangeQuality, quality != .high { s.channel.send(.quality, json: QualityRequest(level: quality)) }
                 let proven = s.authOK.hostID == host.id ? s.hostKey : nil
                 if host.hostKey == nil, let proven { host.hostKey = proven }
@@ -149,6 +169,11 @@ final class SessionModel: ObservableObject {
                 #endif
             } catch {
                 guard !Task.isCancelled else { return }
+                waitingForApproval = false
+                if case ConnectorError.removed = error {
+                    canRetry = false
+                    onRemoved()
+                }
                 if case ConnectorError.noTerminal = error {
                     canRetry = false
                     onHostsTerminal(false)
@@ -159,15 +184,29 @@ final class SessionModel: ObservableObject {
     }
 
     func stop() {
+        recordHistory()
         if kind == .screen { send(.releaseAll) }
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
         extras.end()
         if let s = session {
             s.channel.close()
-            if let client = s.tailcatClient { Task { await client.close() } }
+            if let client = s.tailcatClient { Task { await TailcatClients.shared.release(client) } }
         }
         session = nil
+    }
+
+    /// Once per connection, when it ends.
+    private func recordHistory() {
+        guard let start = connectedAt else { return }
+        connectedAt = nil
+        #if os(iOS)
+        if host.id == DemoMac.id { return }
+        #endif
+        ConnectionHistory.add(ConnectionEntry(hostID: host.id, startedAt: start, seconds: Int(Date().timeIntervalSince(start).rounded()),
+                                              route: route, kind: kind.rawValue,
+                                              averageFPS: kind == .screen && fpsSamples > 0 ? fpsTotal / Double(fpsSamples) : nil,
+                                              averageLatencyMs: latencySamples > 0 ? latencyTotal / Double(latencySamples) : nil))
     }
 
     func send(_ event: InputEvent) {
@@ -367,7 +406,10 @@ final class SessionModel: ObservableObject {
                     case .pong:
                         if let p = try? frame.decodeJSON(Ping.self) {
                             let ms = Int((Ping.nowMicros() &- p.t) / 1000)
-                            await MainActor.run { self?.latencyMs = ms; self?.lastPong = Date() }
+                            await MainActor.run {
+                                self?.latencyMs = ms; self?.lastPong = Date()
+                                if ms >= 0, ms < 10_000 { self?.latencyTotal += Double(ms); self?.latencySamples += 1 }
+                            }
                         }
                     case .ping:
                         channel.pong(frame)
@@ -400,6 +442,7 @@ final class SessionModel: ObservableObject {
                     return
                 }
                 self.fps = renderer.takeFrameCount()
+                if self.fps > 0 { self.fpsTotal += Double(self.fps); self.fpsSamples += 1 }
                 self.watchQuality()
             }
         })

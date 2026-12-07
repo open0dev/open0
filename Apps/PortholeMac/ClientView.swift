@@ -36,6 +36,7 @@ struct MacsView: View {
     @State private var renaming: PairedHost?
     @State private var newName = ""
     @State private var savingPassword: PairedHost?
+    @State private var historyFor: PairedHost?
 
     var body: some View {
         Group {
@@ -59,6 +60,15 @@ struct MacsView: View {
         }
         .sheet(isPresented: $adding) { AddMacSheet() }
         .sheet(item: $savingPassword) { SavePasswordSheet(host: $0) }
+        .sheet(item: $historyFor) { host in
+            VStack(alignment: .leading, spacing: 12) {
+                Text("\(host.name) History").font(.headline)
+                List { ConnectionHistoryList(entries: ConnectionHistory.entries(for: host.id)) }.frame(minHeight: 240)
+                Text("Sessions from this Mac, newest first. Kept only here.").font(.caption).foregroundStyle(.secondary)
+                HStack { Spacer(); Button("Done") { historyFor = nil }.keyboardShortcut(.defaultAction) }
+            }
+            .padding(20).frame(width: 440)
+        }
         .confirmationDialog("Forget \(removing?.name ?? "this Mac")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget"), role: .destructive) { if let r = removing { hosts.remove(r) }; removing = nil }
         }
@@ -67,8 +77,17 @@ struct MacsView: View {
             Button("Rename") { hosts.rename(host, to: newName) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("Only changes the name in your list. Leave it empty to use the Mac's own name.") }
-        .onAppear { ClientWindows.appeared() }
+        .onAppear { ClientWindows.appeared(); hosts.refreshStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hosts.refreshStatus() }
         .onDisappear { ClientWindows.disappeared() }
+    }
+
+    /// Why the light is grey or red, if it is.
+    private func problem(_ host: PairedHost) -> String? {
+        switch hosts.status[host.id] {
+        case .off(let why)?, .noAccess(let why)?: return why
+        default: return nil
+        }
     }
 
     private func row(_ host: PairedHost) -> some View {
@@ -83,10 +102,13 @@ struct MacsView: View {
                             .padding(.horizontal, 7).padding(.vertical, 2).background(.quaternary, in: Capsule())
                     }
                 }
-                Text(own ? (host.device ?? .current).summary ?? "" : host.needsPairing ? String(localized: "Synced from iCloud. Pair this Mac with it to connect.")
-                     : [host.device?.summary, host.usesTailscale ? "Tailscale" : nil, host.usesTailcat ? "Tailcat" : nil,
-                      host.lastConnected.map { "used \(relative($0))" }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    if !own { StatusLight(status: hosts.status[host.id]) }
+                    Text(own ? (host.device ?? .current).summary ?? "" : host.needsPairing ? String(localized: "Synced from iCloud. Pair this Mac with it to connect.")
+                         : [problem(host), host.device?.summary, host.usesTailscale ? "Tailscale" : nil, host.usesTailcat ? "Tailcat" : nil,
+                          host.lastConnected.map { "used \(relative($0))" }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Spacer()
             if own {
@@ -109,6 +131,7 @@ struct MacsView: View {
                     }
                 }
                 if !own { UnlockMenuItems(host: host) { savingPassword = host } }
+                if !own { Button("History…") { historyFor = host } }
                 Button("Rename…") { newName = host.name; renaming = host }
                 if !own || !hosts.syncOn { Button("Forget This Mac…", role: .destructive) { removing = host } }
             } label: { Image(systemName: "ellipsis.circle") }
@@ -215,6 +238,7 @@ struct ClientSessionView: View {
                     }
                     .onGeometryChange(for: CGSize.self) { $0.size } action: { model.extras.area = $0 }
             case .terminal: TerminalScreen(model: model).padding(6).opacity(model.state == .connected ? 1 : 0.35)
+            case .approve: EmptyView()      // never opened as a window
             }
             if model.kind == .screen, showTrackpad, model.state == .connected { trackpad }
             overlay
@@ -270,7 +294,8 @@ struct ClientSessionView: View {
     private var overlay: some View {
         switch model.state {
         case .connected: EmptyView()
-        case .connecting: ProgressView("Connecting to \(model.host.name)…").foregroundStyle(.white)
+        case .connecting:
+            ProgressView(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this Mac…" : "Connecting to \(model.host.name)…").foregroundStyle(.white)
         case .ended(let reason):
             VStack(spacing: 12) {
                 Text(reason).multilineTextAlignment(.center).frame(maxWidth: 360)
@@ -280,7 +305,7 @@ struct ClientSessionView: View {
                 }
             }
             .padding(20)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .panelGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 }

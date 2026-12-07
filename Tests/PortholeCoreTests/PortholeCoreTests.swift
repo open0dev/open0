@@ -229,3 +229,18 @@ final class MiscTests: XCTestCase {
         XCTAssertFalse(String(decoding: try JSONEncoder().encode(ok), as: UTF8.self).contains("hostsTerminal"))
     }
 }
+
+final class OneTimePairingTests: XCTestCase {
+    private let json = #"{"hostID":"H","hostName":"PC","deviceID":"D","deviceSecret":"AAAA","routes":{"tailcatAddress":"tc"},"port":7300"#
+
+    func testOneTimeIsReadWhenSent() throws {
+        let r = try JSONDecoder().decode(PairResponse.self, from: Data((json + #","oneTime":true}"#).utf8))
+        XCTAssertEqual(r.oneTime, true)
+    }
+
+    func testHostsThatDontSendItAreLasting() throws {
+        let r = try JSONDecoder().decode(PairResponse.self, from: Data((json + "}").utf8))
+        XCTAssertNil(r.oneTime)
+        XCTAssertFalse(String(decoding: try JSONEncoder().encode(r), as: UTF8.self).contains("oneTime"))
+    }
+}

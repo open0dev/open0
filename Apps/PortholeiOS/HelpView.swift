@@ -268,6 +268,7 @@ struct HelpBar: View {
 @available(iOS 27, *)
 struct HelpCard: View {
     @State private var open = false
+    @Environment(\.appStyle) private var style
     @ObservedObject private var model = HelpModel.shared
     var body: some View {
         if ScreenSource.isAvailable {
@@ -283,7 +284,8 @@ struct HelpCard: View {
                 }
                 .multilineTextAlignment(.leading)
                 .padding(14)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(style.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay { if let b = style.border { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(b, lineWidth: style.borderWidth) } }
             }
             .buttonStyle(.plain)
             .sheet(isPresented: $open) { HelpView() }

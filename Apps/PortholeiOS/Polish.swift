@@ -15,6 +15,17 @@ extension View {
         }
     }
 
+    /// Glass over the Mac's picture. Its controls are white, so the glass keeps a dark tint whatever the Mac shows:
+    /// plain glass turns light over a light window, and the controls vanish into it.
+    @ViewBuilder
+    func sessionGlass<S: InsettableShape>(_ shape: S, interactive: Bool = false) -> some View {
+        if #available(iOS 26, *) {
+            glassEffect((interactive ? Glass.regular.interactive() : .regular).tint(.black.opacity(0.5)), in: shape)
+        } else {
+            background(.ultraThinMaterial, in: shape).background(Color.black.opacity(0.4), in: shape)
+        }
+    }
+
     /// Fades only, when motion is reduced.
     func calmAnimation<V: Equatable>(_ value: V) -> some View { modifier(CalmAnimation(value: value)) }
 }

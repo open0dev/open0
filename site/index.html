@@ -20,7 +20,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="bar">
   <a class="brand" href="#main"><img src="logo.jpg" alt="" width="32" height="32">Open0</a>
-  <nav aria-label="Main"><a href="#nano">Nano mode</a><a href="#terminal">Terminal</a><a href="#private">Security</a><a href="#get">Get it</a><a class="gh" href="https://github.com/open0dev/open0">GitHub</a></nav>
+  <nav aria-label="Main"><a href="#nano">Nano mode</a><a href="#terminal">Terminal</a><a href="#private">Security</a><a href="#get">Get it</a><a class="gh" href="https://github.com/open0dev/open0"><svg class="ghi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></nav>
 </header>
 
 <main id="main">
@@ -28,7 +28,7 @@
   <div class="sky">
     <h1>Open access.<br>Zero exposure.</h1>
     <p>See and control your Macs, or open a terminal on them, from iPhone, iPad or another Mac. No account, and nothing opened to the internet.</p>
-    <div class="cta"><a class="btn" href="#get">Get Open0</a><a class="btn line" href="https://github.com/open0dev/open0">View the source</a></div>
+    <div class="cta"><a class="btn" href="#get">Get Open0</a><a class="btn line" href="https://github.com/open0dev/open0"><svg class="ghi" viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>View the source</a></div>
     <div class="stores"><a class="badge" href="https://apps.apple.com/app/id6841967633"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"></a><a class="badge" href="https://apps.apple.com/app/id6842048253"><img src="badges/mac-app-store.svg" width="156" height="40" alt="Download on the Mac App Store"></a></div>
   </div>
   <div class="sea">
@@ -74,6 +74,16 @@ Build complete
 <u>studio</u> ~ % <em></em></pre></div>
 </section>
 
+<section class="wrap split" id="ai">
+  <div><h2>Let Claude use your Mac, on your terms</h2>
+  <p>AI apps on the same Mac, such as Claude Code, can see the screen through Open0 and, if you allow it, use the mouse, keyboard and clipboard. In Claude Code, add the <a href="https://github.com/open0dev/claude-plugin">Open0 plugin</a>. Any other app that speaks the Model Context Protocol can run <code>/Applications/Open0.app/Contents/MacOS/open0-host mcp</code> as a local server.</p>
+  <p>It's off until you turn it on. You approve each app on the Mac, a bar shows while one is working, and Stop or ⌃⌥⌘. ends it at once. Moving the mouse pauses it. Password fields, the lock screen and password managers stay off-limits, and everything goes in the connection log. Needs the GitHub version of Open0.</p></div>
+  <div class="term" role="img" aria-label="Illustration: adding the Open0 plugin in Claude Code"><div class="tl"><i></i><i></i><i></i></div><pre aria-hidden="true"><u>studio</u> ~ % claude
+&gt; /plugin marketplace add open0dev/claude-plugin
+&gt; /plugin install open0@open0
+&gt; take a screenshot and tidy up my Desktop<em></em></pre></div>
+</section>
+
 <section class="wrap" id="connect">
   <h2>Two ways in. Both yours.</h2>
   <div class="ways">
@@ -90,14 +100,14 @@ Build complete
     <div><dt>Nothing exposed</dt><dd>No router settings and no port forwarding. Over Tailscale it listens only on your tailnet.</dd></div>
     <div><dt>Open to inspection</dt><dd>The apps, protocol and Mac engine are Apache-2.0. Builds from source contact no Open0 service.</dd></div>
   </dl>
-  <p class="fine">The official apps can send an anonymous daily usage count, which you can turn off, and optional notifications. Read the <a href="https://github.com/open0dev/open0/blob/main/PRIVACY.md">privacy policy</a> and the <a href="https://github.com/open0dev/open0/blob/main/SECURITY.md">security notes</a>, including what isn't finished.</p>
+  <p class="fine">The official apps can send an anonymous daily usage count, which you can turn off, and optional notifications. Read the <a href="/privacy">privacy policy</a> and the <a href="https://github.com/open0dev/open0/blob/main/SECURITY.md">security notes</a>, including what isn't finished.</p>
 </div></section>
 
 <section class="wrap" id="get">
   <h2>Get Open0</h2>
   <p class="lead">Open0 is in early testing. Put it on each Mac you want to reach, then add the Mac on your iPhone or iPad.</p>
   <div class="get">
-    <article class="pick"><h3>Mac, from GitHub</h3><p class="price">Free</p><p>Everything, including terminals on this Mac. Needs macOS 14 and Apple silicon.</p><a class="btn" href="https://github.com/open0dev/open0/releases/download/v0.4.2/Open0-0.4.2.dmg">Download the DMG</a></article>
+    <article class="pick"><h3>Mac, from GitHub</h3><p class="price">Free</p><p>Everything, including terminals on this Mac. Needs macOS 14 and Apple silicon.</p><a class="btn" href="https://github.com/open0dev/open0/releases/download/v0.6.0/Open0-0.6.0.dmg">Download the DMG</a></article>
     <article><h3>Mac App Store</h3><p class="price">Free</p><p>Share the screen and connect to other Macs. No terminal on this Mac.</p><a class="badge" href="https://apps.apple.com/app/id6842048253"><img src="badges/mac-app-store.svg" width="156" height="40" alt="Download on the Mac App Store"></a><p class="fine">In Apple’s review now; the link works once it’s approved.</p></article>
     <article><h3>iPhone and iPad</h3><p class="price">Free + Premium</p><p>One app for both, on iOS 17 or later. Get Help is free. Connecting to Macs needs Premium: yearly, or once for life.</p><a class="badge" href="https://apps.apple.com/app/id6841967633"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"></a></article>
   </div>
@@ -106,6 +116,6 @@ Build complete
 </section>
 </main>
 
-<footer class="wrap"><p>Open0 is open source under <a href="https://github.com/open0dev/open0/blob/main/LICENSE">Apache-2.0</a>. It's an independent project, not affiliated with or endorsed by Tailscale or Apple. Product names belong to their owners. Help: <a href="/support">support</a> · <a href="mailto:support@open0.dev">support@open0.dev</a>.</p></footer>
+<footer class="wrap"><p>Open0 is open source under <a href="https://github.com/open0dev/open0/blob/main/LICENSE">Apache-2.0</a>. It's an independent project, not affiliated with or endorsed by Tailscale, Apple or Anthropic. Product names belong to their owners. Help: <a href="/support">support</a> · <a href="mailto:support@open0.dev">support@open0.dev</a>. It has an <a href="https://www.bestpractices.dev/projects/17476">OpenSSF best practices badge</a>.</p></footer>
 </body>
 </html>

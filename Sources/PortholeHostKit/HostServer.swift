@@ -12,6 +12,7 @@
 //    Revoking = delete the record + restart the Tailcat listener (same key and
 //    region, so the address is unchanged) to drop it from the allowlist.
 
+import CoreGraphics
 import Foundation
 import Network
 import PortholeCore
@@ -24,11 +25,25 @@ public enum HostEvent: Sendable {
     /// Answer with `answerPairing`.
     case pairingRequested(HostServer.PairingRequest)
     case paired(String)
+    /// The person allowed a device on the tailnet.
+    case allowed(String)
     case revoked(name: String, reason: String)
     case sessionStarted(SessionInfo)
     case sessionEnded(SessionInfo)
     case refused(String)
     case error(String)
+    /// An AI app asks for a scope. Answer with `answerAI`.
+    case aiRequested(AIRequest)
+    case aiStarted(AIStatus)
+    case aiEnded(AIStatus)
+    /// Something an AI app did, or was refused, in words for the log. Never typed text or clipboard contents.
+    case aiAction(name: String, what: String)
+    /// An AI app asks the person a yes/no question. Answer with `answerAIQuestion`.
+    case aiAsked(AIQuestion)
+    /// A device the person chose answered a question the Mac was waiting on.
+    case approvalAnswered(ApprovalRequest, by: String, allow: Bool)
+    /// A question (by `ApprovalRequest.id`) isn't waiting any more, wherever it was answered. Close its panel.
+    case approvalClosed(String)
 }
 
 public struct PairingInfo: Sendable, Equatable {
@@ -52,11 +67,33 @@ public struct HostSnapshot: Sendable {
     public var running: Bool
     /// Devices that saved this Mac's password.
     public var savedLogins: [String] = []
+    /// The AI app connected through the local socket, if any.
+    public var ai: AIStatus?
+    /// An AI app waiting for the person's answer.
+    public var aiRequest: AIRequest?
+    /// An AI app's yes/no question waiting for an answer.
+    public var aiQuestion: AIQuestion?
+    /// Devices that may answer questions and are connected now, by paired device ID or tailnet key.
+    public var listening: Set<String> = []
+    /// Apps the person chose "Always Allow" for.
+    public var aiApps: [AIApp] = []
+    /// The AI socket exists (Settings › AI is on and the host is running).
+    public var aiListening = false
+    /// Devices allowed over Tailscale.
+    public var tailnetDevices: [TailnetDevice] = []
+    /// Finished sessions, newest first.
+    public var history: [ConnectionRecord] = []
 }
 
 public final class HostServer: @unchecked Sendable {
     public var onEvent: (@Sendable (HostEvent) -> Void)?
-    public let hostName: String
+    /// The Mac's own name, from System Settings › General › Sharing.
+    public let systemName: String
+    /// What devices see: Settings › General's name, or the Mac's own.
+    public var hostName: String {
+        let chosen = settings.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return chosen.isEmpty ? systemName : String(chosen.prefix(63))
+    }
 
     private let store: HostStore
     private let audit: AuditLog
@@ -71,6 +108,8 @@ public final class HostServer: @unchecked Sendable {
     private var running = false
     private var tailcatServer: TailcatServer?
     private var tailcatAddress: TailcatAddress?
+    /// Removed devices' keys on the running Tailcat allowlist.
+    private var removedKeysAllowed: Set<String> = []
     private var restartingTailcat = false
     private var nwListener: NWListener?
     private var pairing: PairingWindow?
@@ -85,6 +124,13 @@ public final class HostServer: @unchecked Sendable {
     /// Asks the person at this Mac about a device that has the pairing code.
     public struct PairingRequest: Sendable, Equatable { public let id: UUID; public let name: String; public let code: String }
     private var awaiting: (request: PairingRequest, answer: CheckedContinuation<Bool, Never>)?
+    /// AI apps on this Mac, over a local socket. See docs/AI-CONNECTOR.md.
+    private var ai: AIHost!
+    /// Questions the Mac waits on, also sent to the devices the person chose (`approve` sessions).
+    private let approvals = ApprovalHub()
+    private var lastAttention = Date.distantPast
+    /// At most one `attention` push a minute.
+    static let attentionInterval: TimeInterval = 60
 
     private struct PairingWindow {
         let id = UUID()
@@ -100,7 +146,13 @@ public final class HostServer: @unchecked Sendable {
         store = try HostStore()
         audit = AuditLog(directory: store.url.deletingLastPathComponent())
         push = PushSender(store: store)
-        hostName = Host.current().localizedName ?? "Mac"
+        systemName = Host.current().localizedName ?? "Mac"
+        ai = AIHost(directory: store.url.deletingLastPathComponent(), store: store, approvals: approvals,
+                    phoneInControl: { [weak self] in self?.phoneInControl ?? false },
+                    emit: { [weak self] in self?.emit($0) })
+        approvals.onOpened = { [weak self] _, listening in self?.callForAttention(except: listening) }
+        approvals.onAnswered = { [weak self] r, by, allow in self?.emit(.approvalAnswered(r, by: by, allow: allow)) }
+        approvals.onClosed = { [weak self] id in self?.emit(.approvalClosed(id)) }
     }
 
     public var hostID: String { store.snapshot.hostID }
@@ -108,12 +160,16 @@ public final class HostServer: @unchecked Sendable {
 
     public func snapshot() -> HostSnapshot {
         let state = store.snapshot
+        let (aiStatus, aiRequest, aiQuestion, aiListening) = (ai.status, ai.request, ai.question, ai.isListening)
+        let keys = approverKeys(state).filter(approvals.isListening)
         lock.lock(); defer { lock.unlock() }
         return HostSnapshot(hostName: hostName, settings: state.settings, tailscale: tailscale,
                             tailscaleActive: useTailscale, tailscaleEndpoint: endpointLocked,
                             tailcatActive: useTailcat && tailcatServer != nil, devices: state.devices,
                             session: activeSession?.info, pairing: pairing?.info, running: running,
-                            savedLogins: state.unlockKeys.map(\.name))
+                            savedLogins: state.unlockKeys.map(\.name), ai: aiStatus, aiRequest: aiRequest,
+                            aiQuestion: aiQuestion, listening: keys, aiApps: state.aiApps, aiListening: aiListening,
+                            tailnetDevices: state.tailnetDevices, history: state.history)
     }
 
     private var endpointLocked: String? {
@@ -154,6 +210,7 @@ public final class HostServer: @unchecked Sendable {
         if wantTailcat { try await startTailcat() }
 
         lock.lock(); running = true; lock.unlock()
+        syncAI()
         await sweepExpired()
         sweepTask?.cancel()
         sweepTask = Task { [weak self] in
@@ -179,6 +236,7 @@ public final class HostServer: @unchecked Sendable {
         lock.unlock()
         session?.stop()
         endShells { _ in true }
+        ai.stop()
         listener?.cancel()
         await server?.close()
         lock.lock(); restartingTailcat = false; lock.unlock()
@@ -202,6 +260,8 @@ public final class HostServer: @unchecked Sendable {
             endShells { $0.hasPrefix("tailnet:") }
         }
         if !new.tailnetTerminal { endTerminal { $0.deviceID == nil } keys: { $0.hasPrefix("tailnet:") } }
+        if old.ai.allowControl, !new.ai.allowControl { ai.controlTurnedOff() }
+        if new.ai.enabled != old.ai.enabled { syncAI() }
         lock.lock(); let isRunning = running; lock.unlock()
         guard isRunning else { return }          // applied on start()
         keepAwake.apply(new.keepAwake)
@@ -213,8 +273,77 @@ public final class HostServer: @unchecked Sendable {
         }
     }
 
+    // MARK: AI apps
+
+    /// The socket exists exactly while Settings › AI is on and the host runs. Never in the App Store build.
+    private func syncAI() {
+        let want = store.snapshot.settings.ai.enabled && !Sandbox.active && lock.withLock({ running })
+        if want {
+            do { try ai.start() } catch { emit(.error("Open0 couldn't open its AI socket: \(error.localizedDescription)")) }
+        } else {
+            ai.stop()
+        }
+    }
+
+    /// A device's screen session is on: it wins over an AI app.
+    private var phoneInControl: Bool {
+        lock.withLock { activeSession.map { $0.info.kind == .screen } ?? false }
+    }
+
+    /// The person's answer to an `aiRequested` event.
+    public func answerAI(_ request: AIRequest, _ consent: AIConsent) { ai.answer(request, consent) }
+
+    /// The person's answer to an `aiAsked` question. Nil: they dismissed it without answering.
+    public func answerAIQuestion(_ question: AIQuestion, yes: Bool?) { ai.answer(question, yes) }
+
+    // MARK: Devices that answer questions
+
+    /// Lets a device answer this Mac's questions (`approve` sessions), or takes that back at once.
+    /// `key` is a paired device's ID or a tailnet device's key.
+    public func setAsks(_ on: Bool, key: String) {
+        lock.lock(); let owner = tailscale.loginName; lock.unlock()
+        store.update { state in
+            if let i = state.devices.firstIndex(where: { $0.id == key }) { state.devices[i].asks = on ? true : nil }
+            if let i = state.tailnetDevices.firstIndex(where: { $0.id == key }) {
+                state.tailnetDevices[i].asks = on && state.tailnetDevices[i].canAsk(ownerLogin: owner) ? true : nil
+            }
+        }
+        if !on { approvals.detach { $0 == key } }
+        emit(.stateChanged)
+    }
+
+    private func approverKeys(_ state: HostState) -> Set<String> {
+        Set(state.devices.filter { $0.asks == true }.map(\.id) + state.tailnetDevices.filter { $0.asks == true }.map(\.id))
+    }
+
+    /// "Open0 on one of your Macs needs you", to chosen devices that aren't connected. Never says which Mac or what.
+    private func callForAttention(except listening: Set<String>) {
+        let keys = approverKeys(store.snapshot).subtracting(listening)
+        guard !keys.isEmpty else { return }
+        let now = Date()
+        let due = lock.withLock { () -> Bool in
+            guard now.timeIntervalSince(lastAttention) >= Self.attentionInterval else { return false }
+            lastAttention = now
+            return true
+        }
+        if due { push.send(.attention, to: push.grants(for: keys)) }
+    }
+
+    /// The kill switch: ends the AI connection and lets go of every key and button.
+    public func stopAI() { ai.stopActive() }
+
+    /// Takes back "Always Allow" for an app.
+    public func forgetAIApp(id: String) {
+        ai.forget(appID: id)
+        emit(.stateChanged)
+    }
+
+    /// Where AI apps connect: `open0-host mcp` relays stdio to it.
+    public var aiSocketPath: String { ai.socketURL.path }
+
     /// Someone is connected or left a terminal running.
     public var isInUse: Bool {
+        if ai.status != nil { return true }
         lock.lock(); defer { lock.unlock() }
         return activeSession != nil || shells.values.contains { $0.isRunning }
     }
@@ -330,11 +459,17 @@ public final class HostServer: @unchecked Sendable {
             store.update { $0.tailcatIdentityJSON = identity.json }
             snap = store.snapshot
         }
+        if !PostQuantum.hasPresharedKey(identity) {
+            hostLog("!! This Mac's Tailcat key has no pre-shared key: sessions lose their post-quantum layer")
+        }
         let relay: RelaySelection = snap.tailcatRegionID.map { .region($0) } ?? .automatic
         // Tailcat lets everyone in when this list is empty, so it never is: the key of an
         // identity nobody keeps stands in.
+        // Removed devices can still reach the listener, only to hear that they were removed.
+        let removedKeys = snap.removedDevices.filter(\.current).compactMap { $0.tailcatPublicKey.flatMap(NodePublicKey.init(rawValue:)) }
         let allowed = [try Identity.generate().publicKey]
             + snap.devices.compactMap { $0.tailcatPublicKey.flatMap(NodePublicKey.init(rawValue:)) }
+            + removedKeys
 
         let server = try TailcatServer(configuration: .init(identity: identity, relay: relay, allowedClients: allowed))
         let listener = try await server.listen(on: snap.settings.port)
@@ -347,6 +482,7 @@ public final class HostServer: @unchecked Sendable {
         lock.lock()
         tailcatServer = server
         tailcatAddress = address
+        removedKeysAllowed = Set(removedKeys.map(\.rawValue))
         lock.unlock()
         acceptLoop(listener, owner: server, pairingOnly: false)
     }
@@ -457,19 +593,45 @@ public final class HostServer: @unchecked Sendable {
 
     public func revoke(deviceID: String, reason: String = "Revoked on this Mac") async {
         guard let device = store.device(id: deviceID) else { return }
-        store.update { $0.devices.removeAll { $0.id == deviceID }; $0.unlockKeys.removeAll { $0.deviceID == deviceID } }
+        store.update {
+            $0.devices.removeAll { $0.id == deviceID }; $0.unlockKeys.removeAll { $0.deviceID == deviceID }
+            $0.removedDevices = $0.removedDevices.filter(\.current)
+                + [RemovedDevice(deviceID: deviceID, tailcatPublicKey: device.tailcatPublicKey, removedAt: Date())]
+        }
         push.send(.removed, to: push.take(deviceIDs: [deviceID]))
         lock.lock(); let s = activeSession; lock.unlock()
         if s?.info.deviceID == deviceID { s?.stop() }
         endShells { $0 == "device:\(deviceID)" }
+        approvals.detach { $0 == deviceID }
         emit(.revoked(name: device.name, reason: reason))
         await restartTailcat()
+    }
+
+    /// Removes a device allowed over Tailscale. Its next connection hears that it was removed, then it is a stranger again.
+    public func removeTailnetDevice(id: String) {
+        guard let device = store.snapshot.tailnetDevices.first(where: { $0.id == id }) else { return }
+        store.update {
+            $0.tailnetDevices.removeAll { $0.id == id }
+            $0.removedDevices = $0.removedDevices.filter(\.current)
+                + (InstallID.isValid(id) ? [RemovedDevice(installID: id, login: device.login, removedAt: Date())] : [])
+        }
+        lock.lock(); let s = activeSession; lock.unlock()
+        if s?.info.tailnetKey == id { s?.stop() }
+        approvals.detach { $0 == id }
+        emit(.revoked(name: device.name, reason: "Revoked on this Mac"))
+        emit(.stateChanged)
+    }
+
+    public func clearHistory() {
+        store.update { $0.history.removeAll() }
+        emit(.stateChanged)
     }
 
     /// Revokes Tailcat devices unused for longer than `autoRevokeDays`.
     func sweepExpired() async {
         lock.lock(); let stale = Set(shells.filter { $0.value.isStale }.keys); lock.unlock()
         if !stale.isEmpty { endShells { stale.contains($0) } }
+        await dropToldKeys()
         let snap = store.snapshot
         let days = snap.settings.autoRevokeDays
         guard days > 0 else { return }
@@ -480,14 +642,30 @@ public final class HostServer: @unchecked Sendable {
         }
         guard !expired.isEmpty else { return }
         let ids = Set(expired.map(\.id))
-        store.update { $0.devices.removeAll { ids.contains($0.id) }; $0.unlockKeys.removeAll { k in k.deviceID.map(ids.contains) ?? false } }
+        store.update {
+            $0.devices.removeAll { ids.contains($0.id) }; $0.unlockKeys.removeAll { k in k.deviceID.map(ids.contains) ?? false }
+            $0.removedDevices = $0.removedDevices.filter(\.current)
+                + expired.map { RemovedDevice(deviceID: $0.id, tailcatPublicKey: $0.tailcatPublicKey, removedAt: now) }
+        }
         push.send(.removed, to: push.take(deviceIDs: ids))
         endShells { key in ids.contains { key == "device:\($0)" } }
+        approvals.detach { ids.contains($0) }
         for d in expired {
             hostLog("Revoked \(d.name): unused for \(days) days")
             emit(.revoked(name: d.name, reason: "Not used for \(days) days"))
         }
         await restartTailcat()
+    }
+
+    /// Forgets removals that are no longer told, and takes their keys off the Tailcat allowlist once no session
+    /// would be dropped by the restart.
+    private func dropToldKeys() async {
+        if store.snapshot.removedDevices.contains(where: { !$0.current }) {
+            store.update { $0.removedDevices.removeAll { !$0.current } }
+        }
+        let keep = Set(store.snapshot.removedDevices.compactMap(\.tailcatPublicKey))
+        let restart = lock.withLock { !removedKeysAllowed.isSubset(of: keep) && activeSession == nil }
+        if restart { await restartTailcat() }
     }
 
     private func terminalStillAllowed(_ info: SessionInfo) -> Bool {
@@ -532,10 +710,10 @@ public final class HostServer: @unchecked Sendable {
         }
     }
 
-    private func refuse(_ channel: MessageChannel, _ reason: String, noTerminal: Bool? = nil) {
+    private func refuse(_ channel: MessageChannel, _ reason: String, noTerminal: Bool? = nil, code: Refused.Code? = nil) {
         hostLog("!! Refused: \(reason)")
         emit(.refused(reason))
-        channel.send(.refused, json: Refused(reason: reason, noTerminal: noTerminal))
+        channel.send(.refused, json: Refused(reason: reason, noTerminal: noTerminal, code: code))
         channel.close()
     }
 
@@ -583,20 +761,33 @@ public final class HostServer: @unchecked Sendable {
         channel.close()
     }
 
+    static let deviceApprovalTimeout: TimeInterval = 90
+
     private func askToPair(name: String, code: String) async -> Bool {
         let request = PairingRequest(id: UUID(), name: name, code: code)
-        return await withCheckedContinuation { cont in
+        let allowed = await withCheckedContinuation { cont in
             lock.lock()
             let old = awaiting
             awaiting = (request, cont)
             lock.unlock()
             old?.answer.resume(returning: false)
             emit(.pairingRequested(request))
+            // A tailnet device (no code) can also be allowed from a chosen device. A pairing code can't: the person
+            // compares it with the new device's screen, and only the person at the Mac sees both.
+            if code.isEmpty {
+                approvals.open(ApprovalRequest(id: request.id.uuidString, kind: .device, from: name,
+                                               secondsLeft: Int(Self.deviceApprovalTimeout)),
+                               deadline: Date().addingTimeInterval(Self.deviceApprovalTimeout)) { [weak self] allow in
+                    self?.answerPairing(request, allow: allow)
+                }
+            }
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(90))
+                try? await Task.sleep(for: .seconds(Self.deviceApprovalTimeout))
                 self?.answerPairing(request, allow: false)
             }
         }
+        if code.isEmpty { approvals.close(request.id.uuidString) }
+        return allowed
     }
 
     /// The answer to `.pairingRequested`. Late or repeated answers do nothing.
@@ -629,6 +820,8 @@ public final class HostServer: @unchecked Sendable {
         var shellKey: String?
         /// Proven to be signed in to Tailscale as this Mac's owner.
         var isOwner = false
+        /// A probe from a device the person hasn't allowed yet.
+        var needsApproval = false
 
         switch via {
         case .tailscale:
@@ -651,13 +844,44 @@ public final class HostServer: @unchecked Sendable {
                 isOwner = mine?.caseInsensitiveCompare(theirs) == .orderedSame
             }
             let name = peer.map(\.description).flatMap { $0.isEmpty ? nil : $0 } ?? "\(HelpCode.safeName(hello.deviceName)) (unverified name)"
+            let login = peer?.loginName?.lowercased()
+            let installID = InstallID.isValid(hello.installID) ? hello.installID : nil
+            let key = installID ?? "name:\(HelpCode.safeName(hello.deviceName))"
+            switch snap.tailnetAccess(installID: installID, key: key, login: login, isOwner: isOwner, probe: hello.probe == true) {
+            case .removed:
+                store.update { $0.markTold { installID != nil && $0.installID == installID } }
+                return refuse(channel, "\(hostName) removed this device.", code: .removed)
+            case .allowed:
+                if hello.probe != true && hello.kind != .approve { touchTailnet(key, info: hello.device?.checked) }
+            case .allowOwner:
+                allowTailnet(key: key, name: name, login: login, info: hello.device?.checked)
+            case .needsApproval:
+                // Answered as before, so the device can add this Mac, but it learns it must ask first.
+                needsApproval = true
+            case .ask where hello.kind == .approve:
+                // Listening for questions never asks the person: only a device already allowed may.
+                return refuse(channel, "\(hostName) hasn't allowed this device yet.", code: .needsApproval)
+            case .ask:
+                // The ACL let this device reach the Mac; the person here decides whether it may use it.
+                if hello.canWait == true { channel.send(.waiting) }
+                guard await askToPair(name: name, code: "") else {
+                    return refuse(channel, "\(hostName) didn't allow this device.", code: .notAllowed)
+                }
+                allowTailnet(key: key, name: name, login: login, info: hello.device?.checked)
+            }
             info = SessionInfo(peerName: name, via: .tailscale, deviceID: nil)
+            info.tailnetKey = key
             terminalAllowed = snap.settings.tailnetTerminal
             if let ip = peerIP, let login = peer?.loginName { shellKey = "tailnet:\(login.lowercased()):\(ip)" }
 
         case .tailcat:
             guard let deviceID = hello.deviceID, let device = store.device(id: deviceID) else {
-                return refuse(channel, "This device is no longer paired with \(hostName). Scan a new pairing code.")
+                if let id = hello.deviceID {
+                    // Its key leaves the allowlist after the grace period, at the next restart (see sweepExpired).
+                    // Restarting now would drop everyone else's sessions.
+                    store.update { $0.markTold { $0.deviceID == id } }
+                }
+                return refuse(channel, "\(hostName) removed this device. Scan a new pairing code to add it again.", code: .removed)
             }
             let nonce = SessionAuth.randomBytes(32)
             channel.send(.challenge, json: Challenge(hostName: hostName, nonce: nonce))
@@ -668,7 +892,7 @@ public final class HostServer: @unchecked Sendable {
             info = SessionInfo(peerName: device.name, via: .tailcat, deviceID: device.id)
             terminalAllowed = device.terminalAllowed == true
             shellKey = "device:\(device.id)"
-            if hello.probe != true { touch(deviceID: device.id, info: hello.device?.checked) }
+            if hello.probe != true && hello.kind != .approve { touch(deviceID: device.id, info: hello.device?.checked) }
         }
         info.device = hello.device?.checked
 
@@ -682,12 +906,20 @@ public final class HostServer: @unchecked Sendable {
             var ok = AuthOK(hostID: snap.hostID, hostName: hostName, via: via, peerDescription: info.peerName, displays: [],
                             hostsTerminal: TerminalShell.available, macs: macs)
             ok.device = .current
+            ok.needsApproval = needsApproval ? true : nil
+            let missing = (CGPreflightScreenCaptureAccess() ? [] : ["screenRecording"])
+                + (InputInjector.hasAccessibility(prompt: false) ? [] : ["accessibility"])
+            ok.missingPermissions = missing.isEmpty ? nil : missing
             let proof = proof(for: hello, hostID: snap.hostID, signingKey: snap.signingKey)
             ok.hostKey = proof?.key
             ok.hostProof = proof?.signature
             channel.send(.authOK, json: ok)
             channel.close()
             return
+        }
+
+        if hello.kind == .approve {
+            return await runApprove(channel, hello: hello, info: info, isOwner: isOwner, snap: snap)
         }
 
         info.kind = hello.kind ?? .screen
@@ -718,7 +950,7 @@ public final class HostServer: @unchecked Sendable {
         session.onPushGrant = { [push, store] grant in
             // A device revoked mid-session must not leave a grant behind.
             if let id = info.deviceID, store.device(id: id) == nil { return }
-            push.remember(grant, deviceID: info.deviceID)
+            push.remember(grant, deviceID: info.deviceID, tailnetKey: info.tailnetKey)
         }
         session.onUnlockKey = { [weak self, store] k in
             if let id = info.deviceID, store.device(id: id) == nil { return false }
@@ -741,6 +973,7 @@ public final class HostServer: @unchecked Sendable {
         // The permission may have been withdrawn while the shell was starting.
         if info.kind == .terminal, !terminalStillAllowed(info) { session.stop(); endShells { $0 == shellKey ?? temporaryKey } }
         previous?.stop()                 // one controller at a time; newest wins
+        if info.kind == .screen { ai.phoneTookOver() }   // a device wins over an AI app
         emit(.sessionStarted(info))
         // Wait for the peer's own grant, so it isn't told about itself.
         Task { [push] in
@@ -752,9 +985,113 @@ public final class HostServer: @unchecked Sendable {
         if let temporaryKey { endShells { $0 == temporaryKey } }
 
         touch(deviceID: info.deviceID)
+        if let key = info.tailnetKey { touchTailnet(key) }
+        record(info, totals: session.sentTotals)
         lock.lock()
         if activeSession === session { activeSession = nil }
         lock.unlock()
         emit(.sessionEnded(info))
+    }
+
+    // MARK: Approve sessions
+
+    /// How long an `approve` session may stay silent. Devices ping every 20 seconds.
+    static let approveIdle: Duration = .seconds(60)
+
+    /// A device the person chose listens for this Mac's questions and answers them. No video, input or shell,
+    /// and it never takes over the screen, ends another session or counts as using the Mac.
+    private func runApprove(_ channel: MessageChannel, hello: Hello, info: SessionInfo, isOwner: Bool, snap: HostState) async {
+        let key: String
+        if let id = info.deviceID {
+            guard store.device(id: id)?.asks == true else {
+                return refuse(channel, "\(hostName) doesn't ask this device. Turn on Ask on This Device in Open0 on the Mac.", code: .notAsked)
+            }
+            key = id
+        } else {
+            lock.lock(); let owner = tailscale.loginName; lock.unlock()
+            guard let k = info.tailnetKey, isOwner,
+                  let d = store.snapshot.tailnetDevices.first(where: { $0.id == k }), d.asks == true, d.canAsk(ownerLogin: owner) else {
+                return refuse(channel, "\(hostName) doesn't ask this device. Turn on Ask on This Device in Open0 on the Mac.", code: .notAsked)
+            }
+            key = k
+        }
+        var ok = AuthOK(hostID: snap.hostID, hostName: hostName, via: info.via, peerDescription: info.peerName, displays: [],
+                        acceptsPush: PushSender.available ? true : nil, kind: .approve)
+        ok.device = .current
+        let proof = proof(for: hello, hostID: snap.hostID, signingKey: snap.signingKey)
+        ok.hostKey = proof?.key
+        ok.hostProof = proof?.signature
+        channel.send(.authOK, json: ok)
+
+        let listener = approvals.attach(key: key, name: info.peerName, channel: channel)
+        emit(.stateChanged)
+        defer {
+            approvals.detach(listener)
+            channel.close()
+            emit(.stateChanged)
+        }
+        do {
+            while true {
+                let frame = try await withTimeout(Self.approveIdle) { try await channel.nextFrame() }
+                switch frame.type {
+                case .ping: channel.pong(frame)
+                case .approvalAnswer:
+                    guard let a = try? frame.decodeJSON(ApprovalAnswer.self) else { continue }
+                    // Removed or switched off since it connected: the answer doesn't count.
+                    guard stillAsks(key) else { return }
+                    if approvals.answer(a, from: listener) {
+                        if info.deviceID != nil { touch(deviceID: info.deviceID) } else { touchTailnet(key) }
+                    } else {
+                        channel.send(.approvalClosed, json: ApprovalClosed(id: a.id))
+                    }
+                case .pushGrant:
+                    if let g = try? frame.decodeJSON(PushGrant.self), stillAsks(key) {
+                        push.remember(g, deviceID: info.deviceID, tailnetKey: info.tailnetKey)
+                    }
+                default: break
+                }
+            }
+        } catch WireError.closed {
+            // normal disconnect
+        } catch {
+            hostLog("!! Approve session ended: \(error)")
+        }
+    }
+
+    private func stillAsks(_ key: String) -> Bool {
+        let s = store.snapshot
+        return s.devices.contains { $0.id == key && $0.asks == true } || s.tailnetDevices.contains { $0.id == key && $0.asks == true }
+    }
+
+    private func record(_ info: SessionInfo, totals: (frames: Int, bytes: Int)) {
+        let seconds = max(0, Int(Date().timeIntervalSince(info.startedAt).rounded()))
+        let screen = info.kind == .screen && seconds > 0 && totals.frames > 0
+        let entry = ConnectionRecord(deviceName: info.peerName, deviceKey: info.deviceID ?? info.tailnetKey,
+                                     startedAt: info.startedAt, seconds: seconds, via: info.via, kind: info.kind,
+                                     averageMbps: screen ? Double(totals.bytes) * 8 / Double(seconds) / 1_000_000 : nil,
+                                     averageFPS: screen ? Double(totals.frames) / Double(seconds) : nil)
+        store.update { state in
+            state.history.insert(entry, at: 0)
+            if state.history.count > ConnectionRecord.keep { state.history.removeLast(state.history.count - ConnectionRecord.keep) }
+        }
+    }
+
+    private func allowTailnet(key: String, name: String, login: String?, info: DeviceInfo?) {
+        store.update { state in
+            state.tailnetDevices.removeAll { $0.id == key }
+            state.tailnetDevices.append(TailnetDevice(id: key, name: name, login: login, allowedAt: Date(), lastUsed: Date(), info: info))
+        }
+        hostLog("✓ Allowed \(name) over Tailscale")
+        emit(.allowed(name))
+        emit(.stateChanged)
+    }
+
+    private func touchTailnet(_ key: String, info: DeviceInfo? = nil) {
+        store.update { state in
+            if let i = state.tailnetDevices.firstIndex(where: { $0.id == key }) {
+                state.tailnetDevices[i].lastUsed = Date()
+                if let info { state.tailnetDevices[i].info = info }
+            }
+        }
     }
 }

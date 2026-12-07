@@ -27,6 +27,7 @@ enum SystemLinks {
     static var on: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
 
     static func update(_ hosts: [PairedHost]) {
+        WatchBridge.shared.update(hosts)
         let macs = on ? hosts.filter { !$0.needsPairing }.map { ListedMac(id: $0.id, name: $0.name, terminal: $0.noTerminal != true, last: $0.lastConnected, symbol: $0.device?.symbol) } : []
         let names = MacList.read().map { [$0.id, $0.name] }
         guard MacList.write(macs) else { return }
@@ -101,15 +102,20 @@ extension View {
 private struct FollowSession: ViewModifier {
     @ObservedObject var model: SessionModel
     @State private var activity = SessionActivity()
+    @State private var watchID = UUID().uuidString
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
         content
             .onChange(of: model.state) { _, state in
                 switch state {
-                case .connected: activity.connected(model.host, kind: model.kind, keepsRunning: model.kind == .terminal && model.shellStays)
+                case .connected:
+                    activity.connected(model.host, kind: model.kind, keepsRunning: model.kind == .terminal && model.shellStays)
+                    WatchBridge.shared.began(watchID, mac: model.host.id, kind: model.kind) { [weak model] in model?.stop() }
                 // Ended while away is what iOS does to a paused app: keep the way back.
-                case .ended: if phase == .active { activity.end() }
+                case .ended:
+                    WatchBridge.shared.ended(watchID)
+                    if phase == .active { activity.end() }
                 case .connecting: break
                 }
             }
@@ -117,6 +123,6 @@ private struct FollowSession: ViewModifier {
                 if now == .background { activity.left() }
                 if now == .active { if model.state == .connected { activity.returned() } else { activity.end() } }
             }
-            .onDisappear { activity.end() }
+            .onDisappear { activity.end(); WatchBridge.shared.ended(watchID) }
     }
 }

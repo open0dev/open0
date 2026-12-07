@@ -23,6 +23,7 @@ struct PortholeApp: App {
         Incoming.emptyOutbox()
         SessionActivity.endLeftovers()
         AppTips.start()
+        WatchBridge.shared.start()
         #if DEBUG
         // For screenshots and tests: open the demo at once.
         if let k = UserDefaults.standard.string(forKey: "demo") { HomeView.startDemo = SessionKind(rawValue: k) }
@@ -42,6 +43,9 @@ struct PortholeApp: App {
                 .environmentObject(hosts)
                 .environmentObject(clipboard)
                 .onAppear { cover(phase) }
+                #if DEBUG
+                .onAppear { if HostsModel.samples { hosts.showSamples() } }
+                #endif
                 .onChange(of: lock.locked) { cover(phase) }
                 .onChange(of: phase) { _, now in
                     if now == .background { lock.left(); if !lock.asking { promptDue = true } }
@@ -56,6 +60,11 @@ struct PortholeApp: App {
                     if let link = OpenLink(url: url) { OpenRouter.shared.wanted = link }
                     else if let invite = PairingInvite(url: url) { incomingLink = invite }
                 }
+                .onReceive(hosts.$status) { WatchBridge.shared.statuses($0) }
+                // Questions from Macs that chose this iPhone, while the app runs. Nothing stays open in the background.
+                .onReceive(hosts.$hosts) { Approvals.listener.sync($0, active: phase != .background) }
+                .onChange(of: phase) { _, now in Approvals.listener.sync(hosts.hosts, active: now != .background) }
+                .onAppear { let h = hosts; WatchBridge.shared.refreshMacs = { [weak h] in h?.refreshStatus() } }
                 .onContinueUserActivity(CSSearchableItemActionType) { a in
                     if let id = a.userInfo?[CSSearchableItemActivityIdentifier] as? String { OpenRouter.shared.wanted = OpenLink(mac: id, terminal: false) }
                 }
@@ -80,19 +89,6 @@ struct AppGlyph: View {
     }
 }
 
-struct Chip: View {
-    let text: String
-    let symbol: String
-    var body: some View {
-        Label(text, systemImage: symbol)
-            .font(.caption2.weight(.semibold))
-            .lineLimit(1)
-            .padding(.horizontal, 7).padding(.vertical, 3)
-            .background(.tint.opacity(0.12), in: Capsule())
-            .foregroundStyle(.tint)
-    }
-}
-
 // MARK: - Home
 
 struct HomeView: View {
@@ -112,11 +108,15 @@ struct HomeView: View {
     @State private var renaming: PairedHost?
     @State private var newName = ""
     @State private var savingPassword: PairedHost?
+    @State private var info: PairedHost?
+    /// Before compact rows: true showed a list. Still read for people who set it (see MacLayout).
     static let listKey = "macs.list"
     #if DEBUG
     static var startDemo: SessionKind?
     #endif
-    @AppStorage(HomeView.listKey) private var asList = false
+    @AppStorage(MacLayout.key) private var layout = MacLayout.saved
+    @Environment(\.appStyle) private var style
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var onTailnet = TailscaleInterface.tailnetIPv4() != nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var hSize
@@ -128,60 +128,65 @@ struct HomeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    tailnetBanner
-                    if !hosts.hosts.isEmpty { TipView(FasterTip()) }
+                    ApprovalsView(listener: Approvals.listener)
+                    if !hosts.hosts.isEmpty {
+                        tailnetChip
+                        TipView(FasterTip())
+                    }
                     if hosts.hosts.isEmpty {
                         emptyState
                     } else {
-                        LazyVGrid(columns: asList ? [GridItem(.flexible(), alignment: .top)] : columns, spacing: 14) {
+                        LazyVGrid(columns: layout == .cards ? columns : [GridItem(.flexible(), alignment: .top)],
+                                  spacing: layout == .compact ? 8 : 14) {
                             ForEach(hosts.hosts) { host in
-                                MacCard(host: host, asList: asList) { kind in
+                                MacCard(host: host, status: hosts.status[host.id], layout: layout) { kind in
                                     if host.needsPairing { add(); return }
                                     open(host, kind)
                                 }
                                     .contextMenu { macMenu(host) }
-                                    .overlay(alignment: .topTrailing) {
-                                        Menu { macMenu(host) } label: {
+                                    .overlay(alignment: layout == .compact && !typeSize.isAccessibilitySize ? .trailing : .topTrailing) {
+                                        Button { info = host } label: {
                                             Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
                                                 .frame(width: 44, height: 44).contentShape(Rectangle())
                                         }
-                                        .accessibilityLabel("Options for \(host.name)")
+                                        .accessibilityLabel("Info for \(host.name)")
                                     }
                             }
                         }
                     }
                     if #available(iOS 27, *) { HelpCard() }
-                    if !hosts.hosts.isEmpty { demoButton.frame(maxWidth: .infinity) }
                 }
                 .padding()
             }
-            .background(Color(.systemGroupedBackground))
+            .background(style.background)
             .background { macKeys }
-            .safeAreaInset(edge: .bottom) { if #available(iOS 27, *) { HelpBar() } }
-            .navigationTitle("Your Macs")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { showTutorial = true } label: { Image(systemName: "questionmark") }
-                        .accessibilityLabel("Practice gestures")
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                VStack(spacing: 0) {
+                    if !hosts.hosts.isEmpty { floatingBar }
+                    if #available(iOS 27, *) { HelpBar() }
                 }
+            }
+            .navigationTitle("Macs")
+            .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showPrivacy = true } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                         .keyboardShortcut(",")
                         .disabled(busy)
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { add() } label: { Image(systemName: "plus.circle.fill").font(.title3) }
-                        .accessibilityLabel("Add a Mac")
-                        .keyboardShortcut("n")
-                        .disabled(busy)
-                }
             }
+            .confirmationDialog("Try a demo Mac", isPresented: $askDemo, titleVisibility: .visible) {
+                Button("Screen") { active = OpenRequest(host: DemoMac.host, kind: .screen) }
+                Button("Terminal") { active = OpenRequest(host: DemoMac.host, kind: .terminal) }
+            } message: { Text("It runs on this device and needs no connection.") }
+            .sheet(item: $info) { MacInfoSheet(host: $0).environmentObject(hosts).themed() }
             .fullScreenCover(isPresented: $showTutorial) {
                 TutorialView(mode: hSize == .regular && vSize == .regular ? .direct : .trackpad) { showTutorial = false }
                     .preferredColorScheme(.dark)
             }
-            .sheet(isPresented: $showPrivacy) { SettingsView().themed().environmentObject(hosts).environmentObject(clipboard) }
+            .sheet(isPresented: $showPrivacy) { SettingsView { kind in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { active = OpenRequest(host: DemoMac.host, kind: kind) }      // after the sheet closes
+                }.themed().environmentObject(hosts).environmentObject(clipboard) }
             .alert("Rename this Mac", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { host in
                 TextField(host.macName ?? host.name, text: $newName)
                 Button("Rename") { hosts.rename(host, to: newName) }
@@ -197,23 +202,36 @@ struct HomeView: View {
             .onChange(of: incomingLink?.id, initial: true) { openLink() }
             .fullScreenCover(item: $active) { open in
                 let model = { SessionModel(host: open.host, kind: open.kind, onConnected: { hosts.markConnected(open.host, device: $0, hostKey: $1, answeredAs: $2) },
-                                             onHostsTerminal: { hosts.setHostsTerminal($0, for: open.host) }) }
-                switch open.kind {
-                case .screen: SessionView(model: model()).environmentObject(clipboard)
-                case .terminal: TerminalSessionView(model: model())
+                                             onHostsTerminal: { hosts.setHostsTerminal($0, for: open.host) },
+                                             onRemoved: { hosts.removedByMac(open.host) }) }
+                Group {
+                    switch open.kind {
+                    case .screen: SessionView(model: model()).environmentObject(clipboard)
+                    case .terminal: TerminalSessionView(model: model())
+                    case .approve: EmptyView()      // answered in ApprovalsView, never opened as a session
+                    }
                 }
+                .themedTint()
+                .onDisappear { hosts.sessionClosed(open.host); hosts.refreshStatus() }
             }
             .task {
                 #if DEBUG
                 if let k = Self.startDemo { Self.startDemo = nil; active = OpenRequest(host: DemoMac.host, kind: k) }
+                // `-pairLink porthole://…`: pairs without the Add sheet, for simulator runs where nobody can tap.
+                if let link = UserDefaults.standard.string(forKey: "pairLink"), let url = URL(string: link),
+                   let invite = PairingInvite(url: url), !hosts.hosts.contains(where: { $0.name == invite.hostName }) {
+                    _ = try? await hosts.add(invite)
+                }
+                if UserDefaults.standard.string(forKey: "settings") != nil { showPrivacy = true }
                 #endif
                 await FeatureFlags.refresh(platform: "ios")
                 await Usage.countToday(platform: "ios", device: UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone")
                 await PushModel.shared.start()
+                hosts.refreshStatus()
             }
             .onChange(of: active?.id) { _, now in if now == nil { Incoming.emptyOutbox() } }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { onTailnet = TailscaleInterface.tailnetIPv4() != nil; hosts.sync() }
+                if phase == .active { onTailnet = TailscaleInterface.tailnetIPv4() != nil; hosts.sync(); if active == nil { hosts.refreshStatus() } }
                 openWanted()
             }
             .onChange(of: router.wanted, initial: true) { openWanted() }
@@ -239,7 +257,7 @@ struct HomeView: View {
         if host.needsPairing { return add() }
         renaming = nil
         askDemo = false
-        (showAdd, showPrivacy, showPaywall, showTutorial, checkedLink, savingPassword) = (false, false, false, false, nil, nil)
+        (showAdd, showPrivacy, showPaywall, showTutorial, checkedLink, savingPassword, info) = (false, false, false, false, nil, nil, nil)
         let kind: SessionKind = w.terminal && host.noTerminal != true ? .terminal : .screen
         if active != nil {
             active = nil                    // one session at a time, as on the Mac
@@ -250,7 +268,7 @@ struct HomeView: View {
     }
 
     /// In a session every key belongs to the Mac.
-    private var busy: Bool { active != nil || showAdd || showPrivacy || showPaywall || showTutorial || checkedLink != nil || savingPassword != nil || renaming != nil }
+    private var busy: Bool { active != nil || showAdd || showPrivacy || showPaywall || showTutorial || checkedLink != nil || savingPassword != nil || renaming != nil || info != nil }
 
     /// ⌘1 to ⌘9 open the first Macs, on iPads with a keyboard.
     private var macKeys: some View {
@@ -292,18 +310,47 @@ struct HomeView: View {
         }
     }
 
-    private var tailnetBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "point.3.connected.trianglepath.dotted").accessibilityHidden(true)
-                .foregroundStyle(onTailnet ? .green : .secondary)
-            Text(onTailnet ? String(localized: "Tailscale is on. Macs on your tailnet connect with no pairing.")
-                           : String(localized: "Tailscale is off on this device. Paired (Tailcat) Macs still work."))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
+    /// Green when Tailscale is on here; orange only when a Mac needs it.
+    private var tailnetChip: some View {
+        let needed = hosts.hosts.contains { $0.usesTailscale && !$0.usesTailcat }
+        let color: Color = onTailnet ? style.ready : (needed ? .orange : .secondary)
+        return HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(onTailnet ? String(localized: "Tailscale on") : String(localized: "Tailscale off"))
+                .font(.footnote.weight(.semibold))
         }
-        .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .foregroundStyle(onTailnet ? Color.primary : color)
+        .padding(.horizontal, 10).padding(.vertical, 5)
+        .background(color.opacity(0.14), in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(onTailnet ? String(localized: "Macs on your tailnet connect with no pairing.")
+                                     : String(localized: "Paired (Tailcat) Macs still work."))
+    }
+
+    /// Main actions within thumb reach. Glass on iOS 26 and later.
+    private var floatingBar: some View {
+        HStack(spacing: 4) {
+            Button { add() } label: {
+                Label("Add a Mac", systemImage: "plus").font(.body.weight(.semibold))
+                    .padding(.horizontal, 6).frame(minHeight: 34)
+            }
+            .buttonStyle(.borderedProminent)
+            .buttonBorderShape(.capsule)
+            .keyboardShortcut("n")
+            .disabled(busy)
+            Button { askDemo = true } label: {
+                Label("Demo", systemImage: "play.rectangle").padding(.horizontal, 10).frame(minHeight: 44)
+            }
+            Button { showTutorial = true } label: {
+                Label("Practice", systemImage: "hand.tap").padding(.horizontal, 10).frame(minHeight: 44)
+            }
+            .accessibilityLabel("Practice gestures")
+        }
+        .labelStyle(.titleAndIcon)
+        .padding(5)
+        .panelGlass(Capsule(), interactive: true)
+        .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+        .padding(.bottom, 8)
     }
 
     private var emptyState: some View {
@@ -328,10 +375,6 @@ struct HomeView: View {
     private var demoButton: some View {
         Button { askDemo = true } label: { Label("Try a demo Mac", systemImage: "play.rectangle") }
             .buttonStyle(.bordered)
-            .confirmationDialog("Try a demo Mac", isPresented: $askDemo, titleVisibility: .visible) {
-                Button("Screen") { active = OpenRequest(host: DemoMac.host, kind: .screen) }
-                Button("Terminal") { active = OpenRequest(host: DemoMac.host, kind: .terminal) }
-            } message: { Text("It runs on this device and needs no connection.") }
     }
 }
 
@@ -341,10 +384,41 @@ struct OpenRequest: Identifiable {
     var id: String { host.id + kind.rawValue }
 }
 
+/// How the Macs home screen shows each Mac.
+enum MacLayout: String, CaseIterable, Identifiable {
+    case cards, list, compact
+    var id: String { rawValue }
+    static let key = "macs.layout"
+    /// What people chose before there were three: the old list switch.
+    static var saved: MacLayout { UserDefaults.standard.bool(forKey: HomeView.listKey) ? .list : .cards }
+
+    var name: String {
+        switch self {
+        case .cards: String(localized: "Cards")
+        case .list: String(localized: "List")
+        case .compact: String(localized: "Compact")
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .cards: "square.grid.2x2"
+        case .list: "list.bullet.rectangle"
+        case .compact: "list.dash"
+        }
+    }
+}
+
 struct MacCard: View {
     let host: PairedHost
-    var asList = false
+    var status: MacStatus? = nil
+    var layout = MacLayout.cards
     let action: (SessionKind) -> Void
+    @Environment(\.appStyle) private var style
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var scheme
+
+    /// Accent text on a faint accent fill is too dim in the dark: lighter there, for 4.5:1.
+    private var lift: Double { scheme == .dark ? 0.3 : 0 }
 
     private func openButton(_ title: LocalizedStringKey, _ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
         Button { action(kind) } label: {
@@ -352,6 +426,7 @@ struct MacCard: View {
                 Image(systemName: symbol).font(.callout.weight(.semibold))
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
+            .brightness(kind == .screen ? 0 : lift)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(.tint.opacity(kind == .screen ? 1 : 0.14), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             .foregroundStyle(kind == .screen ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
@@ -361,32 +436,75 @@ struct MacCard: View {
         .accessibilityLabel(name)
     }
 
-    private var chips: some View {
-        HStack(spacing: 6) {
-            if host.usesTailscale { Chip(text: "Tailscale", symbol: "point.3.connected.trianglepath.dotted") }
-            if host.usesTailcat { Chip(text: "Tailcat", symbol: "bolt.horizontal") }
+    /// "Tailscale · Used yesterday"
+    private var statusLine: String {
+        let route: String? = host.usesTailscale ? "Tailscale" : (host.usesTailcat ? String(localized: "Paired") : nil)
+        let used = host.lastConnected.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
+            ?? (host.needsPairing ? String(localized: "From iCloud. Pair to connect") : String(localized: "Not used yet"))
+        // Grey or red says why first; green needs no words.
+        switch status {
+        case .off(let why)?, .noAccess(let why)?: return [why, route].compactMap { $0 }.joined(separator: " · ")
+        default: return [route, used].compactMap { $0 }.joined(separator: " · ")
         }
     }
 
-    private var icon: some View {
+    private var icon: some View { iconView(46) }
+
+    private func iconView(_ side: CGFloat) -> some View {
         Image(systemName: host.symbol)
-            .font(.system(size: 26, weight: .regular))
+            .font(.system(size: side * 0.56, weight: .regular))
             .foregroundStyle(.tint)
-            .frame(width: 46, height: 46)
-            .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .frame(width: side, height: side)
+            .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: side * 0.26, style: .continuous))
             .accessibilityHidden(true)
+    }
+
+    /// Icon-only Screen and Terminal buttons for compact rows. Names stay for VoiceOver and Large Content Viewer.
+    private func smallButton(_ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
+        Button { action(kind) } label: {
+            Image(systemName: symbol).font(.callout.weight(.semibold))
+                .brightness(kind == .screen ? 0 : lift)
+                .frame(width: 44, height: 36)
+                .background(.tint.opacity(kind == .screen ? 1 : 0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .foregroundStyle(kind == .screen ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
+        .accessibilityLabel(name)
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
+    }
+
+    /// One line per Mac: icon, name, light, and icon buttons. Falls back to the list row at large text sizes.
+    private var compactRow: some View {
+        HStack(spacing: 10) {
+            iconView(32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(host.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    StatusLight(status: status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                    Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if host.needsPairing {
+                smallButton("Pair with \(host.name)", "qrcode", .screen)
+            } else {
+                if host.noTerminal != true { smallButton("Open terminal on \(host.name)", "terminal", .terminal) }
+                smallButton("Open screen on \(host.name)", "display", .screen)
+            }
+        }
+        .padding(.trailing, 34)     // room for the options button
     }
 
     private var details: some View {
         Group {
             Text(host.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
-            ViewThatFits(in: .horizontal) {
-                chips
-                chips.labelStyle(.iconOnly)         // narrow cards and large text
-            }
             if let what = host.device?.summary { Text(verbatim: what).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
-            Text(host.lastConnected.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") } ?? (host.needsPairing ? String(localized: "From iCloud. Pair to connect") : String(localized: "Not used yet")))
-                .font(.caption).foregroundStyle(.secondary)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                StatusLight(status: status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
+                Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
         }
     }
 
@@ -417,8 +535,12 @@ struct MacCard: View {
     }
 
     var body: some View {
+        let compact = layout == .compact && !typeSize.isAccessibilitySize
+        let shape = RoundedRectangle(cornerRadius: compact ? 13 : 16, style: .continuous)
         Group {
-            if asList {
+            if compact {
+                compactRow
+            } else if layout != .cards {
                 listRow
             } else {
                 VStack(alignment: .leading, spacing: 10) {
@@ -428,68 +550,62 @@ struct MacCard: View {
                 }
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, compact ? 6 : 14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+        .background(style.surface, in: shape)
+        .overlay { if let b = style.border { shape.strokeBorder(b, lineWidth: style.borderWidth) } }
+        .shadow(color: .black.opacity(style.shadow ? 0.06 : 0), radius: 8, y: 3)
     }
 }
 
 // MARK: - Add a Mac
 
 struct AddMacView: View {
-    enum Method: String, CaseIterable, Identifiable {
-        case tailscale, scan
-        var id: String { rawValue }
-        var name: LocalizedStringKey { self == .tailscale ? "On my tailnet" : "Scan code" }
-    }
-
     @EnvironmentObject var hosts: HostsModel
     @Environment(\.dismiss) private var dismiss
     let initial: PairingInvite?
 
-    @State private var method: Method = TailscaleInterface.tailnetIPv4() != nil ? .tailscale : .scan
     @State private var macName = ""
     @State private var pasted = ""
     @State private var status: String?
     @State private var failed = false
     @State private var busy = false
     @State private var showPaste = false
+    @State private var showName = false
     @State private var pairingCode: String?
     @StateObject private var finder = MacFinder()
+    private let onTailnet = TailscaleInterface.tailnetIPv4() != nil
+    @Environment(\.appStyle) private var style
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                if initial == nil {
-                    Picker("Method", selection: $method) {
-                        ForEach(Method.allCases) { Text($0.name).tag($0) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    if let initial {
+                        linkConfirmation(initial)
+                    } else {
+                        if onTailnet && (finder.searching || finder.canSearch) { foundMacs }
+                        scanForm
+                        nameForm
                     }
-                    .pickerStyle(.segmented)
-                }
 
-                if let initial {
-                    linkConfirmation(initial)
-                } else if method == .tailscale {
-                    tailscaleForm
-                } else {
-                    scanForm
+                    if let pairingCode, busy {
+                        Text(pairingCode).font(.system(size: 64, weight: .bold, design: .monospaced))
+                            .frame(maxWidth: .infinity)
+                            .accessibilityLabel(pairingCode.map(String.init).joined(separator: " "))
+                    }
+                    if let status {
+                        Label(status, systemImage: failed ? "exclamationmark.triangle.fill" : (busy ? "hourglass" : "checkmark.circle.fill"))
+                            .font(.callout)
+                            .foregroundStyle(failed ? .orange : (busy ? .secondary : .green))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
-
-                if let pairingCode, busy {
-                    Text(pairingCode).font(.system(size: 64, weight: .bold, design: .monospaced))
-                        .accessibilityLabel(pairingCode.map(String.init).joined(separator: " "))
-                }
-                if let status {
-                    Label(status, systemImage: failed ? "exclamationmark.triangle.fill" : (busy ? "hourglass" : "checkmark.circle.fill"))
-                        .font(.callout)
-                        .foregroundStyle(failed ? .orange : (busy ? .secondary : .green))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Spacer()
+                .padding()
             }
-            .padding()
-            .task { if initial == nil { await finder.search(hosts) } }
+            .background(style.background)
+            .task { if initial == nil, onTailnet { await finder.search(hosts) } }
             .navigationTitle("Add a Mac")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -497,11 +613,15 @@ struct AddMacView: View {
         .presentationDetents([.large])
     }
 
-    // Tailscale: type the Mac's name. Access is decided by the tailnet ACL.
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.footnote.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+    }
+
+    // Tailscale: Macs that answer on the tailnet need no code. Access is decided by the tailnet ACL.
     private var foundMacs: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Found on your tailnet").font(.subheadline.weight(.semibold))
+                sectionTitle("Found on your tailnet · no code needed")
                 Spacer()
                 if finder.searching { ProgressView() } else {
                     Button("Search again") { Task { await finder.search(hosts) } }.font(.footnote)
@@ -511,69 +631,41 @@ struct AddMacView: View {
                 Text("No other Macs with Open0 found. Macs need Open0 0.3.3 or later from GitHub to find others.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-            ScrollView {
-                VStack(spacing: 8) {
-                    ForEach(finder.found) { mac in
-                        Button {
+            VStack(spacing: 0) {
+                ForEach(finder.found) { mac in
+                    HStack(spacing: 12) {
+                        Image(systemName: mac.symbol).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
+                        Text(mac.name).lineLimit(1)
+                        Spacer()
+                        Button("Add") {
                             run(String(localized: "Connecting to \(mac.name)…")) { try await hosts.addTailnetMac(name: mac.endpoint) }
-                        } label: {
-                            HStack {
-                                Label(mac.name, systemImage: mac.symbol).lineLimit(1)
-                                Spacer()
-                                Image(systemName: "plus.circle.fill").foregroundStyle(.tint)
-                            }
-                            .padding(12)
-                            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.small)
                         .disabled(busy)
                         .accessibilityLabel("Add \(mac.name)")
                     }
+                    .padding(.horizontal, 14).frame(minHeight: 52)
+                    if mac.id != finder.found.last?.id { Divider().padding(.leading, 54) }
                 }
             }
-            .frame(maxHeight: finder.found.isEmpty ? 0 : min(CGFloat(finder.found.count) * 56, 224))
-        }
-        .padding(.bottom, 6)
-    }
-
-    private var tailscaleForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            if TailscaleInterface.tailnetIPv4() == nil {
-                Label("Turn on Tailscale on this device first.", systemImage: "exclamationmark.circle")
-                    .font(.callout).foregroundStyle(.orange)
-            }
-            if finder.searching || finder.canSearch { foundMacs }
-            Text("Mac name or Tailscale IP").font(.subheadline.weight(.semibold))
-            TextField("studio  or  studio.example.ts.net", text: $macName)
-                .textFieldStyle(.roundedBorder)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .onSubmit(addByName)
-            Text("No pairing. Your tailnet's access rules decide who can connect.")
-                .font(.footnote).foregroundStyle(.secondary)
-            Button(action: addByName) {
-                Text(busy ? String(localized: "Connecting…") : String(localized: "Add Mac")).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(busy || macName.trimmingCharacters(in: .whitespaces).isEmpty)
+            .background(style.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 
     // Tailcat: scan once; stays trusted while used.
     private var scanForm: some View {
-        VStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle(onTailnet ? "Or scan the code on your Mac" : "Scan the code on your Mac")
             if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                 QRScannerView { text in
                     if !busy, let invite = PairingInvite(string: text) { add(invite) }
                 }
-                .frame(height: 320)
+                .frame(height: 280)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.tint.opacity(0.4), lineWidth: 2))
             }
-            Text("On your Mac, open the Open0 menu and choose **Add a Device**.")
-                .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Text("On your Mac, open the Open0 menu and choose **Add Device**.")
+                .font(.footnote).foregroundStyle(.secondary)
             DisclosureGroup("Paste a link instead", isExpanded: $showPaste) {
                 HStack {
                     TextField("porthole://pair?…", text: $pasted)
@@ -588,6 +680,35 @@ struct AddMacView: View {
                 .padding(.top, 6)
             }
             .font(.footnote)
+        }
+    }
+
+    // Tailscale: type the Mac's name.
+    private var nameForm: some View {
+        DisclosureGroup(isExpanded: $showName) {
+            VStack(alignment: .leading, spacing: 10) {
+                if !onTailnet {
+                    Label("Turn on Tailscale on this device first.", systemImage: "exclamationmark.circle")
+                        .font(.callout).foregroundStyle(.orange)
+                }
+                TextField("studio  or  studio.example.ts.net", text: $macName)
+                    .textFieldStyle(.roundedBorder)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit(addByName)
+                Text("No pairing. Your tailnet's access rules decide who can connect.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Button(action: addByName) {
+                    Text(busy ? String(localized: "Connecting…") : String(localized: "Add Mac")).frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(busy || macName.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .padding(.top, 8)
+        } label: {
+            Text("Type a Mac name or Tailscale address").font(.callout)
         }
     }
 

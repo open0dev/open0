@@ -10,6 +10,7 @@ public struct SessionInfo: Identifiable, Equatable, Sendable {
     public var peerName: String          // "You · iPhone" or the paired device name
     public var via: ConnectionMode
     public var deviceID: String?         // Tailcat-paired device, if any
+    public var tailnetKey: String?       // device allowed over Tailscale, if any
     public var kind: SessionKind = .screen
     public var startedAt = Date()
     /// What the device said it is. Only for show.
@@ -57,6 +58,11 @@ final class Session: @unchecked Sendable {
     private let injector = InputInjector()
     private let textFocus = TextFocus()
     private var streamer: ScreenStreamer?
+    private let statsLock = NSLock()
+    private var sentFrames = 0, sentBytes = 0
+    private func countFrame(bytes: Int) { statsLock.withLock { sentFrames += 1; sentBytes += bytes } }
+    /// Video frames and bytes encoded for this session, for its history entry.
+    var sentTotals: (frames: Int, bytes: Int) { statsLock.withLock { (sentFrames, sentBytes) } }
     private let (restarts, restartSignal) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
     /// Serializes starting and stopping capture: quality changes and restarts can meet.
     private let turn = AsyncTurn()
@@ -315,7 +321,11 @@ final class Session: @unchecked Sendable {
         // Not for a stream that has already been replaced.
         s.onStopped = { [weak self, weak s] in if let self, let s, self.streamer === s { self.restartSignal.yield() } }
         s.onFormat = { format in channel.send(.videoFormat, format.encoded()) }
-        s.onFrame = { frame in channel.send(.videoFrame, frame.encoded(), droppable: true, maxPending: .max) }
+        s.onFrame = { [weak self] frame in
+            let data = frame.encoded()
+            self?.countFrame(bytes: data.count)
+            channel.send(.videoFrame, data, droppable: true, maxPending: .max)
+        }
         streamer = s
         return s
     }

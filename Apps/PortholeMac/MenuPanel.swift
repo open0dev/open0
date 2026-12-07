@@ -20,9 +20,9 @@ struct MenuPanel: View {
             if let error = model.startError { errorCard(error) }
 
             sessionCard
-            if clipboard.enabled { clipboardCard }
-            connectionCard
-            if model.snapshot?.tailcatActive == true { devicesCard }
+            aiCard
+            actions
+            if model.snapshot?.tailcatActive == true || !(model.snapshot?.devices ?? []).isEmpty { devicesCard }
 
             footer
         }
@@ -30,26 +30,28 @@ struct MenuPanel: View {
         .frame(width: 340)
     }
 
-    // MARK: Clipboard history
+    private func open(_ id: String) {
+        openWindow(id: id)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
-    private var clipboardCard: some View {
-        Button { showHistory = true } label: {
-            HStack(spacing: 10) {
-                Image(systemName: "list.clipboard").frame(width: 20).foregroundStyle(.secondary)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Clipboard History").font(.callout)
-                    Text(clipboard.items.isEmpty ? String(localized: "Nothing copied yet")
-                                                  : String(localized: "\(clipboard.items.count) recent items"))
-                        .font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $showHistory, arrowEdge: .leading) {
-            ClipboardHistoryList(history: clipboard) { clipboard.copyLocal($0) }
+    private func showSettings(_ pane: SettingsPane? = nil) {
+        if let pane { UserDefaults.standard.set(pane.rawValue, forKey: SettingsPane.key) }
+        openSettings()
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    // MARK: Actions
+
+    private var actions: some View {
+        HStack(spacing: 8) {
+            ActionTile(title: "Add Device", symbol: "qrcode") { open("pairing") }
+                .disabled(!model.isRunning)
+                .help("Pair an iPhone, iPad or Mac with this Mac")
+            ActionTile(title: "Control a Mac", symbol: "desktopcomputer") { open("macs") }
+                .help("Control another Mac")
+            ActionTile(title: "Help Someone", symbol: "person.2.wave.2") { open("help") }
+                .help("Help someone with their iPhone or iPad")
         }
     }
 
@@ -62,12 +64,22 @@ struct MenuPanel: View {
                 Text("Open0").font(.headline)
                 HStack(spacing: 6) {
                     StatusDot(color: statusColor, pulsing: model.snapshot?.session != nil)
-                    Text(statusText).font(.caption).foregroundStyle(.secondary)
+                    Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
             Spacer()
-            Text(model.snapshot?.hostName ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            if model.snapshot?.session != nil || model.snapshot?.ai != nil {
+                Text("In use").font(.caption.weight(.semibold)).foregroundStyle(.green)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.green.opacity(0.15), in: Capsule())
+            }
         }
+    }
+
+    /// "Studio · Ready on Tailscale and Tailcat"
+    private var statusLine: String {
+        let name = model.snapshot?.hostName ?? ""
+        return name.isEmpty ? statusText : "\(name) · \(statusText)"
     }
 
     private var statusColor: Color {
@@ -81,7 +93,13 @@ struct MenuPanel: View {
         if model.startError != nil { return String(localized: "Needs attention") }
         if model.snapshot?.session != nil { return String(localized: "In use") }
         if model.busy { return String(localized: "Starting…") }
-        return model.isRunning ? String(localized: "Ready") : String(localized: "Stopped")
+        guard model.isRunning else { return String(localized: "Stopped") }
+        switch (model.snapshot?.tailscaleActive == true, model.snapshot?.tailcatActive == true) {
+        case (true, true): return String(localized: "Ready on Tailscale and Tailcat")
+        case (true, false): return String(localized: "Ready on Tailscale")
+        case (false, true): return String(localized: "Ready on Tailcat")
+        case (false, false): return String(localized: "Ready")
+        }
     }
 
     // MARK: Permissions / errors
@@ -149,46 +167,24 @@ struct MenuPanel: View {
         }
     }
 
-    // MARK: Connection
+    // MARK: AI app
 
-    private var connectionCard: some View {
-        Card {
-            Text("Connection").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            if let snap = model.snapshot {
-                transportRow(icon: "point.3.connected.trianglepath.dotted", title: "Tailscale",
-                             detail: snap.tailscaleActive
-                                ? String(localized: "\(snap.tailscale.shortName ?? snap.tailscale.ipv4 ?? "") · access set by your tailnet ACL")
-                                : snap.tailscale.summary,
-                             active: snap.tailscaleActive)
-                transportRow(icon: "bolt.horizontal.circle", title: "Tailcat",
-                             detail: snap.tailcatActive ? String(localized: "Built in · pair once with a QR code") : String(localized: "Off"),
-                             active: snap.tailcatActive,
-                             toggle: Binding(get: { snap.tailcatActive }, set: { model.setTailcat($0) }),
-                             // Tailcat can't be switched off when it is the only way in.
-                             canToggle: !model.busy && (!snap.tailcatActive || snap.tailscale.running))
-                if !snap.tailscale.running && snap.tailcatActive {
-                    Text("Tip: with Tailscale on this Mac, your devices connect with no pairing at all.")
-                        .font(.caption).foregroundStyle(.secondary)
+    @ViewBuilder
+    private var aiCard: some View {
+        if let s = model.snapshot?.ai {
+            Card {
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles").font(.title2).foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.peer.name).font(.callout.weight(.semibold)).lineLimit(1)
+                        TimelineView(.periodic(from: .now, by: 1)) { _ in
+                            Text("\(s.activity) · \(s.elapsed)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                    }
+                    Spacer()
+                    Button("Stop", role: .destructive) { model.stopAI() }.controlSize(.small)
                 }
-            } else {
-                ProgressView().controlSize(.small)
             }
-        }
-    }
-
-    private func transportRow(icon: String, title: String, detail: String, active: Bool,
-                              toggle: Binding<Bool>? = nil, canToggle: Bool = true) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: icon).frame(width: 20).foregroundStyle(active ? Color.accentColor : .secondary)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.callout)
-                Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            }
-            Spacer()
-            if let toggle {
-                Toggle(title, isOn: toggle).labelsHidden().toggleStyle(.switch).controlSize(.mini).disabled(!canToggle)
-            }
-            StatusDot(color: active ? .green : Color.secondary.opacity(0.4))
         }
     }
 
@@ -197,23 +193,22 @@ struct MenuPanel: View {
     private var devicesCard: some View {
         Card {
             HStack {
-                Text("Paired devices").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text("Devices").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                 Spacer()
-                if model.settings.autoRevokeDays > 0 {
-                    Text("Removed after \(model.settings.autoRevokeDays) days unused")
-                        .font(.caption2).foregroundStyle(.tertiary)
+                Button { showSettings(.devices) } label: {
+                    HStack(spacing: 2) { Text("All Devices"); Image(systemName: "chevron.right").imageScale(.small) }
                 }
+                .buttonStyle(.borderless).font(.caption)
             }
-            let devices = model.snapshot?.devices ?? []
+            let session = model.snapshot?.session?.deviceID
+            let devices = (model.snapshot?.devices ?? []).sorted {
+                ($0.id == session ? 1 : 0, $0.lastActivity) > ($1.id == session ? 1 : 0, $1.lastActivity)
+            }
             if devices.isEmpty {
                 Text("No devices yet.").font(.callout).foregroundStyle(.secondary)
             }
-            ForEach(devices) { d in
-                DeviceRow(device: d, days: model.settings.autoRevokeDays,
-                          inUse: model.snapshot?.session?.deviceID == d.id,
-                          setTerminal: { model.setTerminal($0, device: d) }) {
-                    Task { await model.revoke(d) }
-                }
+            ForEach(devices.prefix(3)) { d in
+                DeviceRow(device: d, days: model.settings.autoRevokeDays, inUse: session == d.id)
             }
         }
     }
@@ -221,24 +216,27 @@ struct MenuPanel: View {
     // MARK: Footer
 
     private var footer: some View {
-        HStack {
-            Button {
-                openWindow(id: "pairing")
-                NSApp.activate(ignoringOtherApps: true)
-            } label: {
-                Label("Add a Device…", systemImage: "qrcode").lineLimit(1)
+        HStack(spacing: 10) {
+            if let snap = model.snapshot {
+                Button { showSettings(.connections) } label: {
+                    HStack(spacing: 10) {
+                        WayIn(title: "Tailscale", on: snap.tailscaleActive)
+                        WayIn(title: "Tailcat", on: snap.tailcatActive)
+                    }
+                }
+                .buttonStyle(.plain)
+                .help(snap.tailscale.running ? String(localized: "Ways in. Change them in Settings › Connections.")
+                                             : String(localized: "Tip: with Tailscale on this Mac, your devices connect with no pairing at all."))
             }
-            .buttonStyle(.borderedProminent)
-            .fixedSize(horizontal: true, vertical: false)
-            .disabled(!model.isRunning)
-
             Spacer()
-            Button { openWindow(id: "macs"); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "desktopcomputer") }
-                .help("Control another Mac").accessibilityLabel("Control another Mac")
-            Button { openWindow(id: "help"); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "person.2.wave.2") }
-                .help("Help someone with their iPhone or iPad")
-                .accessibilityLabel("Help someone")
-            Button { openSettings(); NSApp.activate(ignoringOtherApps: true) } label: { Image(systemName: "gearshape") }
+            if clipboard.enabled {
+                Button { showHistory = true } label: { Image(systemName: "list.clipboard") }
+                    .help("Clipboard History").accessibilityLabel("Clipboard History")
+                    .popover(isPresented: $showHistory, arrowEdge: .bottom) {
+                        ClipboardHistoryList(history: clipboard) { clipboard.copyLocal($0) }
+                    }
+            }
+            Button { showSettings() } label: { Image(systemName: "gearshape") }
                 .help("Settings").accessibilityLabel("Settings")
             Button { NSApp.terminate(nil) } label: { Image(systemName: "power") }
                 .help("Quit Open0").accessibilityLabel("Quit Open0")
@@ -246,60 +244,78 @@ struct MenuPanel: View {
         .buttonStyle(.borderless)
         .controlSize(.regular)
     }
-
 }
 
+/// One of the three big buttons in the panel.
+private struct ActionTile: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+    @Environment(\.isEnabled) private var enabled
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                Image(systemName: symbol).font(.title3).foregroundStyle(Color.accentColor)
+                Text(title).font(.caption).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .background(.quaternary.opacity(hovering && enabled ? 0.9 : 0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .opacity(enabled ? 1 : 0.5)
+        .onHover { hovering = $0 }
+    }
+}
+
+/// A way in, as status only: "● Tailscale".
+private struct WayIn: View {
+    let title: String
+    let on: Bool
+    var body: some View {
+        HStack(spacing: 5) {
+            StatusDot(color: on ? .green : Color.secondary.opacity(0.4))
+            Text(verbatim: title).font(.caption).foregroundStyle(on ? .primary : .secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(on ? Text("On") : Text("Off"))
+    }
+}
+
+/// A recent device in the panel. Terminal access and removal live in Settings › Devices.
 struct DeviceRow: View {
     let device: PairedDevice
     let days: Int
     let inUse: Bool
-    let setTerminal: (Bool) -> Void
-    let revoke: () -> Void
-    @State private var hovering = false
-    @State private var confirming = false
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: device.symbol).frame(width: 20).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 0) {
                 Text(device.name).font(.callout).lineLimit(1)
-                if let what = device.info?.summary { Text(verbatim: what).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                Text(detail).font(.caption).foregroundStyle(expiringSoon ? .orange : .secondary)
+                Text(detail).font(.caption).foregroundStyle(expiringSoon ? .orange : .secondary).lineLimit(1)
             }
             Spacer()
-            if TerminalShell.available {
-                Toggle(isOn: Binding(get: { device.terminalAllowed == true }, set: setTerminal)) { Image(systemName: "terminal") }
-                    .toggleStyle(.button).controlSize(.small)
-                    .help(device.terminalAllowed == true ? String(localized: "\(device.name) may open a terminal") : String(localized: "Let \(device.name) open a terminal"))
-                    .accessibilityLabel("Terminal for \(device.name)")
-            }
             if inUse {
                 Text("In use").font(.caption2.weight(.semibold)).foregroundStyle(.green)
-            } else if hovering {
-                Button(role: .destructive) { confirming = true } label: { Image(systemName: "trash") }
-                    .buttonStyle(.borderless)
-                    .help("Remove \(device.name)").accessibilityLabel("Remove \(device.name)")
             }
         }
-        .contentShape(Rectangle())
-        .onHover { hovering = $0 }
-        .confirmationDialog("Remove \(device.name)?", isPresented: $confirming) {
-            Button("Remove", role: .destructive, action: revoke)
-        } message: {
-            Text("It will need a new pairing code to connect again.")
-        }
+        .accessibilityElement(children: .combine)
     }
 
     private var expiry: Date? { device.expiry(autoRevokeDays: days) }
 
     private var expiringSoon: Bool {
-        guard let expiry else { return false }
+        guard let expiry, !inUse else { return false }
         return expiry.timeIntervalSinceNow < 3 * 86_400
     }
 
     private var detail: String {
-        var parts = [String(localized: "Used \(relative(device.lastActivity))")]
-        if let expiry { parts.append("expires \(relative(expiry))") }
-        return parts.joined(separator: " · ")
+        if expiringSoon, let expiry { return String(localized: "Expires \(relative(expiry))") }
+        let used = inUse ? String(localized: "Now") : String(localized: "Used \(relative(device.lastActivity))")
+        if device.terminalAllowed == true && TerminalShell.available { return String(localized: "\(used) · Terminal allowed") }
+        return used
     }
 }

@@ -59,7 +59,8 @@ struct TerminalSessionView: View {
         case .connecting:
             VStack(spacing: 14) {
                 ProgressView().controlSize(.large)
-                Text("Opening a terminal on \(model.host.name)…")
+                Text(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this device…" : "Opening a terminal on \(model.host.name)…")
+                    .multilineTextAlignment(.center).frame(maxWidth: 320)
             }
         case .ended(let reason):
             VStack(spacing: 14) {

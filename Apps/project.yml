@@ -28,9 +28,12 @@ targets:
       - PortholeiOS
       - PortholeShared
       - PortholeLinks
+      - PortholeWatchShared
       - Strings
     dependencies:
       - target: PortholeWidgets
+      - target: PortholeWatchApp        # Apple Watch companion, in Open0.app/Watch
+        copy: { destination: productsDirectory, subpath: "$(CONTENTS_FOLDER_PATH)/Watch" }
       - package: SwiftTerm
       - package: Porthole
         product: PortholeCore
@@ -42,6 +45,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CURRENT_PROJECT_VERSION: "2"     # fastlane sets a new one per upload
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES     # alternate icons (Settings › Appearance)
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SWIFT_VERSION: "5.0"
         CODE_SIGN_STYLE: Automatic
@@ -61,7 +65,7 @@ targets:
         PortholeAppGroup: "$(PORTHOLE_APP_GROUP)"
         NSSupportsLiveActivities: true
         PortholePremium: "$(PORTHOLE_PREMIUM)"   # YES only in the App Store app; empty unlocks everything
-        CFBundleShortVersionString: "0.4.2"
+        CFBundleShortVersionString: "0.6.2"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
@@ -106,10 +110,45 @@ targets:
       properties:
         CFBundleDisplayName: Open0
         PortholeAppGroup: "$(PORTHOLE_APP_GROUP)"
-        CFBundleShortVersionString: "0.4.2"
+        CFBundleShortVersionString: "0.6.2"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+
+  # Apple Watch companion (docs/WATCH.md): a remote for the iPhone app over WatchConnectivity. Holds no secrets.
+  # Embedded in PortholeiOS; `fastlane ios register` registers its App ID.
+  PortholeWatchApp:
+    type: application
+    platform: watchOS
+    deploymentTarget: "11.0"
+    sources:
+      - PortholeWatch
+      - PortholeWatchShared
+      - PortholeLinks/MacList.swift
+      - Strings/Localizable.xcstrings
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.porthole.ios.watchkitapp
+        PRODUCT_NAME: Open0
+        PRODUCT_MODULE_NAME: Open0Watch
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CURRENT_PROJECT_VERSION: "2"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "4"
+        SKIP_INSTALL: YES
+    info:
+      path: PortholeWatch/Info.plist
+      properties:
+        CFBundleDisplayName: Open0
+        CFBundleShortVersionString: "0.6.2"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: app.porthole.ios
+        WKRunsIndependentlyOfCompanionApp: false
+        ITSAppUsesNonExemptEncryption: false
+        NSFaceIDUsageDescription: Allow requests from your Mac.
 
   # Mac app (free, open source): menu bar host, and client for other Macs.
   # This one is distributed directly; it can host a terminal and ask the tailscale CLI who connects.
@@ -132,6 +171,11 @@ targets:
         embed: true
         copy: { destination: executables }
         codeSign: true
+      # open0-host in Contents/MacOS: `open0-host mcp` is what AI apps start (docs/AI-CONNECTOR.md).
+      - target: PortholeHostTool
+        embed: true
+        copy: { destination: executables }
+        codeSign: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.porthole.mac
@@ -144,13 +188,15 @@ targets:
         CURRENT_PROJECT_VERSION: "2"
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_ENTITLEMENTS: "$(PORTHOLE_MAC_ENTITLEMENTS)"
+        OPEN0_PRERELEASE: ""   # "rc1" for a release candidate: fastlane ios direct prerelease:rc1
     info:
       path: PortholeMac/Info.plist
       properties:
+        Open0Prerelease: "$(OPEN0_PRERELEASE)"
         PortholeBackendHost: "$(PORTHOLE_BACKEND_HOST)"
         PortholeSyncGroup: "$(PORTHOLE_SYNC_GROUP)"
         CFBundleDisplayName: Open0
-        CFBundleShortVersionString: "0.4.2"
+        CFBundleShortVersionString: "0.6.2"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false   # the publisher's answer, see PortholeiOS
         LSApplicationCategoryType: public.app-category.utilities
@@ -206,6 +252,30 @@ targets:
         MARKETING_VERSION: "1.0"
         CURRENT_PROJECT_VERSION: "1"
         SKIP_INSTALL: YES
+  # The open0-host CLI, embedded in the direct-download app only (not the App Store build).
+  PortholeHostTool:
+    type: tool
+    platform: macOS
+    deploymentTarget: "14.0"
+    sources:
+      - path: ../Sources/PortholeHost
+    dependencies:
+      - package: Porthole
+        product: PortholeHostKit
+      - package: Porthole
+        product: PortholeCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.porthole.mac.host
+        PRODUCT_NAME: open0-host
+        SWIFT_VERSION: "5.0"
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        GENERATE_INFOPLIST_FILE: YES
+        MARKETING_VERSION: "0.6.2"
+        CURRENT_PROJECT_VERSION: "1"
+        SKIP_INSTALL: YES
   PortholeWatcherStore:
     <<: *watcher
     settings:
@@ -241,6 +311,9 @@ schemes:                              # shared, so fastlane and CI can see them
     build: { targets: { PortholeMac: all } }
     run: { config: Debug }
     archive: { config: Release }
+  PortholeWatchApp:
+    build: { targets: { PortholeWatchApp: all } }
+    run: { config: Debug }
   PortholeMacStore:
     build: { targets: { PortholeMacStore: all } }
     run: { config: Debug }

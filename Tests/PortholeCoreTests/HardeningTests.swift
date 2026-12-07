@@ -97,5 +97,42 @@ final class HardeningTests: XCTestCase {
         let newest = GitHubRelease.newest(in: try JSONDecoder().decode([GitHubRelease].self, from: Data(moved.utf8)))
         XCTAssertEqual(newest?.version.description, "0.4.2")
         XCTAssertEqual(newest?.download.absoluteString, "https://github.com/open0dev/open0/releases/download/v0.4.2/Open0-0.4.2-mac.zip")
+
+        // Release candidates: before their final release, and offered only when asked for.
+        XCTAssertEqual(AppVersion("v0.5.0-rc1")?.description, "0.5.0-rc1")
+        XCTAssertLessThan(AppVersion("0.4.2")!, AppVersion("0.5.0-rc1")!)
+        XCTAssertLessThan(AppVersion("0.5.0-rc1")!, AppVersion("0.5.0-rc2")!)
+        XCTAssertLessThan(AppVersion("0.5.0-rc2")!, AppVersion("0.5.0")!)
+        XCTAssertLessThan(AppVersion("0.5.0")!, AppVersion("0.5.1-rc1")!)
+        for bad in ["0.5.0-rc", "0.5.0-rc0", "0.5.0-beta1", "0.5.0-rc1-x", "0.5.0-", "-rc1", "0.5.0-rc.1"] { XCTAssertNil(AppVersion(bad), bad) }
+        let rc = "[" + [release("v0.4.2"), release("v0.5.0-rc1"), release("windows-v0.1.0-rc1")].joined(separator: ",") + "]"
+        let releases = try JSONDecoder().decode([GitHubRelease].self, from: Data(rc.utf8))
+        XCTAssertEqual(GitHubRelease.newest(in: releases)?.version.description, "0.4.2")
+        let beta = GitHubRelease.newest(in: releases, candidates: true)
+        XCTAssertEqual(beta?.version.description, "0.5.0-rc1")
+        XCTAssertEqual(beta?.download.absoluteString, "https://github.com/open0dev/open0/releases/download/v0.5.0-rc1/Open0-0.5.0-rc1-mac.zip")
+    }
+}
+
+final class PostQuantumTests: XCTestCase {
+    /// Every Tailcat identity the Mac makes carries a real pre-shared key: it's what keeps recorded sessions safe
+    /// from a future quantum computer (SECURITY.md, "Post-quantum").
+    func testNewIdentitiesHavePresharedKeys() throws {
+        for _ in 0..<5 { XCTAssertTrue(PostQuantum.hasPresharedKey(try Identity.generate())) }
+    }
+
+    func testSavedIdentityKeepsItsPresharedKey() throws {
+        let identity = try Identity.generate()
+        let reloaded = try Identity(json: identity.json)
+        XCTAssertTrue(PostQuantum.hasPresharedKey(reloaded))
+    }
+
+    func testAllZeroKeyIsCaught() throws {
+        let identity = try Identity.generate()
+        var keys = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(identity.json.utf8)) as? [String: String])
+        keys["preshared_key"] = "psk:" + String(repeating: "0", count: 64)
+        let json = String(decoding: try JSONSerialization.data(withJSONObject: keys), as: UTF8.self)
+        guard let zero = try? Identity(json: json) else { return }     // TailcatKit may refuse it outright, which is fine
+        XCTAssertFalse(PostQuantum.hasPresharedKey(zero))
     }
 }

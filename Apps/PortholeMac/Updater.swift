@@ -30,11 +30,20 @@ final class Updater: ObservableObject {
     @Published var automatic = UserDefaults.standard.bool(forKey: "autoUpdate") {
         didSet { UserDefaults.standard.set(automatic, forKey: "autoUpdate"); if automatic { Task { await runAutomatic() } } }
     }
+    /// Also offer release candidates (tags like v0.5.0-rc1) from GitHub.
+    @Published var betas = UserDefaults.standard.bool(forKey: "betaUpdates") {
+        didSet {
+            UserDefaults.standard.set(betas, forKey: "betaUpdates")
+            if case .working = state { return }
+            state = .idle
+            Task { await check() }
+        }
+    }
     let source: Source
     /// Set by the app: true while someone is connected or has a shell open here.
     var busy: () -> Bool = { false }
 
-    static let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    static let version = fullVersion(Bundle.main.infoDictionary) ?? "?"
     static let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
 
     private var download: URL?
@@ -78,7 +87,8 @@ final class Updater: ObservableObject {
             switch source {
             case .direct, .built:
                 let data = try await Self.fetch(GitHubRelease.list)
-                let found = GitHubRelease.newest(in: try JSONDecoder().decode([GitHubRelease].self, from: data))
+                let found = GitHubRelease.newest(in: try JSONDecoder().decode([GitHubRelease].self, from: data),
+                                                 candidates: betas && source == .direct)
                 download = found?.download
                 newest = found?.version
             case .appStore:
@@ -193,9 +203,16 @@ final class Updater: ObservableObject {
         }
         let info = Bundle(url: app)?.infoDictionary
         guard info?["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
-              info?["CFBundleShortVersionString"] as? String == version,
-              let new = AppVersion(version), let old = AppVersion(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""),
+              fullVersion(info) == version,
+              let new = AppVersion(version), let old = AppVersion(fullVersion(Bundle.main.infoDictionary) ?? ""),
               new > old else { throw Problem(String(localized: "The update isn't the expected version, so it wasn't installed.")) }
+    }
+
+    /// "0.5.0", or "0.5.0-rc1" for a release candidate (Open0Prerelease in Info.plist, set by OPEN0_PRERELEASE).
+    nonisolated static func fullVersion(_ info: [String: Any]?) -> String? {
+        guard let short = info?["CFBundleShortVersionString"] as? String else { return nil }
+        let pre = (info?["Open0Prerelease"] as? String ?? "").trimmingCharacters(in: .whitespaces)
+        return pre.isEmpty ? short : "\(short)-\(pre)"
     }
 
     private nonisolated static func requirement(_ text: String) -> SecRequirement? {

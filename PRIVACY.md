@@ -22,6 +22,9 @@ receive your screen, input, keys, Mac names or the addresses of your Macs.
 - **Saved Mac passwords (only if you save one)** stay in this device's Keychain behind Face ID, Touch ID or Optic ID, and are never
   synced. When you log in, the password goes encrypted to that Mac only, which types it on its lock screen and doesn't keep it.
 - **On your Mac:** settings, keys and paired devices are kept in a file only your user can read.
+- **AI apps (Mac, off by default):** when you allow an AI app such as Claude Code in Settings › AI, Open0 gives it
+  screenshots, and clipboard text if you allowed that, over a local connection on the Mac. That app sends what it
+  gets to its AI service under that provider's terms; Open0 itself sends nothing and its developers receive nothing.
 - **Camera** is used only to scan a pairing code. Images are not saved.
 - **Local network** access is used to connect directly to your Macs.
 
@@ -34,7 +37,9 @@ Apps you build from source send nothing.
   Settings on the Mac and what was sent is deleted. Daily records are kept 90 days, and
   install records 13 months after last use.
 - **Push**, only if you turn it on: your device's Apple push token and a random token per Mac.
-  Your Mac sends one of four fixed messages through it. They never name a Mac or device.
+  Your Mac sends one of five fixed messages through it. They never name a Mac or device. The fifth, "Open0 on one of your
+  Macs needs you", goes only to devices you chose to answer that Mac's questions; the question itself reaches the app over
+  Open0's own encrypted connection when you open it, never through the push.
   Turning it off deletes both. They are also deleted 180 days after your device last checked in.
 - **Feature flags:** the app version and platform, to switch off a broken feature. Not stored.
 

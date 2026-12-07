@@ -9,7 +9,10 @@ Please report privately through a GitHub Security Advisory on this repository
 vulnerabilities, and leave real hostnames, addresses, keys and QR codes out of the report.
 If you can't use GitHub, email support@open0.dev. Email is not encrypted, so ask for a
 private channel first and leave exploit details out of that first message.
-Only the latest code on `main` is supported while Open0 is pre-alpha.
+You'll get a reply within 7 days. Once a fix is ready, it ships in a new release and the advisory is
+published with credit to you, unless you prefer otherwise.
+
+Only the latest release is supported: fixes go into a new version, not into older ones.
 
 ## Verifying a download
 
@@ -90,6 +93,23 @@ nothing is paired. The helper sees everything on the screen, so it relies on sha
 indicator show while someone is connected, with a one-click Disconnect. Held keys
 and buttons are released when a session ends.
 
+## Post-quantum
+
+A large enough quantum computer would break today's key exchange and signatures (X25519, Ed25519) but not
+symmetric crypto. The urgent risk is someone recording sessions now to decrypt them later.
+
+| Part | Today |
+| --- | --- |
+| Tailscale mode | WireGuard by Tailscale. Tailscale 1.106 and later add a hybrid ML-KEM-768 exchange, on by default, between devices that both have it; otherwise it is classical. Use 1.106 or later on the Mac and the device. |
+| Tailcat mode | WireGuard plus a random 256-bit pre-shared key that travels in the Mac's address. While that address stays secret, recorded sessions stay safe. The Mac checks at start that its key has one. |
+| Pairing | The link or QR code holds the throwaway pairing server's address, so it carries that server's pre-shared key. Someone who records the pairing and also gets the link could, with a quantum computer, learn the Mac's address and the device secret, and then read the sessions they recorded. Scan the code in person, or send the link only in an end-to-end encrypted chat such as Messages. |
+| Session sign-in, saved passwords | HMAC-SHA256, HKDF-SHA256 and AES-256-GCM with 256-bit keys: already fine. |
+| Mac identity (pinned key) | Ed25519. Forging it needs a quantum computer at the time of the attack, not later. It moves to Ed25519 with ML-DSA-65 once the apps need iOS and macOS 26. |
+| Backend and push | HTTPS through URLSession, which uses hybrid post-quantum TLS on iOS and macOS 26 when the server offers it. |
+
+Tailcat also has an experimental hybrid ML-KEM handshake whose protection doesn't depend on the address staying
+secret. TailcatKit's Swift API doesn't expose it yet; Open0 will use it once it does.
+
 ## Backend (official apps only)
 
 The backend takes no part in connecting or granting access, so compromising it cannot open a session.
@@ -108,6 +128,7 @@ APNs and database keys exist only as environment variables on the server.
   are pinned by WireGuard keys, so that doesn't apply.
 - The pairing code is 4 digits and derived from the link's token and the device's key. It stops a photographed
   code from being used unnoticed, not someone who also chooses what your device shows.
+- Over Tailcat, post-quantum protection depends on the pairing link staying private (see Post-quantum).
 - Tailcat's API can add allowlist keys but not remove them, so revocation restarts
   the listener and briefly drops other Tailcat sessions. An upstream `disallow`
   call would remove that step.
@@ -127,6 +148,33 @@ that switch is on; limit it with the ACL or "Also require my own Tailscale user"
   apply to it.
 - The other end can't read or write the phone's clipboard or open links by itself.
 - The App Store version is sandboxed and can't host a terminal.
+
+## AI apps (Mac)
+
+Settings › AI lets AI apps on the same Mac, such as Claude Code, see the screen and, if allowed, use the mouse and
+keyboard through `open0-host mcp` (plan: `docs/AI-CONNECTOR.md`). It is off by default, and the App Store version
+doesn't have it.
+
+- **No network listener.** AI apps reach Open0 through a Unix socket in Open0's folder, created 0600 only while
+  Settings › AI is on. Connections from another user are refused.
+- **A local door is still a door.** Elsewhere Open0 refuses programs on the Mac itself; this socket is the exception.
+  Any program running as you could connect, and Open0 holds Screen Recording and Accessibility, so it must not become a
+  way around macOS's own prompts. Every app needs the person's *Allow* on the Mac, scope by scope (seeing,
+  control, clipboard), each behind its own switch in Settings. The prompt names the app found by walking up the
+  connecting process's parents. "Always Allow" is remembered by the app's code-signing team and identifier, or its path
+  if it has none, never by the name a client gives itself, which is shown only as "it says it is …". With the app lock
+  on, "Always Allow" and control ask for it.
+- **Visible and stoppable.** A bar that can't be hidden shows the connected app, with Stop; ⌃⌥⌘. stops it too. Stop
+  releases every key and button and makes the app ask again. Real mouse use pauses AI input, and the AI has to take a
+  new screenshot before acting again. A connected device always comes first, and only one AI app acts at a time.
+- **Out of reach, in code:** the lock screen (no screenshots, no input, and never the saved-password unlock), password
+  fields (secure input), Open0's own windows, system approval dialogs, and apps on the blocked list (password managers
+  to start with), which are also left out of screenshots. A control grant lapses after 30 minutes without use.
+- **Limits:** 10 actions and 2 screenshots a second, 1000 characters per `type`.
+- **Log:** connections, answers, refusals and every action go to the connection log, without typed text or clipboard
+  contents. Screenshots are logged at most once a minute.
+- **What it can't stop:** with control on, an AI app that is fooled by something on screen (prompt injection) can do in
+  other apps whatever you could do with the mouse and keyboard. Keep control off unless you need it, and watch the bar.
 
 ## App lock
 

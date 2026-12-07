@@ -55,7 +55,7 @@ def add(path):
 def sync(derived):
     base = os.path.join(derived, 'Build/Intermediates.noindex/Porthole.build')
     files = [f for f in glob.glob(base + '/**/*.stringsdata', recursive=True)
-             if re.search(r'Porthole(iOS|Mac|Widgets)\.build', f) and 'ExtractedAppShortcuts' not in f]
+             if re.search(r'Porthole(iOS|Mac|Widgets|WatchApp)\.build', f) and 'ExtractedAppShortcuts' not in f]
     if not files: sys.exit('nothing built in ' + derived)
     subprocess.run(['xcrun', 'xcstringstool', 'sync', MAIN] + [a for f in files for a in ('--stringsdata', f)], check=True)
     d = load(MAIN)

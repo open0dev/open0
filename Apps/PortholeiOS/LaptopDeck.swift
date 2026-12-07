@@ -73,7 +73,7 @@ struct DeckKey: View {
             Text(key.label)
                 .font(.callout.weight(.medium))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(on ? Color.accentColor : Color.white.opacity(0.14), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .chromeFill(on, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

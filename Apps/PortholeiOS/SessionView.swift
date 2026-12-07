@@ -28,12 +28,15 @@ struct SessionView: View {
     /// Opened by a click on the Mac, so a click elsewhere closes it again.
     @State private var keyboardWasAutomatic = false
     static let autoKeyboardKey = "autoKeyboard", laptopKey = "laptopLayout", hingeKey = "hasHinge", pinKey = "pinSessionControls"
+    /// "Trackpad", "Touch", or empty for touch where there is room and trackpad otherwise.
+    static let defaultPointerKey = "defaultPointer"
     @AppStorage(autoKeyboardKey) private var autoKeyboard = true
     @AppStorage(laptopKey) private var laptopAllowed = true
     @AppStorage(TrackpadLayout.key) private var showTrackpad = false
     @AppStorage(hingeKey) private var hasHinge = false
     /// Keep the controls open instead of tucking them away after connecting.
     @AppStorage(pinKey) private var pinControls = false
+    @AppStorage(defaultPointerKey) private var defaultPointer = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColor
     private let tip = ExtrasTip()
@@ -46,6 +49,7 @@ struct SessionView: View {
     private var pointerMode: PointerMode {
         if laptop { return .trackpad }
         if let chosen = model.chosenPointerMode { return chosen }
+        if let start = PointerMode(rawValue: defaultPointer) { return start }       // Settings › Sessions
         return horizontalSizeClass == .regular && verticalSizeClass == .regular ? .direct : .trackpad
     }
 
@@ -66,9 +70,12 @@ struct SessionView: View {
             } else {
                 controls.padding(.top, 8)
                 if keyboardShown {
-                    VStack { Spacer(); keyRow.padding(6).panelGlass(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                    VStack { Spacer(); keyRow.padding(6).sessionGlass(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                 } else if trackpadOpen {
                     trackpadPanel
+                } else if expanded {
+                    VStack { Spacer(); controlBar.padding(.bottom, 12) }
+                        .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                 } else if pointerMode == .trackpad, model.state == .connected {
                     VStack { Spacer(); clickBar.padding(.bottom, 12) }
                 }
@@ -154,7 +161,7 @@ struct SessionView: View {
         .background {
             // Over the picture it must stay visible on light windows.
             if !TrackpadLayout.docked(in: spaceSize) {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial).padding(-6).allowsHitTesting(false)
+                Color.clear.sessionGlass(RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(-6).allowsHitTesting(false)
             }
         }
         .position(x: panel.midX, y: panel.midY)
@@ -195,22 +202,24 @@ struct SessionView: View {
     }
 
     private var clickBar: some View {
-        HStack(spacing: 8) {
-            clickButton("Click", "Click") { surface?.buttonClick(.left) }
-            clickButton("Double", "Double-click") { surface?.buttonClick(.left, count: 2) }
-            clickButton("Right", "Right-click") { surface?.buttonClick(.right) }
-        }
+        HStack(spacing: 8) { clickButtons }
         .padding(6)
-        .panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .sessionGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    @ViewBuilder private var clickButtons: some View {
+        clickButton("Click", "Click") { surface?.buttonClick(.left) }
+        clickButton("Double", "Double-click") { surface?.buttonClick(.left, count: 2) }
+        clickButton("Right", "Right-click") { surface?.buttonClick(.right) }
     }
 
     private func clickButton(_ label: LocalizedStringKey, _ name: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(label).font(.callout.weight(.semibold))
                 .frame(minWidth: 84, minHeight: 44)
-                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                .chromeFill(in: RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -224,7 +233,8 @@ struct SessionView: View {
         case .connecting:
             VStack(spacing: 14) {
                 ProgressView().controlSize(.large).tint(.white)
-                Text("Connecting to \(model.host.name)…").foregroundStyle(.white.opacity(0.85))
+                Text(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this device…" : "Connecting to \(model.host.name)…")
+                    .foregroundStyle(.white.opacity(0.85)).multilineTextAlignment(.center).frame(maxWidth: 320)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ended(let reason):
@@ -237,7 +247,7 @@ struct SessionView: View {
                 }
             }
             .padding(24)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .sessionGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .connected:
             EmptyView()
@@ -246,17 +256,15 @@ struct SessionView: View {
 
     // MARK: Floating controls
 
+    /// The bar sits at the bottom, where thumbs are, unless the keyboard or the trackpad is there.
+    private var barAtBottom: Bool { !laptop && !keyboardShown && !trackpadOpen }
+
     private var controls: some View {
         VStack(spacing: 8) {
-            if expanded {
-                expandedBar
+            statusBar
+            if expanded, !barAtBottom {
+                controlBar
                     .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
-            } else {
-                HStack(spacing: 8) {
-                    collapsedPill
-                    if zoom > 1 { zoomButton }
-                }
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.8).combined(with: .opacity))
             }
             UnlockBanner(model: model) { _ = surface?.becomeFirstResponder() }
             QualitySuggestion(model: model)
@@ -270,23 +278,44 @@ struct SessionView: View {
         .calmAnimation(expanded)
     }
 
-    private var collapsedPill: some View {
-        Button { expanded = true } label: {
-            HStack(spacing: 6) {
-                statusMark
-                if let ms = model.latencyMs { Text("\(ms) ms").monospacedDigit() }
-                Image(systemName: "chevron.down").font(.caption2.weight(.bold))
+    /// Status on top: a small capsule that shows or hides the controls, zoom, and Close.
+    private var statusBar: some View {
+        HStack(spacing: 8) {
+            Button { expanded.toggle() } label: {
+                HStack(spacing: 6) {
+                    statusMark
+                    Text(model.host.name).lineLimit(1).layoutPriority(1)
+                    if expanded {
+                        Text(hudText).foregroundStyle(.secondary).lineLimit(1)
+                    } else if let ms = model.latencyMs {
+                        Text("\(ms) ms").monospacedDigit().lineLimit(1).layoutPriority(1)
+                    }
+                    Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
+                }
+                .font(.caption.weight(.semibold))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .sessionGlass(Capsule(), interactive: true)
+                .padding(.vertical, 6).contentShape(Rectangle())
             }
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .panelGlass(Capsule(), interactive: true)
-            .padding(.vertical, 6).contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .hoverEffect()
+            .accessibilityLabel(expanded ? "Hide controls" : "Show controls")
+            .accessibilityValue(statusName)
+            if zoom > 1 || expanded { zoomButton }
+            Spacer(minLength: 0)
+            Button { close() } label: {
+                Image(systemName: "xmark")
+                    .font(.callout.weight(.bold))
+                    .frame(width: 34, height: 34)
+                    .sessionGlass(Circle(), interactive: true)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .hoverEffect()
+            .accessibilityLabel("Disconnect")
         }
-        .buttonStyle(.plain)
-        .hoverEffect()
         .foregroundStyle(.white)
-        .accessibilityLabel("Show controls")
-        .accessibilityValue(statusName)
+        .padding(.horizontal, 12)
     }
 
     /// Zooms in, or back out to the whole screen.
@@ -298,7 +327,7 @@ struct SessionView: View {
             }
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .panelGlass(Capsule(), interactive: true)
+            .sessionGlass(Capsule(), interactive: true)
             .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -308,30 +337,27 @@ struct SessionView: View {
         .accessibilityLabel(zoom > 1 ? String(localized: "Show whole screen") : String(localized: "Zoom in"))
     }
 
-    private var expandedBar: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                Text(model.host.name).font(.subheadline.weight(.semibold)).lineLimit(1)
-                statusMark
-                Text(hudText).font(.caption2.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
-                Spacer(minLength: 0)
-                zoomButton
+    /// One bar for everything: clicks and held keys on top, then the controls. Rare ones are under ⋯.
+    private var controlBar: some View {
+        VStack(spacing: 8) {
+            if barAtBottom, pointerMode == .trackpad, model.state == .connected {
+                HStack(spacing: 8) { clickButtons }
             }
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { pointerButtons; macButtons; Spacer(minLength: 0); endButtons }
-                HStack(spacing: 6) { pointerButtons; macButtons; Spacer(minLength: 0); endButtons }
-                VStack(spacing: 4) {        // small phones
-                    HStack(spacing: 10) { pointerButtons; Spacer(minLength: 0) }
-                    HStack(spacing: 10) { macButtons; Spacer(minLength: 0); endButtons }
-                }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)         // the large content viewer has their names
             if !keyboardShown, !laptop, !held.isEmpty {
                 keyRow.transition(.opacity)
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { pointerButtons; clipboardButtons; Spacer(minLength: 0); moreMenu }
+                HStack(spacing: 6) { pointerButtons; clipboardButtons; Spacer(minLength: 0); moreMenu }
+                VStack(spacing: 4) {        // small phones
+                    HStack(spacing: 10) { pointerButtons; Spacer(minLength: 0) }
+                    HStack(spacing: 10) { clipboardButtons; Spacer(minLength: 0); moreMenu }
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)         // the large content viewer has their names
         }
         .padding(10)
-        .panelGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .sessionGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .frame(maxWidth: 560)
         .padding(.horizontal, 12)
         .foregroundStyle(.white)
@@ -343,7 +369,7 @@ struct SessionView: View {
                 Image(systemName: "gauge.with.dots.needle.50percent")
                     .font(.callout.weight(.semibold))
                     .frame(width: 34, height: 34)
-                    .background(Color.white.opacity(0.12), in: Circle())
+                    .chromeFill(in: Circle())
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
             .hoverEffect()
@@ -363,26 +389,37 @@ struct SessionView: View {
                 if keyboardShown { keyboardWasAutomatic = false; setKeyboard(false); showTrackpad = true } else { showTrackpad.toggle() }
             }
         }
+    }
+
+    @ViewBuilder private var clipboardButtons: some View {
         if clipboard.enabled, model.extras.hasClipboard {
             HistoryControlButton(history: clipboard, extras: model.extras)
         }
         ExtrasButton(extras: model.extras, pickingFile: $pickingFile, pickingPhoto: $pickingPhoto) { _ = surface?.becomeFirstResponder() }
-        round("questionmark", "Practice gestures") { surface?.releaseModifiers(); held.removeAll(); showTutorial = true }
     }
 
-    /// Shortcuts that are hard to press from here: Control-Up and Control-Down on the Mac.
-    @ViewBuilder private var macButtons: some View {
-        round("rectangle.3.group", "Mission Control") { sendShortcut(.missionControl) }
-            .disabled(model.state != .connected)
-        round("macwindow.on.rectangle", "App Windows") { sendShortcut(.appWindows) }
-            .disabled(model.state != .connected)
-    }
-
-    @ViewBuilder private var endButtons: some View {
-        round(pinControls ? "pin.fill" : "pin", pinControls ? "Unpin controls" : "Pin controls", active: pinControls) { pinControls.toggle() }
-            .accessibilityAddTraits(pinControls ? .isSelected : [])
-        round("chevron.up", "Hide controls") { expanded = false }
-        round("xmark", "Disconnect", tint: .red) { close() }
+    /// Shortcuts that are hard to press from here (Control-Up and Control-Down on the Mac), and the rarely used.
+    private var moreMenu: some View {
+        Menu {
+            Button { sendShortcut(.missionControl) } label: { Label("Mission Control", systemImage: "rectangle.3.group") }
+                .disabled(model.state != .connected)
+            Button { sendShortcut(.appWindows) } label: { Label("App Windows", systemImage: "macwindow.on.rectangle") }
+                .disabled(model.state != .connected)
+            Divider()
+            Button { surface?.releaseModifiers(); held.removeAll(); showTutorial = true } label: {
+                Label("Practice Gestures", systemImage: "questionmark.circle")
+            }
+            Toggle(isOn: $pinControls) { Label("Keep Controls Open", systemImage: "pin") }
+            Button { expanded = false } label: { Label("Hide Controls", systemImage: "eye.slash") }
+        } label: {
+            Image(systemName: "line.3.horizontal")
+                .font(.callout.weight(.semibold))
+                .frame(width: 34, height: 34)
+                .chromeFill(in: Circle())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .hoverEffect()
+        .accessibilityLabel("More")
     }
 
     private var keyRow: some View {
@@ -440,7 +477,7 @@ struct SessionView: View {
             Image(systemName: symbol)
                 .font(.callout.weight(.semibold))
                 .frame(width: 34, height: 34)
-                .background(active ? Color.accentColor : Color.white.opacity(0.12), in: Circle())
+                .chromeFill(active, in: Circle())
                 .foregroundStyle(active ? .white : tint)
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
@@ -456,8 +493,7 @@ struct SessionView: View {
         } label: {
             Text(label).font(.callout.weight(.bold))
                 .frame(minWidth: 40, minHeight: 32)
-                .background(held.contains(usage) ? Color.accentColor : Color.white.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .chromeFill(held.contains(usage), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(DeckKey.name(of: label))
@@ -468,7 +504,7 @@ struct SessionView: View {
         Button(action: action) {
             Text(label).font(.callout.weight(.medium))
                 .frame(minWidth: 40, minHeight: 32)
-                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .chromeFill(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(DeckKey.name(of: label))

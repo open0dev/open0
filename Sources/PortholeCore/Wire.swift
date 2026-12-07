@@ -22,6 +22,7 @@ public enum MessageType: UInt8, Sendable {
     case pairRequest = 5    // client -> host   JSON PairRequest
     case pairResponse = 6   // host   -> client JSON PairResponse
     case refused = 7        // host   -> client JSON Refused (then close)
+    case waiting = 8        // host   -> client empty: the Mac is asking its person (only if Hello.canWait)
 
     // Session
     case ping = 16          // either way, JSON Ping
@@ -59,6 +60,11 @@ public enum MessageType: UInt8, Sendable {
     case fileAnswer = 74    // JSON FileAnswer: accept, refuse or cancel
     case fileData = 75      // binary: id u32 | bytes
     case fileAck = 76       // JSON FileAck: how much has been written
+
+    // Approve sessions (Hello.kind = approve), see Approvals.swift
+    case approvalPending = 80 // host -> client, JSON ApprovalRequest
+    case approvalAnswer = 81  // client -> host, JSON ApprovalAnswer
+    case approvalClosed = 82  // host -> client, JSON ApprovalClosed
 }
 
 public struct Frame: Sendable {

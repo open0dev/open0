@@ -12,6 +12,7 @@ Over Tailscale, or the built-in Tailcat. No VNC, no port forwarding, nothing exp
 [![CI](https://github.com/open0dev/open0/actions/workflows/ci.yml/badge.svg)](https://github.com/open0dev/open0/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/open0dev/open0/actions/workflows/codeql.yml/badge.svg)](https://github.com/open0dev/open0/actions/workflows/codeql.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/open0dev/open0/badge)](https://scorecard.dev/viewer/?uri=github.com/open0dev/open0)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17476/badge)](https://www.bestpractices.dev/projects/17476)
 [![Downloads](https://img.shields.io/github/downloads/open0dev/open0/total?color=006B47)](https://github.com/open0dev/open0/releases)
 [![Stars](https://img.shields.io/github/stars/open0dev/open0?style=flat&color=006B47)](https://github.com/open0dev/open0/stargazers)
 <br>
@@ -36,6 +37,11 @@ Over Tailscale, or the built-in Tailcat. No VNC, no port forwarding, nothing exp
 > **Early release.** It works, and it is still changing. Known gaps are listed in [SECURITY.md](SECURITY.md).
 
 ## What it does
+
+<div align="center">
+<img src="docs/screenshots/demo.gif" width="720" alt="An iPhone controlling the demo Mac: the pointer moves, a list scrolls, and a pinch zooms in to 3.7 times">
+<br><sub>The built-in demo Mac on an iPhone: move the pointer, click, scroll, pinch to zoom.</sub>
+</div>
 
 - **Screen:** HEVC video with touch, trackpad, keyboard and Pencil. Quality can be changed while connected.
 - **Nano mode:** half fold an iPhone Duo and it works like a tiny laptop, with your Mac above and a keyboard and trackpad below.
@@ -150,7 +156,9 @@ On **iPhone or iPad**, get it from the [App Store](https://apps.apple.com/app/id
 **2. Connect.** Pick one:
 
 - **Tailscale on both devices:** tap **+**, choose *On my tailnet* and type the Mac's name. That's all.
+  Tailscale 1.106 or later on both adds post-quantum encryption.
 - **No Tailscale:** choose **Add a Device…** on the Mac and scan the code with **+ › Scan code**.
+  If you send the link instead, use an end-to-end encrypted chat such as Messages.
   Check that both show the same 4-digit code, then allow it on the Mac.
 
 <div align="center">
@@ -163,6 +171,13 @@ next to a paired device. Terminals need the GitHub version on that Mac.
 
 **Getting help:** tap **Get help** on the iPhone or iPad and share the link with someone who has Open0 on a Mac.
 Compare the code with them, then allow it. They can see the screen but can't touch it.
+
+**AI apps (Mac, GitHub version):** turn on Settings › AI to let an AI app on the same Mac, such as Claude Code, see the
+screen and, if you allow it, use the mouse and keyboard. You approve each app on the Mac, a bar shows while one is
+connected, and ⌃⌥⌘. stops it. In Claude Code, add the [Open0 plugin](https://github.com/open0dev/claude-plugin):
+`/plugin marketplace add open0dev/claude-plugin`, then `/plugin install open0@open0`. Other MCP apps run
+`/Applications/Open0.app/Contents/MacOS/open0-host mcp` as a local (stdio) server.
+Details: `docs/AI-CONNECTOR.md`.
 
 **Updates:** Settings › About shows your version and where it came from, checks for updates, and can install them.
 

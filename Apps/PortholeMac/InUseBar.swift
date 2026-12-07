@@ -35,7 +35,7 @@ struct InUseBar: View {
             Button("Disconnect", role: .destructive, action: disconnect)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .panelGlass(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.green.opacity(0.6)))
         .fixedSize()
     }
@@ -44,16 +44,25 @@ struct InUseBar: View {
 @MainActor
 final class InUseBarController {
     private var panel: NSPanel?
-    private var shown: UUID?
+    private var shown: String?
+    /// 0 is the top bar; 1 sits under it, so a device and an AI app can both be shown.
+    private let row: Int
+
+    init(row: Int = 0) { self.row = row }
 
     func update(_ session: SessionInfo?, disconnect: @escaping () -> Void) {
-        guard session?.id != shown else { return }
+        show(key: session?.id.uuidString) { InUseBar(session: session!, disconnect: disconnect) }
+    }
+
+    /// Shows `view` while `key` is set; a new key redraws it.
+    func show<V: View>(key: String?, _ view: () -> V) {
+        guard key != shown else { return }
         panel?.orderOut(nil)
         panel = nil
-        shown = session?.id
-        guard let session else { return }
+        shown = key
+        guard key != nil else { return }
 
-        let hosting = NSHostingView(rootView: InUseBar(session: session, disconnect: disconnect))
+        let hosting = NSHostingView(rootView: view())
         let size = hosting.fittingSize
         let p = NSPanel(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
                         backing: .buffered, defer: false)
@@ -67,7 +76,7 @@ final class InUseBarController {
         p.isMovableByWindowBackground = true
         p.isReleasedWhenClosed = false
         if let f = NSScreen.main?.visibleFrame {
-            p.setFrameOrigin(NSPoint(x: f.midX - size.width / 2, y: f.maxY - size.height - 8))
+            p.setFrameOrigin(NSPoint(x: f.midX - size.width / 2, y: f.maxY - size.height - 8 - CGFloat(row) * (size.height + 8)))
         }
         p.orderFrontRegardless()
         panel = p

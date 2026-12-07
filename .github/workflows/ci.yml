@@ -21,6 +21,7 @@ jobs:
           persist-credentials: false
       # No build needed: this only reads the string catalogs.
       - run: python3 scripts/strings.py --check
+      - run: python3 scripts/privacy-page.py --check
   build:
     runs-on: macos-26
     timeout-minutes: 60
