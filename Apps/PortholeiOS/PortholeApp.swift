@@ -327,29 +327,27 @@ struct HomeView: View {
                                      : String(localized: "Paired (Tailcat) Macs still work."))
     }
 
-    /// Main actions within thumb reach. Glass on iOS 26 and later.
+    /// Main actions within thumb reach, tab-bar style: icon over a one-word label. Glass on iOS 26 and later.
     private var floatingBar: some View {
         HStack(spacing: 4) {
-            Button { add() } label: {
-                Label("Add a Mac", systemImage: "plus").font(.body.weight(.semibold))
-                    .padding(.horizontal, 6).frame(minHeight: 34)
-            }
-            .buttonStyle(.borderedProminent)
-            .buttonBorderShape(.capsule)
-            .keyboardShortcut("n")
-            .disabled(busy)
-            Button { askDemo = true } label: {
-                Label("Demo", systemImage: "play.rectangle").padding(.horizontal, 10).frame(minHeight: 44)
-            }
-            Button { showTutorial = true } label: {
-                Label("Practice", systemImage: "hand.tap").padding(.horizontal, 10).frame(minHeight: 44)
-            }
-            .accessibilityLabel("Practice gestures")
+            Button { add() } label: { Label("Add", systemImage: "plus") }
+                .buttonStyle(BarButtonStyle(primary: true))
+                .keyboardShortcut("n")
+                .disabled(busy)
+                .accessibilityLabel("Add a Mac")
+            Button { askDemo = true } label: { Label("Demo", systemImage: "play.rectangle") }
+                .buttonStyle(BarButtonStyle())
+            Button { showTutorial = true } label: { Label("Practice", systemImage: "hand.tap") }
+                .buttonStyle(BarButtonStyle())
+                .accessibilityLabel("Practice gestures")
         }
-        .labelStyle(.titleAndIcon)
+        // Like the system tab bar: big text sizes show the large content viewer instead of growing the bar.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .frame(maxWidth: 340)
         .padding(5)
         .panelGlass(Capsule(), interactive: true)
         .shadow(color: .black.opacity(0.08), radius: 10, y: 4)
+        .padding(.horizontal)
         .padding(.bottom, 8)
     }
 
@@ -375,6 +373,33 @@ struct HomeView: View {
     private var demoButton: some View {
         Button { askDemo = true } label: { Label("Try a demo Mac", systemImage: "play.rectangle") }
             .buttonStyle(.bordered)
+    }
+}
+
+/// One button of the home screen's floating bar: the icon over a caption, equal widths, one line.
+private struct BarButtonStyle: ButtonStyle {
+    var primary = false
+    @Environment(\.isEnabled) private var enabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(BarLabelStyle())
+            .foregroundStyle(primary ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .background { if primary { Capsule().fill(.tint) } }
+            .contentShape(Capsule())
+            .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.4)
+            .accessibilityShowsLargeContentViewer()
+    }
+}
+
+private struct BarLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 2) {
+            configuration.icon.font(.body.weight(.semibold)).imageScale(.medium).frame(height: 22)
+            configuration.title.font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .padding(.horizontal, 6).padding(.vertical, 4)
     }
 }
 
