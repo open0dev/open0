@@ -59,5 +59,5 @@ footer.wrap{padding:72px 28px 56px;font-size:15px;color:var(--soft)}
 }
 @media (prefers-reduced-motion:no-preference){pre em{animation:b 1.2s steps(1) infinite}@keyframes b{50%{opacity:0}}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-.support{display:grid;gap:18px;max-width:780px}.support h2{font-size:30px;margin-top:28px}.support dl{display:grid;gap:18px;grid-template-columns:1fr}.support dt{font-weight:650}
+.support{display:grid;gap:18px;max-width:780px}.support h2{font-size:30px;margin-top:28px}.support dl{display:grid;gap:18px;grid-template-columns:1fr}.support dt{font-weight:650;font-size:19px;color:var(--ink)}.support dd{color:var(--soft)}
 .split code{font-size:.9em;overflow-wrap:anywhere}

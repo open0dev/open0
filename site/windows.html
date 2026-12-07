@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open0 for Windows</title>
+<meta name="description" content="Open0 for Windows: get help from someone you trust, or reach this PC from your iPhone, iPad or Mac.">
+<meta name="theme-color" content="#BFEBD3">
+<link rel="canonical" href="https://open0.dev/windows">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="/"><img src="logo.jpg" alt="" width="32" height="32">Open0</a>
+  <nav aria-label="Main"><a href="/#get">Get it</a><a class="gh" href="https://github.com/open0dev/open0"><svg class="ghi" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>GitHub</a></nav>
+</header>
+
+<main id="main">
+<section class="wrap support">
+  <h1>Open0 for Windows</h1>
+  <p class="lead">Let someone you trust see and control this PC to help you, or reach it later from your iPhone, iPad or Mac.</p>
+  <p><a class="btn" href="https://github.com/open0dev/open0/releases?q=windows&amp;expanded=true">Download for Windows</a></p>
+  <p>For Windows 10 and 11 (64-bit). Download <code>Open0-Setup-&lt;version&gt;.exe</code> from the newest Windows release and run it. Each release lists the installer's SHA-256 so you can check the file.</p>
+
+  <h2>How it works</h2>
+  <dl>
+    <div><dt>Get help</dt><dd>Choose Get Help, send the link to the person helping you in a private chat, and allow them when Open0 asks. They can see and control your PC until you choose End help.</dd></div>
+    <div><dt>Connect your own devices</dt><dd>Choose Connect and open the link on your iPhone, iPad or Mac. After you allow it, that device can reach this PC whenever Open0 is running. Remove it in Open0 at any time.</dd></div>
+    <div><dt>Updates</dt><dd>Open0 checks GitHub once a day for a newer Windows release and installs it when no one is connected. Turn this off in Settings.</dd></div>
+    <div><dt>Windows says it protected your PC</dt><dd>Early builds aren't signed yet, so SmartScreen may warn about them. Check that the file came from the link above, then choose More info › Run anyway.</dd></div>
+  </dl>
+
+  <h2 id="signing">Code signing policy</h2>
+  <p>Free code signing provided by <a href="https://signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>.</p>
+  <p>Only Windows installers and programs built by GitHub Actions from the public source in <a href="https://github.com/open0dev/open0">github.com/open0dev/open0</a> are signed. Releases published before signing was set up are unsigned.</p>
+  <dl>
+    <div><dt>Committers and reviewers</dt><dd>Members of the <a href="https://github.com/orgs/open0dev/people">open0dev organization</a> on GitHub. Changes reach the main branch through reviewed pull requests.</dd></div>
+    <div><dt>Approvers</dt><dd>Owners of the open0dev organization approve each signing request.</dd></div>
+  </dl>
+
+  <h2>Privacy</h2>
+  <p>Open0 for Windows sends nothing to Open0's developers and has no account or analytics. It connects only to devices you allowed, through Tailcat's encrypted network and its relays, and asks GitHub for the list of releases when it checks for updates. Read the <a href="/privacy">privacy policy</a>.</p>
+
+  <h2>Help</h2>
+  <p>Email <a href="mailto:support@open0.dev">support@open0.dev</a> or open a <a href="https://github.com/open0dev/open0/issues">GitHub issue</a>. Attach Open0's log if you can: it's <code>helper.log</code> in <code>%APPDATA%\Open0</code> (paste that into File Explorer's address bar).</p>
+</section>
+</main>
+
+<footer class="wrap"><p>Open0 is open source under <a href="https://github.com/open0dev/open0/blob/main/LICENSE">Apache-2.0</a>. It's an independent project, not affiliated with or endorsed by Tailscale, Apple or Anthropic. Product names belong to their owners.</p></footer>
+</body>
+</html>
