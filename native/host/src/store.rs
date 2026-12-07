@@ -42,11 +42,22 @@ pub struct Settings {
     pub port: u16,
     /// Asked on first start. `None` until answered.
     pub open_at_sign_in: Option<bool>,
+    /// The name devices see. `None`: the computer's name.
+    pub host_name: Option<String>,
+    /// Install updates on their own.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { auto_revoke_days: 30, command_as_control: true, port: open0_proto::DEFAULT_PORT, open_at_sign_in: None }
+        Self {
+            auto_revoke_days: 30,
+            command_as_control: true,
+            port: open0_proto::DEFAULT_PORT,
+            open_at_sign_in: None,
+            host_name: None,
+            auto_update: true,
+        }
     }
 }
 

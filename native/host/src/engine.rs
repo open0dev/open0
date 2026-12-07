@@ -352,7 +352,7 @@ impl Host {
             .map(|a| SessionView { device_name: a.name.clone(), access: a.access, kind: a.kind })
             .collect();
         Snapshot {
-            host_name: self.inner.host_name.clone(),
+            host_name: self.inner.name(&s),
             trusted: s
                 .store
                 .state
@@ -394,7 +394,10 @@ impl Host {
         if access == Access::Help {
             self.end_help();
         }
-        let port = self.inner.lock().store.state.settings.port;
+        let (port, host_name) = {
+            let s = self.inner.lock();
+            (s.store.state.settings.port, self.inner.name(&s))
+        };
         // Anyone holding the link can reach this server, but it only speaks the pairing protocol.
         let server = self.inner.net.server(&ServerConfig::default())?;
         let listener = server.listen(port)?;
@@ -402,7 +405,7 @@ impl Host {
         let address = server.address()?;
         let token = crypto::random_bytes(24);
         let url = PairingInvite {
-            host_name: self.inner.host_name.clone(),
+            host_name,
             port,
             token: Some(token.clone()),
             pairing_tailcat_address: Some(address),
@@ -489,6 +492,31 @@ impl Host {
         self.inner.restart_trusted();
     }
 
+    /// Renames this computer for devices: they see the new name when they next connect.
+    /// An empty name goes back to the computer's own name.
+    pub fn rename_host(&self, name: &str) {
+        let name = safe_name(name);
+        let mut s = self.inner.lock();
+        s.store.state.settings.host_name = (name != "Device" && name != self.inner.host_name).then_some(name);
+        self.inner.save(&s);
+        drop(s);
+        self.inner.emit(Event::Changed);
+    }
+
+    /// Renames a trusted device on this computer only.
+    pub fn rename_device(&self, id: &str, name: &str) {
+        let name = safe_name(name);
+        let mut s = self.inner.lock();
+        let Some(d) = s.store.state.devices.iter_mut().find(|d| d.id == id) else { return };
+        d.name = name.clone();
+        for a in s.sessions.iter_mut().filter(|a| a.device_id == id) {
+            a.name = name.clone();
+        }
+        self.inner.save(&s);
+        drop(s);
+        self.inner.emit(Event::Changed);
+    }
+
     /// Closes every server. Call before quitting.
     pub fn shut_down(&self) {
         self.cancel_pairing();
@@ -515,6 +543,11 @@ impl Host {
 impl Inner {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The name devices see.
+    fn name(&self, s: &State) -> String {
+        s.store.state.settings.host_name.clone().unwrap_or_else(|| self.host_name.clone())
     }
 
     fn emit(&self, e: Event) {
@@ -769,15 +802,15 @@ impl Inner {
             Access::Trusted => (self.add_trusted(&device_id, &name, &secret, &key, info)?, None),
             Access::Help => (self.start_help(&device_id, &name, &secret, &key)?, Some(true)),
         };
-        let (host_id, port) = {
+        let (host_id, port, host_name) = {
             let s = self.lock();
-            (self.host_id(&s, window.access), s.store.state.settings.port)
+            (self.host_id(&s, window.access), s.store.state.settings.port, self.name(&s))
         };
         tx.send_json(
             MessageType::PairResponse,
             &PairResponse {
                 host_id,
-                host_name: self.host_name.clone(),
+                host_name,
                 device_id,
                 device_secret: secret,
                 routes: HostRoutes { tailcat_address: Some(address), tailscale_endpoint: None },
@@ -908,7 +941,7 @@ impl Inner {
         let nonce = crypto::random_bytes(32);
         tx.send_json(
             MessageType::Challenge,
-            &Challenge { protocol_version: PROTOCOL_VERSION, host_name: self.host_name.clone(), nonce: nonce.clone() },
+            &Challenge { protocol_version: PROTOCOL_VERSION, host_name: self.name(&self.lock()), nonce: nonce.clone() },
         )?;
         let Some(frame) = rx.next_frame()? else { return Ok(()) };
         let auth: Option<Auth> = (frame.kind == MessageType::Auth).then(|| frame.json().ok()).flatten();
@@ -919,9 +952,10 @@ impl Inner {
         proven.store(true, Ordering::SeqCst);
         rx.set_limit(MAX_FRAME);
 
-        let (host_id, key, auto_revoke_days) = {
+        let (host_id, key, auto_revoke_days, host_name) = {
             let s = self.lock();
-            (self.host_id(&s, access), s.store.state.signing_key(), s.store.state.settings.auto_revoke_days)
+            let days = s.store.state.settings.auto_revoke_days;
+            (self.host_id(&s, access), s.store.state.signing_key(), days, self.name(&s))
         };
         let host_proof = hello.host_nonce.as_deref().and_then(|n| host_proof::sign(&key, n, &host_id));
         let displays = match (&self.features.desktop, kind) {
@@ -932,7 +966,7 @@ impl Inner {
             MessageType::AuthOk,
             &AuthOk {
                 host_id,
-                host_name: self.host_name.clone(),
+                host_name,
                 via: ConnectionMode::Tailcat,
                 peer_description: Some(name.clone()),
                 displays,

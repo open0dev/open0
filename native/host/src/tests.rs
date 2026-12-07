@@ -261,6 +261,31 @@ fn a_slow_answer_still_reaches_the_device() {
 }
 
 #[test]
+fn renaming_the_pc_and_a_device() {
+    let r = rig();
+    let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    assert_eq!(p.response.host_name, "Test PC");
+
+    r.host.rename_host("  Office PC\n");
+    assert_eq!(r.host.snapshot().host_name, "Office PC");
+    let (_c, ok) = connect(&r, &p, None).unwrap();
+    assert_eq!(ok.host_name, "Office PC");
+    let url = r.host.open_pairing(Access::Help).unwrap();
+    assert_eq!(PairingInvite::parse(&url).unwrap().host_name, "Office PC");
+    r.host.cancel_pairing();
+
+    // An empty name goes back to the computer's own.
+    r.host.rename_host("");
+    assert_eq!(r.host.snapshot().host_name, "Test PC");
+    assert_eq!(r.host.settings().host_name, None);
+
+    let id = r.host.snapshot().trusted[0].id.clone();
+    r.host.rename_device(&id, "Sam's phone");
+    assert_eq!(r.host.snapshot().trusted[0].name, "Sam's phone");
+    assert_eq!(r.host.snapshot().session.unwrap().device_name, "Sam's phone");
+}
+
+#[test]
 fn wrong_secret_is_refused() {
     let r = rig();
     let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
