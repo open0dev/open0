@@ -14,7 +14,8 @@ use std::path::PathBuf;
 use windows::core::{w as wl, PCWSTR};
 use windows::Win32::Networking::WinHttp::*;
 
-const RELEASES: &str = "https://api.github.com/repos/open0dev/open0/releases?per_page=30";
+/// GitHub's largest page: Mac releases come often, and the newest Windows one must still be on it.
+const RELEASES: &str = "https://api.github.com/repos/open0dev/open0/releases?per_page=100";
 const MAX_INSTALLER: usize = 200 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
