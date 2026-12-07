@@ -51,11 +51,14 @@ that changes daily, to limit abuse. Expired ones are deleted daily. The hosting 
 Premium is bought from Apple. The app asks Apple, on your device, whether you have it. Nothing about a purchase is
 sent to Open0's developers by the app; Apple gives them sales reports without your name.
 
-## Checking for updates (Mac)
+## Checking for updates (Mac and Windows)
 
 When you press Check for Updates, or once a day if you turn on automatic updates (off by default), the
 direct download asks GitHub for the list of releases, and the App Store version asks Apple. Nothing about you or
 your Macs is in the request.
+
+Open0 for Windows asks GitHub for the list of releases once a day while automatic updates are on (the default;
+turn them off in its settings). The request carries only Open0's version, and new versions are downloaded from GitHub.
 
 ## Others
 
