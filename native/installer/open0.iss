@@ -1,9 +1,9 @@
 ; SPDX-License-Identifier: Apache-2.0
 ; Open0 for Windows installer (Inno Setup 6). Per-user: no admin prompt.
-;   iscc /DAppVersion=0.1.0 /DBuildDir=..\target\release native\installer\open0.iss
+;   iscc /DAppVersion=0.2.0 /DBuildDir=..\target\release native\installer\open0.iss
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 #ifndef BuildDir
   #define BuildDir "..\target\release"

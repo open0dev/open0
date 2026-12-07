@@ -28,7 +28,7 @@ cd native
 cargo test --workspace
 ./scripts/build-dll.ps1
 cargo build --release -p open0-helper
-iscc /DBuildDir=..\target\release installer\open0.iss   # → installer\Output\Open0-Setup-0.1.0.exe
+iscc /DBuildDir=..\target\release installer\open0.iss   # → installer\Output\Open0-Setup-0.2.0.exe
 ```
 
 CI (`.github/workflows/windows.yml`) does the same on every change under `native/` and keeps the
