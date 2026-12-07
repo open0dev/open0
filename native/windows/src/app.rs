@@ -7,6 +7,7 @@ use crate::desktop::WinDesktop;
 use crate::log;
 use crate::tray;
 use crate::ui::{self, Action, Kit, Screen};
+use crate::update;
 use crate::vault::Dpapi;
 use crate::wide::w;
 use open0_host::engine::{PairingPrompt, Snapshot};
@@ -50,8 +51,25 @@ const STYLE: WINDOW_STYLE =
 enum UiEvent {
     Engine(Event),
     LinkReady(Result<String, String>),
+    Update(UpdateState),
     Done,
 }
+
+#[derive(Clone)]
+enum UpdateState {
+    Unchecked,
+    Checking,
+    /// Checked this many seconds after the Unix epoch.
+    UpToDate(u64),
+    /// Downloaded and checked.
+    Ready(update::Release, PathBuf),
+    Installing(String),
+    Failed(String),
+}
+
+/// How often to look for updates, and how long after start the first look is.
+const UPDATE_EVERY: Duration = Duration::from_secs(24 * 3600);
+const UPDATE_FIRST: Duration = Duration::from_secs(60);
 
 struct Shared {
     hwnd: Mutex<isize>,
@@ -117,6 +135,8 @@ struct App {
     focus: Option<usize>,
     scroll: f32,
     snap: Snapshot,
+    update: UpdateState,
+    next_check: Instant,
 }
 
 thread_local! {
@@ -139,7 +159,11 @@ fn app_busy() -> bool {
 }
 
 pub fn run() {
-    let background = std::env::args().any(|a| a == "--background");
+    let mut background = std::env::args().any(|a| a == "--background");
+    // The window was open when an update started: open it again.
+    if background && std::fs::remove_file(show_after_update()).is_ok() {
+        background = false;
+    }
     log::line(&format!("start {} {}", env!("CARGO_PKG_VERSION"), if background { "--background" } else { "" }));
     std::panic::set_hook(Box::new(|info| {
         log::line(&format!("panic: {info}"));
@@ -251,6 +275,8 @@ pub fn run() {
         focus: None,
         scroll: 0.0,
         snap,
+        update: UpdateState::Unchecked,
+        next_check: Instant::now() + UPDATE_FIRST,
     };
     app.fit();
     APP.with(|a| *a.borrow_mut() = Some(app));
@@ -352,6 +378,10 @@ fn field_text(field: HWND) -> String {
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     base.join("Open0")
+}
+
+fn show_after_update() -> PathBuf {
+    data_dir().join("show-after-update")
 }
 
 fn state_path() -> PathBuf {
@@ -575,7 +605,7 @@ impl App {
             open_at_sign_in: crate::startup::is_enabled(),
             mac_shortcuts: settings.command_as_control,
             auto_update: settings.auto_update,
-            update: ui::UpdateView::default(),
+            update: self.update_view(),
             version: env!("CARGO_PKG_VERSION").into(),
             renaming: match &self.page {
                 Page::Rename(_, name) => Some(name.clone()),
@@ -663,8 +693,116 @@ impl App {
         }
     }
 
+    /// Nobody is connected, asking or about to: a good time to update.
+    fn idle(&self) -> bool {
+        self.snap.session.is_none()
+            && self.snap.sessions.is_empty()
+            && self.snap.helper.is_none()
+            && self.snap.pairing.is_none()
+            && self.prompt.is_none()
+            && self.busy.is_none()
+    }
+
+    fn check_updates(&mut self) {
+        self.update = UpdateState::Checking;
+        self.next_check = Instant::now() + UPDATE_EVERY;
+        std::thread::spawn(|| {
+            let state = match update::check() {
+                Ok(None) => UpdateState::UpToDate(open0_host::store::now_secs()),
+                Ok(Some(r)) => {
+                    log::line(&format!("update {} found", r.version));
+                    match update::download(&r) {
+                        Ok(path) => UpdateState::Ready(r, path),
+                        Err(e) => UpdateState::Failed(e),
+                    }
+                }
+                Err(e) => UpdateState::Failed(e),
+            };
+            post(UiEvent::Update(state));
+        });
+    }
+
+    fn install(&mut self, r: &update::Release, path: &std::path::Path) {
+        log::line(&format!("installing {}", r.version));
+        let visible = unsafe { IsWindowVisible(self.hwnd) }.as_bool();
+        if visible {
+            let _ = std::fs::write(show_after_update(), b"");
+        }
+        match update::install(path) {
+            Ok(()) => {
+                self.update = UpdateState::Installing(r.version.clone());
+                self.quit();
+            }
+            Err(e) => {
+                let _ = std::fs::remove_file(show_after_update());
+                self.update = UpdateState::Failed(e);
+            }
+        }
+    }
+
+    /// Checks daily, and installs a downloaded update once nobody is connected.
+    fn tend_updates(&mut self) {
+        if !self.host.settings().auto_update {
+            return;
+        }
+        match self.update.clone() {
+            UpdateState::Ready(r, path) if self.idle() => self.install(&r, &path),
+            UpdateState::Checking | UpdateState::Installing(_) | UpdateState::Ready(..) => {}
+            _ if Instant::now() >= self.next_check => self.check_updates(),
+            _ => {}
+        }
+    }
+
+    fn update_view(&self) -> ui::UpdateView {
+        let version = env!("CARGO_PKG_VERSION");
+        let auto = self.host.settings().auto_update;
+        match &self.update {
+            UpdateState::Unchecked => ui::UpdateView {
+                title: format!("Open0 {version}"),
+                detail: if auto { "Checks for updates every day".into() } else { "Not checked yet".into() },
+                ready: false,
+                button: Some("Check now".into()),
+            },
+            UpdateState::Checking => ui::UpdateView {
+                title: "Checking for updates…".into(),
+                detail: "Looking at open0dev/open0 on GitHub".into(),
+                ready: false,
+                button: None,
+            },
+            UpdateState::UpToDate(at) => ui::UpdateView {
+                title: "Up to date".into(),
+                detail: format!("Checked {}", ago(*at)),
+                ready: false,
+                button: Some("Check now".into()),
+            },
+            UpdateState::Ready(r, _) => ui::UpdateView {
+                title: format!("Open0 {} is ready", r.version),
+                detail: if auto {
+                    "Installs when no one is connected, or now".into()
+                } else {
+                    "Install it when you're ready".into()
+                },
+                ready: true,
+                button: Some("Update now".into()),
+            },
+            UpdateState::Installing(v) => ui::UpdateView {
+                title: format!("Installing Open0 {v}…"),
+                detail: "Open0 starts again in a moment".into(),
+                ready: false,
+                button: None,
+            },
+            UpdateState::Failed(e) => ui::UpdateView {
+                title: "Couldn't check for updates".into(),
+                detail: e.clone(),
+                ready: false,
+                button: Some("Try again".into()),
+            },
+        }
+    }
+
     fn refresh(&mut self) {
         self.snap = self.host.snapshot();
+        self.tend_updates();
         let snap = &self.snap;
         if snap.pairing.is_none() {
             self.copied = false;
@@ -715,6 +853,13 @@ impl App {
     fn on_event(&mut self, e: UiEvent) {
         match e {
             UiEvent::Engine(Event::Changed) | UiEvent::Done => self.refresh(),
+            UiEvent::Update(state) => {
+                if let UpdateState::Failed(e) = &state {
+                    log::line(&format!("update: {e}"));
+                }
+                self.update = state;
+                self.refresh();
+            }
             UiEvent::Engine(Event::Error(text)) => {
                 self.refresh();
                 message(Some(self.hwnd), &text, MB_ICONWARNING | MB_OK);
@@ -807,7 +952,11 @@ impl App {
             Action::ToggleSignIn => self.set_open_at_sign_in(!crate::startup::is_enabled()),
             Action::ToggleShortcuts => self.host.update_settings(|s| s.command_as_control = !s.command_as_control),
             Action::ToggleAutoUpdate => self.host.update_settings(|s| s.auto_update = !s.auto_update),
-            Action::Update => {}
+            Action::Update => match self.update.clone() {
+                UpdateState::Ready(r, path) => self.install(&r, &path),
+                UpdateState::Checking | UpdateState::Installing(_) => {}
+                _ => self.check_updates(),
+            },
             Action::Privacy => open_url("https://open0.dev/privacy"),
             Action::Support => open_url("https://open0.dev/support"),
             Action::WelcomeYes | Action::WelcomeNo => {

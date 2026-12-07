@@ -522,10 +522,10 @@ impl<'a> Painter<'a> {
         let v = self.view;
         let dot = if v.update.ready { BRAND } else { 0x0A8A5C };
         self.circle(28.0, y + 22.0, 4.0, dot);
-        let status = if v.update.title.is_empty() {
-            format!("Ready · Open0 {}", v.version)
+        let status = if v.update.ready {
+            format!("Ready · Open0 {} · an update is ready", v.version)
         } else {
-            format!("Ready · Open0 {} · {}", v.version, v.update.title.to_lowercase())
+            format!("Ready · Open0 {}", v.version)
         };
         self.label(&status, Rect::new(40.0, y, 320.0, 44.0), SMALL, SOFT, Align::Left);
         let w = self.text_width("Settings", SMALL);
@@ -992,7 +992,7 @@ impl<'a> Painter<'a> {
         self.line(card.x, card.y + 70.0, card.x + card.w, card.y + 70.0, HAIR, 1.0);
         self.toggle(
             "Update automatically",
-            "Installs new versions from GitHub when no one is connected",
+            "New versions come from GitHub, installed when no one is connected",
             v.auto_update,
             Rect::new(card.x, card.y + 70.0, card.w, 70.0),
             Action::ToggleAutoUpdate,

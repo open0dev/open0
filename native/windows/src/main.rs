@@ -21,6 +21,8 @@ mod tray;
 #[cfg(windows)]
 mod ui;
 #[cfg(windows)]
+mod update;
+#[cfg(windows)]
 mod vault;
 #[cfg(windows)]
 mod video;
