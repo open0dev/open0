@@ -311,7 +311,11 @@ dependencies = [
  "open0-host",
  "open0-proto",
  "open0-tailcat",
+ "qrcode",
+ "serde_json",
+ "sha2",
  "windows",
+ "windows-numerics",
 ]
 
 [[package]]

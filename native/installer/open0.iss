@@ -45,6 +45,8 @@ Name: "{autoprograms}\Open0"; Filename: "{app}\open0-helper.exe"; IconFilename: 
 
 [Run]
 Filename: "{app}\open0-helper.exe"; Description: "Open Open0"; Flags: nowait postinstall skipifsilent
+; After an automatic update (a silent install), start the new version again.
+Filename: "{app}\open0-helper.exe"; Parameters: "--background"; Flags: nowait skipifnotsilent
 
 [UninstallRun]
 Filename: "{cmd}"; Parameters: "/C taskkill /IM open0-helper.exe /F"; Flags: runhidden; RunOnceId: "StopOpen0"

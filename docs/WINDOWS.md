@@ -76,9 +76,13 @@ common case.) Removing a trusted device restarts the trusted listener, as on the
 - **Secrets:** device secrets, the host signing key and Tailcat keys are encrypted with DPAPI
   (`CryptProtectData`, current user) in `%APPDATA%\Open0\host.json`, which is the Windows
   version of the Mac's keychain item.
-- **Capture:** Windows Graphics Capture (`Direct3D11CaptureFramePool`) → D3D11 texture →
-  Media Foundation H.264 encoder (hardware MFT when present, else the software one), low-latency
-  mode, keyframe on `requestKeyframe`. Back-pressure skips encoding, never drops encoded frames.
+- **Capture:** DXGI Desktop Duplication of the primary display → copied to memory, pointer drawn
+  in → NV12 (BT.709) → Media Foundation's software H.264 encoder: low latency, constant bitrate,
+  Baseline, keyframe on `requestKeyframe`. Back-pressure skips encoding, never drops encoded frames.
+  Desktop Duplication instead of the planned Windows Graphics Capture: no yellow border on Windows 10,
+  no WinRT, and it hands over the pointer shape, which the picture must include. A hardware encoder
+  (asynchronous MFT on GPU surfaces) comes later; until then quality levels are sized for the CPU
+  (High 1920 px, Balanced 1600 px, Low 1280 px).
 - **Run at sign-in:** `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\Open0`. No admin needed.
 
 Layout:
@@ -147,6 +151,9 @@ follow-up) and ARM64 builds.
   Go code sees an old Windows version and panics (found by CI). The app embeds one, and so do the test binaries.
 - **UAC.** While a UAC prompt is up, the helper sees a black screen and input is blocked. Tell the
   user, and show "Waiting for the person to answer a Windows prompt".
+- **Windows N editions** have no Media Foundation until the Media Feature Pack is installed. The
+  session then has no picture; the app should say so.
+- **CPU encoding.** The software encoder costs CPU on old PCs. Hardware encoding is the fix.
 - **Per-monitor DPI.** The process is per-monitor-v2 aware. Pointer positions are normalized to the
   captured monitor's physical pixels and sent with `SendInput` absolute coordinates over the virtual
   desktop.
@@ -166,8 +173,10 @@ follow-up) and ARM64 builds.
    (with the client PR) pairs, connects and sends input to the engine for Get Help and Connect, and
    forgets the Get Help entry when the session ends. *Left:* a person running the installed app on a
    Windows PC, and a session from the Mac app.
-3. Capture + H.264 (Windows Graphics Capture → Media Foundation), quality levels, DPI and
-   several monitors. `docs/SPIKE.md` rows for Windows.
+3. Capture + H.264, quality levels, DPI and several monitors. `docs/SPIKE.md` rows for Windows.
+   *Done so far:* the primary display with the pointer, Desktop Duplication → Media Foundation
+   (software), the three quality levels, keyframes on request, recovery after a desktop switch.
+   *Left:* hardware encoding, several displays, rotated displays, adaptive bitrate.
 4. Signing (SignPath), release builds, download page.
 
 Effort: about 6–8 weeks to a usable MVP, as estimated before.
@@ -185,3 +194,4 @@ Effort: about 6–8 weeks to a usable MVP, as estimated before.
 | Installer | Built by CI (`iscc`, uploaded unsigned). Not installed by hand yet |
 | Today's iPhone app against this host | iOS Simulator, client PR build, against `examples/serve` on a Mac over real relays: Get Help and Connect pair (code shown), connect with HostProof, show a blank picture, send pointer, clicks and keys; the Get Help entry is removed when the session closes, the trusted one stays |
 | Today's Mac app against this host | Not yet |
+| Screen video (Desktop Duplication → NV12 → Media Foundation H.264) | CI: an ignored test on the runner's desktop (1024×768) gets `videoFormat` then frames, a keyframe on request, and a new format after a quality change. The uploaded stream decodes with ffmpeg on macOS (Constrained Baseline, no errors) and shows the desktop with the pointer. Colour is not signalled in the stream yet (no VUI), so decoders guess BT.601 or BT.709. Not yet seen in the iPhone app |

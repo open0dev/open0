@@ -5,7 +5,9 @@
 //! in-memory network.
 
 pub mod engine;
+pub mod h264;
 pub mod net;
+pub mod pixels;
 pub mod store;
 
 #[cfg(test)]

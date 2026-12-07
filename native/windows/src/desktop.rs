@@ -2,9 +2,9 @@
 //! This PC's screen and input. Input goes through `SendInput`, so it reaches only windows at
 //! the helper's integrity level: not UAC prompts or apps run as administrator (see docs/WINDOWS.md).
 //!
-//! Video isn't here yet (milestone 3: Windows Graphics Capture → Media Foundation H.264).
+//! Video is in `video.rs`.
 
-use open0_host::{Desktop, NoVideo, Video, VideoOut};
+use open0_host::{Desktop, Video, VideoOut};
 use open0_proto::keymap::{self, ScanCode};
 use open0_proto::{DisplayInfo, InputEvent, MouseButton};
 use std::collections::HashSet;
@@ -174,9 +174,8 @@ impl Desktop for WinDesktop {
         }
     }
 
-    fn start_video(&self, _out: VideoOut) -> Box<dyn Video> {
-        // Milestone 3. Clients show a blank picture until then.
-        Box::new(NoVideo)
+    fn start_video(&self, out: VideoOut) -> Box<dyn Video> {
+        Box::new(crate::video::ScreenVideo::start(out))
     }
 }
 
