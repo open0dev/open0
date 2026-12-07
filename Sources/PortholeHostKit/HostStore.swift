@@ -100,17 +100,25 @@ public struct TailnetDevice: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// A device the person removed, kept so the device can be told, once.
+/// A device the person removed, kept so the device can be told.
 struct RemovedDevice: Codable, Hashable, Sendable {
     var deviceID: String?
     var installID: String?
     var login: String?
-    /// Kept on the Tailcat allowlist until told, so the device can hear it.
+    /// Kept on the Tailcat allowlist while current, so the device can hear it.
     var tailcatPublicKey: String?
     var removedAt: Date
+    /// When the device first heard it. It is told again for `toldGrace` after that, so each of its connections
+    /// (a check, the approvals listener, a session) hears it, and a lost answer is sent again.
+    var toldAt: Date?
 
     static let keepDays = 30
-    var current: Bool { removedAt > Date().addingTimeInterval(-Double(Self.keepDays) * 86_400) }
+    static let toldGrace: TimeInterval = 600
+    var current: Bool { isCurrent(at: Date()) }
+    func isCurrent(at now: Date) -> Bool {
+        removedAt > now.addingTimeInterval(-Double(Self.keepDays) * 86_400)
+            && (toldAt.map { $0 > now.addingTimeInterval(-Self.toldGrace) } ?? true)
+    }
 }
 
 /// One finished session, for the history in Settings › Devices.
@@ -149,6 +157,13 @@ enum TailnetAccess: Equatable {
 }
 
 extension HostState {
+    /// Notes that a removed device heard it; the first time starts the grace period.
+    mutating func markTold(_ matches: (RemovedDevice) -> Bool, now: Date = Date()) {
+        for i in removedDevices.indices where removedDevices[i].toldAt == nil && matches(removedDevices[i]) {
+            removedDevices[i].toldAt = now
+        }
+    }
+
     func tailnetAccess(installID: String?, key: String, login: String?, isOwner: Bool, probe: Bool) -> TailnetAccess {
         if let installID, removedDevices.contains(where: { $0.current && $0.installID == installID && $0.login == login }) { return .removed }
         if tailnetDevices.contains(where: { $0.id == key && $0.login == login }) { return .allowed }
