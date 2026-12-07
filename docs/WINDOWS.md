@@ -4,7 +4,7 @@ A small Windows app that today's Open0 iPhone, iPad and Mac apps can connect to,
 Mac or iPhone can help a Windows user. It speaks wire protocol v1 ([PROTOCOL.md](PROTOCOL.md)) over
 Tailcat only. To a client, it looks like a Mac host with most extras turned off.
 
-Status (Dec 4, 2026): skeleton in `Windows/` (see [its README](../Windows/README.md)). No video yet.
+Status (Dec 4, 2026): skeleton in `native/` (see [its README](../native/README.md)). No video yet.
 It builds, tests and packages on a Windows runner, and today's iPhone app pairs and controls the engine
 (on a Mac, without a picture). The app itself hasn't been run by a person on a Windows PC yet: see
 "What is verified" below.
@@ -84,12 +84,14 @@ common case.) Removing a trusted device restarts the trusted listener, as on the
 Layout:
 
 ```
-Windows/
+native/
   Cargo.toml            workspace
   proto/                open0-proto: wire framing, messages, video payloads, pairing link,
                         pairing code, HMAC auth, HostProof, HID → scan code. Platform-free, tested on macOS
   tailcat/              open0-tailcat: safe wrapper over libtailcat's C ABI (run-time loaded)
-  helper/               open0-helper.exe: tray, window, settings, host engine (Windows only)
+  host/                 open0-host: the engine, shared with Linux (docs/LINUX.md)
+  linux/                open0: the Linux host
+  windows/              open0-helper.exe: tray, window, settings, host engine (Windows only)
   installer/open0.iss   Inno Setup script
   scripts/build-dll.ps1 builds libtailcat.dll from vendor/tailcat
 ```
