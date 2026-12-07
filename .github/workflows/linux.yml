@@ -27,7 +27,7 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --workspace --all-targets -- -D warnings
-      - name: Protocol, engine, wrapper and Linux tests
+      - name: Protocol, engine, wrapper, shells (real PTYs) and Linux tests
         run: cargo test --workspace
       - name: Build libtailcat.so
         run: ./scripts/build-lib.sh
@@ -35,9 +35,11 @@ jobs:
         run: |
           cargo build --release -p open0-linux
           ./target/release/open0 info
-      # The real library over real relays: a server starts, and Get Help pairs, connects and ends.
+      # The real library over real relays: Get Help pairs, connects and ends; then a terminal with
+      # a real shell pairs, runs a command, re-attaches with replay, exits, and ends on removal.
       - name: Tailcat end to end
         run: |
           export TAILCAT_LIB="$PWD/target/release/libtailcat.so"
           cargo test -p open0-tailcat --test real -- --ignored
           cargo test -p open0-host --test real_tailcat -- --ignored --nocapture
+          cargo test -p open0-linux --test terminal_tailcat -- --ignored --nocapture

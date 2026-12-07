@@ -37,7 +37,7 @@ pub fn device_info(os_release: &str, kernel_release: &str) -> DeviceInfo {
     DeviceInfo { kind: "linux".into(), model: distribution(os_release), os: kernel(kernel_release) }.checked()
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub fn this_device() -> DeviceInfo {
     let read = |p: &str| std::fs::read_to_string(p).unwrap_or_default();
     let os_release = match read("/etc/os-release") {
@@ -48,14 +48,25 @@ pub fn this_device() -> DeviceInfo {
 }
 
 /// The name people know this computer by: its host name, without the domain.
-#[cfg(target_os = "linux")]
+#[cfg(unix)]
 pub fn host_name() -> String {
-    let raw = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
-    let name = raw.trim().split('.').next().unwrap_or_default();
+    let mut buf = [0u8; 256];
+    let raw = if unsafe { libc::gethostname(buf.as_mut_ptr().cast(), buf.len()) } == 0 {
+        let end = buf.iter().position(|b| *b == 0).unwrap_or(buf.len());
+        String::from_utf8_lossy(&buf[..end]).into_owned()
+    } else {
+        String::new()
+    };
+    short_name(&raw)
+}
+
+/// "build-box.example.lan" → "build-box"; empty → "Linux computer".
+pub fn short_name(raw: &str) -> String {
+    let name: String = raw.trim().split('.').next().unwrap_or_default().chars().filter(|c| !c.is_control()).collect();
     if name.is_empty() {
         "Linux computer".into()
     } else {
-        name.to_string()
+        name
     }
 }
 
@@ -70,6 +81,12 @@ mod tests {
         assert_eq!(distribution("NAME=Arch\n").as_deref(), Some("Arch"));
         assert_eq!(distribution("NAME='Debian'\nVERSION_ID=13\nPRETTY_NAME=\n").as_deref(), Some("Debian 13"));
         assert_eq!(distribution("ID=x\n"), None);
+    }
+
+    #[test]
+    fn names() {
+        assert_eq!(short_name("build-box.example.lan\n"), "build-box");
+        assert_eq!(short_name(""), "Linux computer");
     }
 
     #[test]

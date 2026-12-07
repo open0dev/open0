@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! What the helper keeps between runs: its ID and signing key, the trusted Tailcat identity,
-//! trusted devices and settings. The whole file is sealed by a `Vault` (DPAPI on Windows),
-//! the counterpart of the Mac's keychain item.
+//! trusted devices and settings. The whole file is sealed by a `Vault` (DPAPI on Windows, a
+//! key file on Linux), the counterpart of the Mac's keychain item. On Unix it is 0600.
 
 use open0_proto::{b64, DeviceInfo};
 use serde::{Deserialize, Serialize};
@@ -20,7 +20,7 @@ pub trait Vault: Send + Sync {
     fn open(&self, sealed: &[u8]) -> std::io::Result<Vec<u8>>;
 }
 
-/// No protection. Tests and non-Windows builds only.
+/// No protection. Tests only.
 pub struct PlainVault;
 
 impl Vault for PlainVault {
@@ -149,12 +149,36 @@ impl Store {
         let plain = serde_json::to_vec(&self.state).expect("JSON");
         let file = File { v: 1, sealed: self.vault.seal(&plain)? };
         if let Some(dir) = path.parent() {
-            std::fs::create_dir_all(dir)?;
+            create_private_dir(dir)?;
         }
         let tmp = path.with_extension("tmp");
-        std::fs::write(&tmp, serde_json::to_vec(&file).expect("JSON"))?;
+        write_private(&tmp, &serde_json::to_vec(&file).expect("JSON"))?;
         std::fs::rename(tmp, path)
     }
+}
+
+/// A directory only this user can open (0700 on Unix), with its parents.
+pub fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)
+    }
+    #[cfg(not(unix))]
+    std::fs::create_dir_all(dir)
+}
+
+/// Writes a file only this user can read (0600 on Unix, from the start: never readable by others).
+pub fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let _ = std::fs::remove_file(path);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let mut f = options.open(path)?;
+    f.write_all(bytes)?;
+    f.sync_all()
 }
 
 #[cfg(test)]
@@ -194,6 +218,12 @@ mod tests {
         s.save().unwrap();
         let raw = std::fs::read_to_string(&path).unwrap();
         assert!(!raw.contains("Ann") && !raw.contains("nodekey"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(std::fs::metadata(path.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+        }
         let again = Store::open(&path, Box::new(XorVault));
         assert_eq!(again.state, s.state);
     }

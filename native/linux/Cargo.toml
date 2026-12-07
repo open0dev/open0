@@ -13,5 +13,11 @@ path = "src/main.rs"
 
 [dependencies]
 open0-proto = { path = "../proto" }
+open0-host = { path = "../host" }
+open0-tailcat = { path = "../tailcat" }
+chacha20poly1305 = "0.10"
 
-# The engine, Tailcat and the PTY host come in milestone 1 (docs/LINUX.md).
+[target.'cfg(unix)'.dependencies]
+qrcode = { version = "0.14", default-features = false }
+open0-pty = { path = "../pty" }
+libc = "0.2"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 [workspace]
 resolver = "2"
-members = ["proto", "tailcat", "host", "windows", "linux"]
+members = ["proto", "tailcat", "host", "pty", "windows", "linux"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1111,6 +1111,17 @@ impl Inner {
         out: Out,
         heard: impl Fn(),
     ) -> io::Result<()> {
+        // The shell has ended: the session ends after telling the client.
+        let out: Out = {
+            let tx = tx.clone();
+            Arc::new(move |kind, payload| {
+                let sent = out(kind, payload);
+                if kind == MessageType::TerminalExit {
+                    tx.close();
+                }
+                sent
+            })
+        };
         let shell = match terminals.attach(key, size, out) {
             Ok(shell) => shell,
             Err(e) => {
