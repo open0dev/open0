@@ -70,7 +70,7 @@ struct SessionView: View {
             } else {
                 controls.padding(.top, 8)
                 if keyboardShown {
-                    VStack { Spacer(); keyRow.padding(6).panelGlass(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
+                    VStack { Spacer(); keyRow.padding(6).sessionGlass(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                 } else if trackpadOpen {
                     trackpadPanel
                 } else if expanded {
@@ -161,7 +161,7 @@ struct SessionView: View {
         .background {
             // Over the picture it must stay visible on light windows.
             if !TrackpadLayout.docked(in: spaceSize) {
-                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.ultraThinMaterial).padding(-6).allowsHitTesting(false)
+                Color.clear.sessionGlass(RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(-6).allowsHitTesting(false)
             }
         }
         .position(x: panel.midX, y: panel.midY)
@@ -204,7 +204,7 @@ struct SessionView: View {
     private var clickBar: some View {
         HStack(spacing: 8) { clickButtons }
         .padding(6)
-        .panelGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .sessionGlass(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .foregroundStyle(.white)
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
@@ -247,7 +247,7 @@ struct SessionView: View {
                 }
             }
             .padding(24)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .sessionGlass(RoundedRectangle(cornerRadius: 20, style: .continuous))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .connected:
             EmptyView()
@@ -294,7 +294,7 @@ struct SessionView: View {
                 }
                 .font(.caption.weight(.semibold))
                 .padding(.horizontal, 12).padding(.vertical, 7)
-                .panelGlass(Capsule(), interactive: true)
+                .sessionGlass(Capsule(), interactive: true)
                 .padding(.vertical, 6).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -307,7 +307,7 @@ struct SessionView: View {
                 Image(systemName: "xmark")
                     .font(.callout.weight(.bold))
                     .frame(width: 34, height: 34)
-                    .panelGlass(Circle(), interactive: true)
+                    .sessionGlass(Circle(), interactive: true)
                     .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -327,7 +327,7 @@ struct SessionView: View {
             }
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 12).padding(.vertical, 7)
-            .panelGlass(Capsule(), interactive: true)
+            .sessionGlass(Capsule(), interactive: true)
             .padding(.vertical, 6).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -357,7 +357,7 @@ struct SessionView: View {
             .dynamicTypeSize(...DynamicTypeSize.xLarge)         // the large content viewer has their names
         }
         .padding(10)
-        .panelGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .sessionGlass(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .frame(maxWidth: 560)
         .padding(.horizontal, 12)
         .foregroundStyle(.white)

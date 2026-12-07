@@ -457,6 +457,9 @@ public final class HostServer: @unchecked Sendable {
             store.update { $0.tailcatIdentityJSON = identity.json }
             snap = store.snapshot
         }
+        if !PostQuantum.hasPresharedKey(identity) {
+            hostLog("!! This Mac's Tailcat key has no pre-shared key: sessions lose their post-quantum layer")
+        }
         let relay: RelaySelection = snap.tailcatRegionID.map { .region($0) } ?? .automatic
         // Tailcat lets everyone in when this list is empty, so it never is: the key of an
         // identity nobody keeps stands in.

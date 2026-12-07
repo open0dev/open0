@@ -37,6 +37,8 @@ final class ApprovalListener: ObservableObject {
     private var hosts: [String: PairedHost] = [:]
     private var channels: [String: MessageChannel] = [:]
     private var answers: [String: CheckedContinuation<Bool, Never>] = [:]
+    /// When a Mac that hadn't allowed this device was last asked again early.
+    private var askedAgain: [String: Date] = [:]
 
     static let pingEvery: Duration = .seconds(20)
 
@@ -49,7 +51,11 @@ final class ApprovalListener: ObservableObject {
         for h in wanted {
             let changed = hosts[h.id].map { $0.routes != h.routes || $0.deviceSecret != h.deviceSecret || $0.hostKey != h.hostKey } ?? true
             hosts[h.id] = h
-            if tasks[h.id] == nil || changed || links[h.id] == .notAsked {
+            // A Mac that said no may have allowed this device since: ask again, but not on every change to the
+            // list (each session that connects makes one).
+            let askAgain = links[h.id] == .notAsked && askedAgain[h.id].map { Date().timeIntervalSince($0) > 60 } ?? true
+            if askAgain { askedAgain[h.id] = Date() }
+            if tasks[h.id] == nil || changed || askAgain {
                 stop(h.id)
                 start(h)
             }
@@ -101,7 +107,7 @@ final class ApprovalListener: ObservableObject {
             links[host.id] = .offline
             return nil
         }
-        if Task.isCancelled { s.channel.close(); if let c = s.tailcatClient { await c.close() }; return nil }
+        if Task.isCancelled { s.channel.close(); if let c = s.tailcatClient { await TailcatClients.shared.release(c) }; return nil }
         channels[host.id] = s.channel
         links[host.id] = .listening
         if s.authOK.acceptsPush == true, let g = await pushGrant?(host.id) { s.channel.send(.pushGrant, json: g) }
@@ -131,7 +137,7 @@ final class ApprovalListener: ObservableObject {
             }
         } catch {}
         s.channel.close()
-        if let c = s.tailcatClient { await c.close() }
+        if let c = s.tailcatClient { await TailcatClients.shared.release(c) }
         if channels[host.id] === s.channel { channels[host.id] = nil }
         dropPending(host: host.id)
         guard !Task.isCancelled else { return nil }

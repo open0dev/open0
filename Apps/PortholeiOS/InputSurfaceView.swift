@@ -37,8 +37,11 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     // Surprises (EasterEggs.swift): drawn here only, never sent to the Mac.
     private var pinchStart: ScreenZoom?
     private var zeroPlayed = false
+    private var fiveStart: ScreenZoom?
+    private weak var touchWatcher: TouchWatcher?
     private var swipeCode = SwipeCode()
     private var pictureSwipe: CGPoint = .zero
+    private var swipeSpoiled = false
     private var comet: CometTrail?
     private var keyboardHeight: CGFloat = 0
     /// Half folded: the picture stays in the upper half, and the lower half is the trackpad.
@@ -196,16 +199,9 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             lastPinchScale = g.scale
             pinchTouches = g.numberOfTouches
             pinchStart = zoom
-            zeroPlayed = false
+            zeroPlayed = touchWatcher?.five.fired ?? false
         case .changed where zeroPlayed:
             return
-        case .changed where g.numberOfTouches >= 5 && g.scale > 1.5 && Surprises.enabled
-                            && !UIAccessibility.isReduceMotionEnabled:
-            // Five fingers spreading: the picture becomes a 0 and opens again, and the zoom stays as it was.
-            zeroPlayed = true
-            if let pinchStart { zoom = pinchStart }
-            zoomChanged()
-            ZeroEffect.play(on: renderer.layer, tint: tintColor)
         case .changed:
             // The middle jumps when a finger is added or lifted.
             if g.numberOfTouches != pinchTouches { pinchTouches = g.numberOfTouches; lastPinch = p }
@@ -220,16 +216,28 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         }
     }
 
+    /// Five fingers spreading: the picture becomes a 0 and opens again, and the zoom stays as it was.
+    private func playZero() {
+        guard Surprises.enabled, !UIAccessibility.isReduceMotionEnabled else { return }
+        zeroPlayed = true
+        if let fiveStart { zoom = fiveStart }
+        zoomChanged()
+        ZeroEffect.play(on: renderer.layer, tint: tintColor)
+    }
+
     @objc private func onMovePicture(_ g: UIPanGestureRecognizer) {
-        if g.state == .began { pictureSwipe = .zero }
-        let t = g.translation(in: self)
+        if g.state == .began { pictureSwipe = .zero; swipeSpoiled = false }
+        // Five fingers down: the hand is making a 0, not moving the picture or entering the swipe code.
+        let five = touchWatcher?.five.fired == true || g.numberOfTouches >= FiveSpread.fingers
+        if five { swipeSpoiled = true }
+        let t = five ? .zero : g.translation(in: self)
         pictureSwipe.x += t.x
         pictureSwipe.y += t.y
         zoom.pan(by: t)
         g.setTranslation(.zero, in: self)
         placePicture()
         if g.state == .ended || g.state == .cancelled { showPointer() }
-        if g.state == .ended, Surprises.enabled, let d = SwipeCode.direction(of: pictureSwipe),
+        if g.state == .ended, Surprises.enabled, !swipeSpoiled, let d = SwipeCode.direction(of: pictureSwipe),
            swipeCode.add(d, at: CACurrentMediaTime()) {
             toggleComet()
         }
@@ -343,7 +351,14 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
             guard let comet = self?.comet else { return }
             if let p { comet.follow(p) } else { comet.stop() }
         }
+        watcher.onFiveLanded = { [weak self] in
+            guard let self else { return }
+            // Other gestures may already have zoomed or moved the picture with the first fingers.
+            fiveStart = pinchStart ?? zoom
+        }
+        watcher.onFiveSpread = { [weak self] in self?.playZero() }
         addGestureRecognizer(watcher)
+        touchWatcher = watcher
     }
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
