@@ -125,7 +125,14 @@ final class HostsModel: ObservableObject {
         for stale in Self.staleDuplicates(hosts) { remove(stale) }
         sync()
         publish()
+        removedObserver = NotificationCenter.default.addObserver(forName: Connector.removedNotification, object: nil,
+                                                                 queue: .main) { [weak self] note in
+            guard let id = note.object as? String else { return }
+            MainActor.assumeIsolated { self?.removedByMac(hostID: id) }
+        }
     }
+
+    private var removedObserver: NSObjectProtocol?
 
     /// Same Tailscale address, ignoring case and a trailing dot.
     static func sameAddress(_ a: String?, _ b: String?) -> Bool {
@@ -409,6 +416,11 @@ enum ConnectorError: LocalizedError {
 }
 
 enum Connector {
+    /// Posted on the main queue when any connection (a check, the approvals listener, a session) hears that a Mac
+    /// removed this device. `object` is the host ID. The Mac says so only for a few minutes, so whoever hears it
+    /// must pass it on: `HostsModel` forgets that Mac.
+    static let removedNotification = Notification.Name("app.porthole.removedByMac")
+
     /// This device's Tailcat identity (WireGuard key). The Mac allowlists its
     /// public key at pairing time. Kept in the Keychain, never leaves the device.
     static func deviceIdentity() throws -> Identity {
@@ -559,7 +571,10 @@ enum Connector {
                 let refused = try? frame.decodeJSON(Refused.self)
                 let why = refused?.reason ?? String(localized: "The Mac refused the connection.")
                 switch refused?.code {
-                case .removed: throw ConnectorError.removed(why)
+                case .removed:
+                    let id = host.id
+                    DispatchQueue.main.async { NotificationCenter.default.post(name: removedNotification, object: id) }
+                    throw ConnectorError.removed(why)
                 case .notAllowed: throw ConnectorError.notAllowed(why)
                 case .notAsked: throw ConnectorError.notAsked(why)
                 default: throw refused?.noTerminal == true ? ConnectorError.noTerminal(why) : ConnectorError.refused(why)

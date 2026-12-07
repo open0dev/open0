@@ -66,9 +66,13 @@ it doesn't know gets, for `probe`, the usual `authOK` with `needsApproval: true`
 `refused {code: notAllowed}`. A setting lets devices signed in to Tailscale as the Mac's owner in without asking.
 
 When the person removes a device, the Mac remembers that for 30 days (for Tailcat, it keeps the device's key on the
-allowlist that long) and answers that device's next hello, probe or not, with `refused {code: removed}`, once; after that
-the device is unknown. A device told `removed` forgets the Mac and, with iCloud sync on, its other devices forget it too
-unless the Mac allows them on their own. Over Tailcat, an unknown `deviceID` is also `removed`.
+allowlist that long) and answers that device's hellos, probe or not, with `refused {code: removed}` until 10 minutes after
+the first such answer, so each of its connections (a check, the approvals listener, a session) hears it and a lost answer is
+sent again. After that the device is unknown, and its Tailcat key leaves the allowlist at the next listener restart that
+drops no session. A device told `removed`, by any of its connections, forgets the Mac and, with iCloud sync on, its other
+devices forget it too unless the Mac allows them on their own. Over Tailcat, an unknown `deviceID` is also `removed`.
+Hosts that never send `removed` (Macs before 0.6.1, the Windows helper so far) leave the client timing out; see
+docs/REMOVED-DEVICES.md.
 
 Either path may end in `refused {reason, code?}`. `hostsTerminal` (in `authOK` and `pairResponse`) and
 `noTerminal` say whether this build of the host can open terminals at all; clients hide Terminal when it can't. With `probe: true` the host sends
