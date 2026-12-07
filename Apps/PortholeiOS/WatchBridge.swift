@@ -108,13 +108,19 @@ final class WatchBridge: NSObject, ObservableObject {
     private func publish() {
         let s = WCSession.default
         guard WCSession.isSupported(), s.activationState == .activated, s.isPaired, s.isWatchAppInstalled,
-              let data = WatchWire.encode(state) else { return }
+              let data = WatchWire.encode(Premium.shared.keepsExtras ? state : locked) else { return }
         try? s.updateApplicationContext([WatchWire.stateKey: data])
     }
 
     // MARK: Commands from the Watch
 
+    /// Without Premium the Watch shows nothing and does nothing.
+    private var locked: WatchState { WatchState(macs: [], requests: [], asOf: Date(), answers: Self.answers, accent: nil) }
+
     func handle(_ c: WatchCommand) async -> WatchReply {
+        guard Premium.shared.keepsExtras else {
+            return WatchReply(ok: false, message: String(localized: "Apple Watch is part of Open0 Premium. Get it in Open0 on your iPhone."), state: locked)
+        }
         switch c {
         case .refresh:
             refreshMacs?()      // new lights arrive later as a new state

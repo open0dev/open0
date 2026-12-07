@@ -13,6 +13,7 @@ struct PortholeApp: App {
     @StateObject private var clipboard = ClipboardHistory()
     @State private var incomingLink: PairingInvite?
     @StateObject private var lock = AppLock.shared
+    @ObservedObject private var premium = Premium.shared
     @State private var promptDue = true
     @State private var lockWindow = LockWindow()
     @Environment(\.scenePhase) private var phase
@@ -47,6 +48,8 @@ struct PortholeApp: App {
                 .onAppear { if HostsModel.samples { hosts.showSamples() } }
                 #endif
                 .onChange(of: lock.locked) { cover(phase) }
+                // Widgets and the Watch follow Premium.
+                .onChange(of: premium.keepsExtras) { hosts.publish(); WatchBridge.shared.settingChanged() }
                 .onChange(of: phase) { _, now in
                     if now == .background { lock.left(); if !lock.asking { promptDue = true } }
                     if now == .active { lock.returned() }
@@ -96,10 +99,12 @@ struct HomeView: View {
     @EnvironmentObject var clipboard: ClipboardHistory
     @ObservedObject private var router = OpenRouter.shared
     @ObservedObject private var lock = AppLock.shared
+    @ObservedObject private var premium = Premium.shared
     @Binding var incomingLink: PairingInvite?
     @State private var showAdd = false
     @State private var showPrivacy = false
     @State private var showPaywall = false
+    @State private var paywallReason: PaywallReason?
     @State private var pendingLink: PairingInvite?      // opened before Premium: added after it
     @State private var checkedLink: PairingInvite?
     @State private var showTutorial = false
@@ -196,7 +201,7 @@ struct HomeView: View {
             .sheet(isPresented: $showPaywall, onDismiss: {
                 defer { pendingLink = nil }
                 if Premium.shared.unlocked { checkedLink = pendingLink }
-            }) { PaywallView() }
+            }) { PaywallView(reason: paywallReason) }
             .onChange(of: incomingLink?.id, initial: true) { openLink() }
             .fullScreenCover(item: $active) { open in
                 let model = { SessionModel(host: open.host, kind: open.kind, onConnected: { hosts.markConnected(open.host, device: $0, hostKey: $1, answeredAs: $2) },
@@ -239,7 +244,10 @@ struct HomeView: View {
 
     private func open(_ host: PairedHost, _ kind: SessionKind) {
         Task {
-            guard await Premium.shared.check() else { showPaywall = true; return }
+            guard await allowed({ FreeTier.canOpen(host, kind: kind, among: hosts.hosts, premium: $0) }) else {
+                let locked = FreeTier.isLocked(host, among: hosts.hosts, premium: false)
+                return paywall(kind == .terminal && !locked ? .terminal : .locked(host.name))
+            }
             if await AppLock.shared.allowConnection(to: host.name) { active = OpenRequest(host: host, kind: kind) }
             else if lock.locked { router.wanted = OpenLink(mac: host.id, terminal: kind == .terminal) }      // after unlocking
         }
@@ -252,7 +260,7 @@ struct HomeView: View {
         router.wanted = nil
         guard let host = hosts.hosts.first(where: { $0.id == w.mac }) else { return }
         if active?.host.id == host.id, active?.kind == (w.terminal ? .terminal : .screen) { return }     // already there
-        if host.needsPairing { return add() }
+        if host.needsPairing { return add(pairing: host) }
         renaming = nil
         naming = nil
         askDemo = false
@@ -272,7 +280,7 @@ struct HomeView: View {
     /// ⌘1 to ⌘9 open the first Macs, on iPads with a keyboard.
     private var macKeys: some View {
         ForEach(Array(hosts.hosts.prefix(9).enumerated()), id: \.element.id) { i, host in
-            Button("Open \(host.name)") { if host.needsPairing { add() } else { open(host, .screen) } }
+            Button("Open \(host.name)") { if host.needsPairing { add(pairing: host) } else { open(host, .screen) } }
                 .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
                 .disabled(busy)
         }
@@ -280,16 +288,30 @@ struct HomeView: View {
         .accessibilityHidden(true)
     }
 
-    private func add() {
-        Task { if await Premium.shared.check() { showAdd = true } else { showPaywall = true } }
+    /// Without Premium, one computer is free: adding the first, or pairing it here when it came from iCloud.
+    private func add(pairing host: PairedHost? = nil) {
+        Task {
+            if await allowed({ FreeTier.canAdd(hosts.hosts, pairing: host, premium: $0) }) { showAdd = true } else { paywall(.moreComputers) }
+        }
     }
 
     private func openLink() {
         guard let link = incomingLink else { return }
         incomingLink = nil
         Task {
-            if await Premium.shared.check() { checkedLink = link } else { pendingLink = link; showPaywall = true }
+            if await allowed({ FreeTier.canAdd(hosts.hosts, premium: $0) }) { checkedLink = link } else { pendingLink = link; paywall(.moreComputers) }
         }
+    }
+
+    /// Asks StoreKit only when the free rules say no: asking can show an App Store sign-in, so free use never does.
+    private func allowed(_ rule: (Bool) -> Bool) async -> Bool {
+        if rule(Premium.shared.unlocked) { return true }
+        return rule(await Premium.shared.check())
+    }
+
+    private func paywall(_ reason: PaywallReason?) {
+        paywallReason = reason
+        showPaywall = true
     }
 
     @ViewBuilder
@@ -304,7 +326,11 @@ struct HomeView: View {
         }
         UnlockMenuItems(host: host) { savingPassword = host }
         Button { newName = host.name; renaming = host } label: { Label("Rename", systemImage: "pencil") }
-        groupMenu(host)
+        if premium.unlocked {
+            groupMenu(host)
+        } else {
+            Button { paywall(.groups) } label: { Label("Move to Group", systemImage: "folder") }
+        }
         Button(role: .destructive) { groups.value.forget(host.id); hosts.remove(host) } label: {
             Label(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Mac"), systemImage: "trash")
         }
@@ -314,8 +340,10 @@ struct HomeView: View {
         LazyVGrid(columns: layout == .cards ? columns : [GridItem(.flexible(), alignment: .top)],
                   spacing: layout == .compact ? 8 : 14) {
             ForEach(list) { host in
-                MacCard(host: host, status: hosts.status[host.id], layout: layout) { kind in
-                    if host.needsPairing { add(); return }
+                MacCard(host: host, status: hosts.status[host.id], layout: layout,
+                        locked: FreeTier.isLocked(host, among: hosts.hosts, premium: premium.unlocked),
+                        terminalLocked: !premium.unlocked) { kind in
+                    if host.needsPairing { add(pairing: host); return }
                     open(host, kind)
                 }
                     .contextMenu { macMenu(host) }
@@ -542,6 +570,10 @@ struct MacCard: View {
     let host: PairedHost
     var status: MacStatus? = nil
     var layout = MacLayout.cards
+    /// Saved, but only the first computer opens without Premium.
+    var locked = false
+    /// The terminal needs Premium.
+    var terminalLocked = false
     let action: (SessionKind) -> Void
     @Environment(\.appStyle) private var style
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -550,10 +582,19 @@ struct MacCard: View {
     /// Accent text on a faint accent fill is too dim in the dark: lighter there, for 4.5:1.
     private var lift: Double { scheme == .dark ? 0.3 : 0 }
 
+    /// A small lock on the button's icon when it needs Premium.
+    private func needsPremium(_ kind: SessionKind) -> Bool { locked || (kind == .terminal && terminalLocked) }
+
+    private func badge(_ image: Image, _ kind: SessionKind) -> some View {
+        image.overlay(alignment: .topTrailing) {
+            if needsPremium(kind) { Image(systemName: "lock.fill").font(.system(size: 9, weight: .bold)).offset(x: 8, y: -4) }
+        }
+    }
+
     private func openButton(_ title: LocalizedStringKey, _ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
         Button { action(kind) } label: {
             VStack(spacing: 3) {
-                Image(systemName: symbol).font(.callout.weight(.semibold))
+                badge(Image(systemName: symbol), kind).font(.callout.weight(.semibold))
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .brightness(kind == .screen ? 0 : lift)
@@ -564,6 +605,7 @@ struct MacCard: View {
         .buttonStyle(.plain)
         .hoverEffect()
         .accessibilityLabel(name)
+        .accessibilityHint(needsPremium(kind) ? String(localized: "Needs Open0 Premium.") : "")
     }
 
     /// "Tailscale · Used yesterday"
@@ -571,6 +613,7 @@ struct MacCard: View {
         let route: String? = host.usesTailscale ? "Tailscale" : (host.usesTailcat ? String(localized: "Paired") : nil)
         let used = host.lastConnected.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
             ?? (host.needsPairing ? String(localized: "From iCloud. Pair to connect") : String(localized: "Not used yet"))
+        if locked { return [String(localized: "Premium"), route].compactMap { $0 }.joined(separator: " · ") }
         // Grey or red says why first; green needs no words.
         switch status {
         case .off(let why)?, .noAccess(let why)?: return [why, route].compactMap { $0 }.joined(separator: " · ")
@@ -592,7 +635,7 @@ struct MacCard: View {
     /// Icon-only Screen and Terminal buttons for compact rows. Names stay for VoiceOver and Large Content Viewer.
     private func smallButton(_ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
         Button { action(kind) } label: {
-            Image(systemName: symbol).font(.callout.weight(.semibold))
+            badge(Image(systemName: symbol), kind).font(.callout.weight(.semibold))
                 .brightness(kind == .screen ? 0 : lift)
                 .frame(width: 44, height: 36)
                 .background(.tint.opacity(kind == .screen ? 1 : 0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -602,6 +645,7 @@ struct MacCard: View {
         .buttonStyle(.plain)
         .hoverEffect()
         .accessibilityLabel(name)
+        .accessibilityHint(needsPremium(kind) ? String(localized: "Needs Open0 Premium.") : "")
         .accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
     }
 

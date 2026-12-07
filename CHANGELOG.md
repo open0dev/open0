@@ -4,6 +4,7 @@
 
 - iPhone and iPad: the bar at the bottom of the home screen looks like a tab bar, and adding a computer is a "+" button (VoiceOver reads "Add a computer").
 - iPhone and iPad: groups on the home screen. Touch and hold a computer, then Move to Group › New Group… to start one; move computers in and out the same way. Tap a group's name to fold it away; touch and hold it to rename or delete it (its computers stay). Groups are kept on this device and aren't synced.
+- iPhone and iPad: one computer is free, with full screen sharing (picture, keyboard and pointer) and no time limit, as well as Get Help. Premium (7 days free, then yearly, or once for life) adds more computers, the terminal, copy and paste, sending files, groups, widgets, controls, the Live Activity, Apple Watch and turning on iCloud sync. Without Premium, the first computer you added is the free one; any others stay saved with a lock, and open the paywall. Builds from source still have everything.
 
 ## 0.6.2
 

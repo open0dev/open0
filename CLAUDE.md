@@ -35,7 +35,10 @@ and the Swift module names: installed apps depend on them.
   PR to add one would be welcome.
 - Auto mode: Tailscale if running on the Mac, else Tailcat. `both` is available.
 - **Open source** (Apache-2.0): Mac host, CLI, protocol, core. The iPhone/iPad
-  app is free for Get Help; the rest is Premium (yearly with a 7-day trial, or lifetime; StoreKit 2, no server).
+  app is free for Get Help and ONE computer (the first added) with full screen sharing, no time limit (`FreeTier.swift`).
+  Premium (yearly with a 7-day trial, or lifetime; StoreKit 2, no server) adds unlimited computers, terminal, file
+  transfer, clipboard, groups, widgets/controls/Live Activity, Apple Watch and turning on iCloud sync. Never delete
+  saved computers that aren't free: they show a lock and open the paywall.
   `PORTHOLE_PREMIUM = YES` in Local.xcconfig turns that on; builds from source have everything. Not sold in France or mainland China yet. The Mac app is free, hosts and connects, and
   ships twice: Mac App Store (`PortholeMacStore`, sandboxed: no terminal hosting, no tailscale CLI)
   and direct download (`PortholeMac`, everything).

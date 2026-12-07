@@ -3268,42 +3268,42 @@
         }
       }
     },
-    "Add as many Macs as you like": {
+    "Add as many computers as you like": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Füge beliebig viele Macs hinzu"
+            "state": "needs_review",
+            "value": "Füge beliebig viele Computer hinzu"
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Añade tantos Mac como quieras"
+            "state": "needs_review",
+            "value": "Añade tantos ordenadores como quieras"
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ajoutez autant de Mac que vous le souhaitez"
+            "state": "needs_review",
+            "value": "Ajoutez autant d’ordinateurs que vous le souhaitez"
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Aggiungi tutti i Mac che vuoi"
+            "state": "needs_review",
+            "value": "Aggiungi tutti i computer che vuoi"
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "好きなだけMacを追加できます"
+            "state": "needs_review",
+            "value": "好きなだけコンピュータを追加できます"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Adicione quantos Macs quiser"
+            "state": "needs_review",
+            "value": "Adicione quantos computadores quiser"
           }
         }
       }
@@ -4990,6 +4990,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aparência"
+          }
+        }
+      }
+    },
+    "Apple Watch is part of Open0 Premium. Get it in Open0 on your iPhone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple Watch gehört zu Open0 Premium. Hol es dir in Open0 auf deinem iPhone."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple Watch forma parte de Open0 Premium. Consíguelo en Open0 en tu iPhone."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’Apple Watch fait partie d’Open0 Premium. Obtenez-le dans Open0 sur votre iPhone."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple Watch fa parte di Open0 Premium. Ottienilo in Open0 sul tuo iPhone."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple WatchはOpen0 Premiumの機能です。iPhoneのOpen0で入手してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O Apple Watch faz parte do Open0 Premium. Obtenha-o no Open0 no seu iPhone."
           }
         }
       }
@@ -8874,6 +8914,46 @@
         }
       }
     },
+    "Copy, paste and send files": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kopieren, einsetzen und Dateien senden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copiar, pegar y enviar archivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copier, coller et envoyer des fichiers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copia, incolla e invia file"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "コピー、ペースト、ファイル送信"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copiar, colar e enviar arquivos"
+          }
+        }
+      }
+    },
     "Copy, paste and send files. You can also drop files on the picture.": {
       "localizations": {
         "de": {
@@ -8910,6 +8990,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copie, cole e envie arquivos. Você também pode soltar arquivos na imagem."
+          }
+        }
+      }
+    },
+    "Copy, paste and sending files are part of Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kopieren, Einsetzen und Dateien senden gehören zu Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copiar, pegar y enviar archivos forman parte de Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copier, coller et envoyer des fichiers font partie de Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copiare, incollare e inviare file fa parte di Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "コピー、ペースト、ファイル送信はPremiumの機能です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copiar, colar e enviar arquivos fazem parte do Premium."
           }
         }
       }
@@ -12326,6 +12446,46 @@
         }
       }
     },
+    "Free: Get Help, and your first computer's screen": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kostenlos: „Hilfe erhalten“ und der Bildschirm deines ersten Computers"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis: Obtener ayuda y la pantalla de tu primer ordenador"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratuit : Obtenir de l’aide, et l’écran de votre premier ordinateur"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gratis: Ricevi assistenza e lo schermo del tuo primo computer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "無料：「サポートを受ける」と、最初のコンピュータの画面"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Grátis: Obter Ajuda e a tela do seu primeiro computador"
+          }
+        }
+      }
+    },
     "From iCloud. Pair to connect": {
       "localizations": {
         "de": {
@@ -12606,42 +12766,42 @@
         }
       }
     },
-    "Get Help stays free": {
+    "Get Premium": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "„Hilfe erhalten“ bleibt kostenlos"
+            "state": "needs_review",
+            "value": "Premium holen"
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Obtener ayuda sigue siendo gratis"
+            "state": "needs_review",
+            "value": "Obtener Premium"
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Obtenir de l'aide reste gratuit"
+            "state": "needs_review",
+            "value": "Obtenir Premium"
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ricevi assistenza rimane gratuito"
+            "state": "needs_review",
+            "value": "Ottieni Premium"
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "「サポートを受ける」は引き続き無料です"
+            "state": "needs_review",
+            "value": "Premiumを入手"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Obter Ajuda continua grátis"
+            "state": "needs_review",
+            "value": "Obter Premium"
           }
         }
       }
@@ -12962,6 +13122,86 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os grupos ficam neste dispositivo."
+          }
+        }
+      }
+    },
+    "Groups are part of Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gruppen gehören zu Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Los grupos forman parte de Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les groupes font partie de Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I gruppi fanno parte di Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "グループはPremiumの機能です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Grupos fazem parte do Premium."
+          }
+        }
+      }
+    },
+    "Groups, widgets, the Lock Screen and Apple Watch": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gruppen, Widgets, Sperrbildschirm und Apple Watch"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Grupos, widgets, la pantalla de bloqueo y Apple Watch"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Groupes, widgets, écran verrouillé et Apple Watch"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Gruppi, widget, schermata di blocco e Apple Watch"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "グループ、ウィジェット、ロック画面、Apple Watch"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Grupos, widgets, Tela Bloqueada e Apple Watch"
           }
         }
       }
@@ -16812,6 +17052,46 @@
         }
       }
     },
+    "Needs Open0 Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Erfordert Open0 Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Requiere Open0 Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nécessite Open0 Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Richiede Open0 Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Open0 Premiumが必要です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Requer o Open0 Premium."
+          }
+        }
+      }
+    },
     "Needs attention": {
       "localizations": {
         "de": {
@@ -18808,6 +19088,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uma vez por dia: um ID aleatório, versão do app, versão do macOS e tipo de dispositivo. Desativar isso apaga o que foi enviado."
+          }
+        }
+      }
+    },
+    "One computer is free. Premium adds as many as you like.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ein Computer ist kostenlos. Mit Premium kannst du beliebig viele hinzufügen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Un ordenador es gratis. Premium añade tantos como quieras."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Un ordinateur est gratuit. Premium en ajoute autant que vous le souhaitez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Un computer è gratis. Premium ne aggiunge quanti ne vuoi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "コンピュータ1台は無料です。Premiumなら好きなだけ追加できます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Um computador é grátis. O Premium adiciona quantos você quiser."
           }
         }
       }
@@ -22818,6 +23138,46 @@
         }
       }
     },
+    "Premium": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium"
+          }
+        }
+      }
+    },
     "Press": {
       "localizations": {
         "de": {
@@ -26098,46 +26458,6 @@
         }
       }
     },
-    "See and control your Macs' screens": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirme deiner Macs sehen und steuern"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver y controlar las pantallas de tus Mac"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voir et contrôler les écrans de vos Mac"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vedi e controlla gli schermi dei tuoi Mac"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Macの画面を表示して操作"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ver e controlar as telas dos seus Macs"
-          }
-        }
-      }
-    },
     "Seeing the screen": {
       "localizations": {
         "de": {
@@ -28858,6 +29178,46 @@
         }
       }
     },
+    "Sync your computers with iCloud": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Deine Computer mit iCloud synchronisieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sincronizar tus ordenadores con iCloud"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Synchroniser vos ordinateurs avec iCloud"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sincronizza i tuoi computer con iCloud"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "iCloudでコンピュータを同期"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sincronizar seus computadores com o iCloud"
+          }
+        }
+      }
+    },
     "Synced from iCloud. Pair this Mac with it to connect.": {
       "localizations": {
         "de": {
@@ -31060,6 +31420,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "A aparência do sistema."
+          }
+        }
+      }
+    },
+    "The terminal is part of Premium. Sharing your first computer's screen stays free.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Das Terminal gehört zu Premium. Den Bildschirm deines ersten Computers zu teilen bleibt kostenlos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "El terminal forma parte de Premium. Compartir la pantalla de tu primer ordenador sigue siendo gratis."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le terminal fait partie de Premium. Partager l’écran de votre premier ordinateur reste gratuit."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il terminale fa parte di Premium. Condividere lo schermo del tuo primo computer rimane gratuito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ターミナルはPremiumの機能です。最初のコンピュータの画面共有は引き続き無料です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O terminal faz parte do Premium. Compartilhar a tela do seu primeiro computador continua grátis."
           }
         }
       }
@@ -33744,42 +34144,42 @@
         }
       }
     },
-    "Use a terminal on Macs that allow it": {
+    "Use a terminal on computers that allow it": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Terminal auf Macs verwenden, die dies erlauben"
+            "state": "needs_review",
+            "value": "Terminal auf Computern verwenden, die dies erlauben"
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Usar un terminal en los Mac que lo permitan"
+            "state": "needs_review",
+            "value": "Usar un terminal en los ordenadores que lo permitan"
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Utiliser un terminal sur les Mac qui l'autorisent"
+            "state": "needs_review",
+            "value": "Utiliser un terminal sur les ordinateurs qui l’autorisent"
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Usa un terminale sui Mac che lo consentono"
+            "state": "needs_review",
+            "value": "Usa un terminale sui computer che lo consentono"
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "許可されているMacでターミナルを使用する"
+            "state": "needs_review",
+            "value": "許可されているコンピュータでターミナルを使用する"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Usar um terminal em Macs que permitem"
+            "state": "needs_review",
+            "value": "Usar um terminal em computadores que permitem"
           }
         }
       }
@@ -34586,6 +34986,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Quem se conectou, quando, por quanto tempo, como e com que qualidade. Guardado só neste Mac, do mais recente ao mais antigo."
+          }
+        }
+      }
+    },
+    "Without Premium, only the first computer you added opens. %@ stays saved for when you have it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ohne Premium öffnet sich nur der erste Computer, den du hinzugefügt hast. %@ bleibt gespeichert, bis du Premium hast."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sin Premium, solo se abre el primer ordenador que añadiste. %@ queda guardado para cuando lo tengas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sans Premium, seul le premier ordinateur ajouté s’ouvre. %@ reste enregistré pour quand vous l’aurez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Senza Premium si apre solo il primo computer che hai aggiunto. %@ resta salvato per quando lo avrai."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premiumがない場合、最初に追加したコンピュータだけが開きます。%@はPremiumを入手したときのために保存されたままです。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sem o Premium, só abre o primeiro computador que você adicionou. %@ fica salvo para quando você tiver."
           }
         }
       }
@@ -36032,6 +36472,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "iCloud"
+          }
+        }
+      }
+    },
+    "iCloud sync is part of Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "iCloud-Synchronisierung gehört zu Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La sincronización con iCloud forma parte de Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La synchronisation iCloud fait partie de Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "La sincronizzazione iCloud fa parte di Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "iCloud同期はPremiumの機能です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A sincronização com o iCloud faz parte do Premium."
           }
         }
       }

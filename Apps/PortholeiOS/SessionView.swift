@@ -10,6 +10,9 @@ import TipKit
 struct SessionView: View {
     @StateObject var model: SessionModel
     @EnvironmentObject private var clipboard: ClipboardHistory
+    /// Clipboard and files need Premium; the screen, keyboard and pointer don't.
+    @ObservedObject private var premium = Premium.shared
+    @State private var showPaywall = false
     @State private var pickingFile = false
     @State private var pickingPhoto = false
     @Environment(\.dismiss) private var dismiss
@@ -41,6 +44,9 @@ struct SessionView: View {
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColor
     private let tip = ExtrasTip()
 
+    /// The demo shows everything.
+    private var extrasOpen: Bool { premium.unlocked || model.host.id == DemoMac.id }
+
     /// Folded like a small laptop: the hinge runs across the screen.
     private var laptop: Bool { halfFolded && upright && laptopAllowed }
 
@@ -60,6 +66,7 @@ struct SessionView: View {
                 .ignoresSafeArea()
                 .onDrop(of: [.item], isTargeted: nil) { providers in
                     guard model.state == .connected, model.extras.hasClipboard else { return false }
+                    guard extrasOpen else { showPaywall = true; return false }
                     Incoming.take(providers, for: model.extras, paste: false)
                     return true
                 }
@@ -107,6 +114,7 @@ struct SessionView: View {
             }
         }
         .modifier(ExtrasHooks(extras: model.extras, pickingFile: $pickingFile, pickingPhoto: $pickingPhoto) { _ = surface?.becomeFirstResponder() })
+        .sheet(isPresented: $showPaywall, onDismiss: { _ = surface?.becomeFirstResponder() }) { PaywallView(reason: .clipboard) }
         .onHalfFold { half in
             halfFolded = half == true
             if half != nil { hasHinge = true }
@@ -392,10 +400,11 @@ struct SessionView: View {
     }
 
     @ViewBuilder private var clipboardButtons: some View {
-        if clipboard.enabled, model.extras.hasClipboard {
+        if clipboard.enabled, model.extras.hasClipboard, extrasOpen {
             HistoryControlButton(history: clipboard, extras: model.extras)
         }
-        ExtrasButton(extras: model.extras, pickingFile: $pickingFile, pickingPhoto: $pickingPhoto) { _ = surface?.becomeFirstResponder() }
+        ExtrasButton(extras: model.extras, pickingFile: $pickingFile, pickingPhoto: $pickingPhoto,
+                     showPremium: extrasOpen ? nil : { showPaywall = true }) { _ = surface?.becomeFirstResponder() }
     }
 
     /// Shortcuts that are hard to press from here (Control-Up and Control-Down on the Mac), and the rarely used.

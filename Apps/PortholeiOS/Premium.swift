@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Get Help is free. Adding and opening Macs needs Premium in the App Store app, as a yearly
+// Get Help is free, and so is one computer's screen (see FreeTier). More computers, the terminal, clipboard and
+// files, groups, widgets, the Live Activity, Apple Watch and iCloud sync need Premium in the App Store app, as a yearly
 // subscription or a one-time purchase. Builds from source have everything (PORTHOLE_PREMIUM is empty).
 // Purchases are between the user and Apple: nothing about them goes to any Porthole server.
 
@@ -22,6 +23,8 @@ final class Premium: ObservableObject {
     @Published private(set) var loadFailed = false
     @Published private(set) var message: String?
     @Published private(set) var busy = false
+    /// StoreKit has been asked since launch.
+    @Published private(set) var refreshed = false
     private var updates: Task<Void, Never>?
 
     init(required: Bool) {
@@ -47,6 +50,10 @@ final class Premium: ObservableObject {
 
     var unlocked: Bool { !required || plan != .none }
 
+    /// For what the app shows on its own (widgets, Apple Watch): someone who bought keeps them while StoreKit is
+    /// first asked after launch, so they don't flicker away.
+    var keepsExtras: Bool { unlocked || (!refreshed && UserDefaults.standard.bool(forKey: Self.boughtKey)) }
+
     /// Asks StoreKit again before saying no, so a purchase made elsewhere counts at once. Works offline.
     func check() async -> Bool {
         if !unlocked { listen(); await refresh() }
@@ -62,6 +69,7 @@ final class Premium: ObservableObject {
             if t.productID == Self.yearlyID, found == .none { found = .yearly }
         }
         plan = found
+        refreshed = true
         if found != .none { UserDefaults.standard.set(true, forKey: Self.boughtKey) }
     }
 
@@ -119,7 +127,24 @@ final class Premium: ObservableObject {
     }
 }
 
+/// Why the paywall opened: one line under the heading.
+enum PaywallReason: Equatable {
+    case moreComputers, locked(String), terminal, clipboard, groups, sync
+
+    var text: String {
+        switch self {
+        case .moreComputers: String(localized: "One computer is free. Premium adds as many as you like.")
+        case .locked(let name): String(localized: "Without Premium, only the first computer you added opens. \(name) stays saved for when you have it.")
+        case .terminal: String(localized: "The terminal is part of Premium. Sharing your first computer's screen stays free.")
+        case .clipboard: String(localized: "Copy, paste and sending files are part of Premium.")
+        case .groups: String(localized: "Groups are part of Premium.")
+        case .sync: String(localized: "iCloud sync is part of Premium.")
+        }
+    }
+}
+
 struct PaywallView: View {
+    var reason: PaywallReason? = nil
     @ObservedObject var premium = Premium.shared
     @Environment(\.dismiss) private var dismiss
     @State private var redeeming = false
@@ -131,11 +156,16 @@ struct PaywallView: View {
                 VStack(spacing: 18) {
                     AppGlyph(size: 76)
                     Text(heading).font(.title.bold()).multilineTextAlignment(.center)
+                    if premium.plan == .none, let reason {
+                        Text(reason.text).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
                     VStack(alignment: .leading, spacing: 12) {
-                        row("display", String(localized: "See and control your Macs' screens"))
-                        row("terminal", String(localized: "Use a terminal on Macs that allow it"))
-                        row("plus.circle", String(localized: "Add as many Macs as you like"))
-                        row("person.2", String(localized: "Get Help stays free"))
+                        row("plus.circle", String(localized: "Add as many computers as you like"))
+                        row("terminal", String(localized: "Use a terminal on computers that allow it"))
+                        row("doc.on.doc", String(localized: "Copy, paste and send files"))
+                        row("square.grid.2x2", String(localized: "Groups, widgets, the Lock Screen and Apple Watch"))
+                        row("icloud", String(localized: "Sync your computers with iCloud"))
+                        row("gift", String(localized: "Free: Get Help, and your first computer's screen"))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
