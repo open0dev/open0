@@ -18,6 +18,8 @@ struct SessionView: View {
     @State private var surface: InputSurfaceView?
     @State private var expanded = true
     @State private var keyboardShown = false
+    /// How tall the on-screen keyboard is. A hardware keyboard leaves only a short bar, or nothing.
+    @State private var softKeyboardHeight: CGFloat = 0
     @State private var held: Set<UInt16> = []
     @State private var showTutorial = false
     @State private var zoom: CGFloat = 1
@@ -56,7 +58,7 @@ struct SessionView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
-            SurfaceRepresentable(model: model, mode: pointerMode, laptop: laptop, trackpad: padRect, onZoom: { zoom = $0 }) { surface = $0 }
+            SurfaceRepresentable(model: model, mode: pointerMode, laptop: laptop, trackpad: padRect, onZoom: { zoom = $0 }, onKeyboardHeight: { softKeyboardHeight = $0 }) { surface = $0 }
                 .ignoresSafeArea()
                 .onDrop(of: [.item], isTargeted: nil) { providers in
                     guard model.state == .connected, model.extras.hasClipboard else { return false }
@@ -423,6 +425,36 @@ struct SessionView: View {
     }
 
     private var keyRow: some View {
+        HStack(spacing: 6) {
+            keyRowKeys
+            // There is no other way to put the keyboard away once the controls tuck themselves in.
+            if keyboardShown, softKeyboardOnScreen {
+                hideKeyboardButton
+            }
+        }
+    }
+
+    /// The software keyboard is up (not only the short bar iOS shows over a hardware keyboard).
+    private var softKeyboardOnScreen: Bool { softKeyboardHeight > 120 }
+
+    private var hideKeyboardButton: some View {
+        Button {
+            keyboardWasAutomatic = false
+            setKeyboard(false)
+        } label: {
+            Image(systemName: "keyboard.chevron.compact.down")
+                .font(.callout.weight(.semibold))
+                .frame(minWidth: 44, minHeight: 32)
+                .chromeFill(in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .hoverEffect()
+        .accessibilityLabel("Hide keyboard")
+        .accessibilityShowsLargeContentViewer { Label("Hide keyboard", systemImage: "keyboard.chevron.compact.down") }
+    }
+
+    private var keyRowKeys: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 modifier("⌃", KeyMap.HID.leftControl)
@@ -592,6 +624,7 @@ struct SurfaceRepresentable: UIViewRepresentable {
     var laptop = false
     var trackpad: CGRect?
     let onZoom: (CGFloat) -> Void
+    var onKeyboardHeight: (CGFloat) -> Void = { _ in }
     let onCreate: (InputSurfaceView) -> Void
 
     func makeUIView(context: Context) -> InputSurfaceView {
@@ -600,6 +633,7 @@ struct SurfaceRepresentable: UIViewRepresentable {
         view.onEvent = { event in m.send(event) }
         view.mode = mode
         view.onZoom = onZoom
+        view.onKeyboardHeight = onKeyboardHeight
         view.accessibilityLabel = String(localized: "Screen of \(model.host.name)")
         DispatchQueue.main.async {
             onCreate(view)
