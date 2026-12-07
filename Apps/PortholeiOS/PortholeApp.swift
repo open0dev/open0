@@ -109,6 +109,9 @@ struct HomeView: View {
     @State private var newName = ""
     @State private var savingPassword: PairedHost?
     @State private var info: PairedHost?
+    @StateObject private var groups = MacGroupsStore()
+    @State private var naming: GroupNaming?
+    @State private var groupName = ""
     /// Before compact rows: true showed a list. Still read for people who set it (see MacLayout).
     static let listKey = "macs.list"
     #if DEBUG
@@ -136,22 +139,10 @@ struct HomeView: View {
                     if hosts.hosts.isEmpty {
                         emptyState
                     } else {
-                        LazyVGrid(columns: layout == .cards ? columns : [GridItem(.flexible(), alignment: .top)],
-                                  spacing: layout == .compact ? 8 : 14) {
-                            ForEach(hosts.hosts) { host in
-                                MacCard(host: host, status: hosts.status[host.id], layout: layout) { kind in
-                                    if host.needsPairing { add(); return }
-                                    open(host, kind)
-                                }
-                                    .contextMenu { macMenu(host) }
-                                    .overlay(alignment: layout == .compact && !typeSize.isAccessibilitySize ? .trailing : .topTrailing) {
-                                        Button { info = host } label: {
-                                            Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
-                                                .frame(width: 44, height: 44).contentShape(Rectangle())
-                                        }
-                                        .accessibilityLabel("Info for \(host.name)")
-                                    }
-                            }
+                        let sections = groups.value.sections(hosts.hosts, id: \.id)
+                        if !sections.loose.isEmpty { grid(sections.loose) }
+                        ForEach(sections.grouped, id: \.group.id) { section in
+                            groupSection(section.group, section.items)
                         }
                     }
                     if #available(iOS 27, *) { HelpCard() }
@@ -192,6 +183,13 @@ struct HomeView: View {
                 Button("Rename") { hosts.rename(host, to: newName) }
                 Button("Cancel", role: .cancel) {}
             } message: { _ in Text("Only changes the name in your list. Leave it empty to use the Mac's own name.") }
+            .alert(naming?.title ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { what in
+                TextField("Group name", text: $groupName)
+                Button(what.isNew ? String(localized: "Create") : String(localized: "Rename")) { nameGroup(what) }
+                Button("Cancel", role: .cancel) {}
+            } message: { what in
+                if what.isNew { Text("Groups are kept on this device.") }
+            }
             .sheet(item: $savingPassword) { SavePasswordSheet(host: $0).themed() }
             .sheet(isPresented: $showAdd) { AddMacView(initial: nil) }
             .sheet(item: $checkedLink) { AddMacView(initial: $0) }
@@ -256,6 +254,7 @@ struct HomeView: View {
         if active?.host.id == host.id, active?.kind == (w.terminal ? .terminal : .screen) { return }     // already there
         if host.needsPairing { return add() }
         renaming = nil
+        naming = nil
         askDemo = false
         (showAdd, showPrivacy, showPaywall, showTutorial, checkedLink, savingPassword, info) = (false, false, false, false, nil, nil, nil)
         let kind: SessionKind = w.terminal && host.noTerminal != true ? .terminal : .screen
@@ -268,7 +267,7 @@ struct HomeView: View {
     }
 
     /// In a session every key belongs to the Mac.
-    private var busy: Bool { active != nil || showAdd || showPrivacy || showPaywall || showTutorial || checkedLink != nil || savingPassword != nil || renaming != nil || info != nil }
+    private var busy: Bool { active != nil || showAdd || showPrivacy || showPaywall || showTutorial || checkedLink != nil || savingPassword != nil || renaming != nil || info != nil || naming != nil }
 
     /// ⌘1 to ⌘9 open the first Macs, on iPads with a keyboard.
     private var macKeys: some View {
@@ -305,8 +304,100 @@ struct HomeView: View {
         }
         UnlockMenuItems(host: host) { savingPassword = host }
         Button { newName = host.name; renaming = host } label: { Label("Rename", systemImage: "pencil") }
-        Button(role: .destructive) { hosts.remove(host) } label: {
+        groupMenu(host)
+        Button(role: .destructive) { groups.value.forget(host.id); hosts.remove(host) } label: {
             Label(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Mac"), systemImage: "trash")
+        }
+    }
+
+    private func grid(_ list: [PairedHost]) -> some View {
+        LazyVGrid(columns: layout == .cards ? columns : [GridItem(.flexible(), alignment: .top)],
+                  spacing: layout == .compact ? 8 : 14) {
+            ForEach(list) { host in
+                MacCard(host: host, status: hosts.status[host.id], layout: layout) { kind in
+                    if host.needsPairing { add(); return }
+                    open(host, kind)
+                }
+                    .contextMenu { macMenu(host) }
+                    .overlay(alignment: layout == .compact && !typeSize.isAccessibilitySize ? .trailing : .topTrailing) {
+                        Button { info = host } label: {
+                            Image(systemName: "ellipsis.circle").foregroundStyle(.secondary)
+                                .frame(width: 44, height: 44).contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Info for \(host.name)")
+                    }
+            }
+        }
+    }
+
+    /// A header that folds the group away, then its computers.
+    private func groupSection(_ group: MacGroup, _ list: [PairedHost]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button {
+                withAnimation(.snappy) { groups.value.toggle(group.id) }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.bold))
+                        .rotationEffect(.degrees(group.collapsed ? 0 : 90))
+                        .foregroundStyle(.tint)
+                    Text(group.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
+                    Text(verbatim: "\(list.count)").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(group.collapsed ? String(localized: "Shows its computers.") : String(localized: "Hides its computers."))
+            .accessibilityAddTraits(.isHeader)
+            .contextMenu {
+                Button { groupName = group.name; naming = .rename(group) } label: { Label("Rename Group", systemImage: "pencil") }
+                Button(role: .destructive) { withAnimation { groups.value.delete(group.id) } } label: {
+                    Label("Delete Group", systemImage: "folder.badge.minus")
+                }
+            }
+            if !group.collapsed {
+                if list.isEmpty {
+                    Text("Touch and hold a computer to move it here.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(style.surface.opacity(0.6), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                } else {
+                    grid(list)
+                }
+            }
+        }
+    }
+
+    /// Move into or out of a group, or start a new one with this computer in it.
+    private func groupMenu(_ host: PairedHost) -> some View {
+        let current = groups.value.group(of: host.id)
+        return Menu {
+            ForEach(groups.value.groups) { g in
+                Button { withAnimation { groups.value.move(host.id, to: g.id) } } label: {
+                    if g.id == current?.id { Label(g.name, systemImage: "checkmark") } else { Text(g.name) }
+                }
+            }
+            if current != nil {
+                Button { withAnimation { groups.value.move(host.id, to: nil) } } label: { Label("Remove from Group", systemImage: "folder.badge.minus") }
+            }
+            Divider()
+            Button { groupName = ""; naming = .new(host.id) } label: { Label("New Group…", systemImage: "folder.badge.plus") }
+        } label: {
+            Label("Move to Group", systemImage: "folder")
+        }
+    }
+
+    private func nameGroup(_ what: GroupNaming) {
+        withAnimation {
+            switch what {
+            case .new(let hostID):
+                if let g = groups.value.create(groupName) { groups.value.move(hostID, to: g.id) }
+            case .rename(let g):
+                groups.value.rename(g.id, to: groupName)
+            }
         }
     }
 
@@ -334,7 +425,7 @@ struct HomeView: View {
                 .buttonStyle(BarButtonStyle(primary: true))
                 .keyboardShortcut("n")
                 .disabled(busy)
-                .accessibilityLabel("Add a Mac")
+                .accessibilityLabel("Add a computer")
             Button { askDemo = true } label: { Label("Demo", systemImage: "play.rectangle") }
                 .buttonStyle(BarButtonStyle())
             Button { showTutorial = true } label: { Label("Practice", systemImage: "hand.tap") }
@@ -401,6 +492,20 @@ private struct BarLabelStyle: LabelStyle {
         }
         .padding(.horizontal, 6).padding(.vertical, 4)
     }
+}
+
+/// The name being asked for: a new group (with the computer that goes in it) or a rename.
+enum GroupNaming: Identifiable {
+    case new(String)
+    case rename(MacGroup)
+    var id: String {
+        switch self {
+        case .new(let host): "new-" + host
+        case .rename(let g): g.id.uuidString
+        }
+    }
+    var isNew: Bool { if case .new = self { true } else { false } }
+    var title: String { isNew ? String(localized: "New Group") : String(localized: "Rename Group") }
 }
 
 struct OpenRequest: Identifiable {
