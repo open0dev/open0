@@ -1,5 +1,17 @@
 # Changelog
 
+## Linux (early, build from source)
+
+The first parts of Open0 for Linux (docs/LINUX.md, milestones 0 and 1). No app update is needed.
+
+- `native/`: the Windows app's Rust code is now one workspace shared by Windows and Linux. The engine can offer a
+  screen, terminals, or both. Windows 0.2.0 builds and installs as before.
+- Linux: `open0 serve` gives the Open0 apps on iPhone, iPad and Mac a terminal on a Linux computer over Tailcat. It
+  pairs a device with a QR code in the terminal, asks before allowing it, and runs as you (never root unless you
+  pass `--allow-root`). Each device gets its own login shell, which keeps running when the phone drops and shows
+  what you missed when it comes back. Removing a device ends its shell. Screen sharing comes later.
+- Linux: saved devices and keys live in `~/.config/open0`, sealed with a key that only you can read.
+
 ## 0.6.4
 
 Accessibility basics (Part 1 of docs/ACCESSIBILITY.md):
