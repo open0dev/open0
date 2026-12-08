@@ -269,9 +269,10 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
             }
         }
         e.prepare()
-        guard (try? e.start()) != nil else { engine = nil; return }
-        voice.play()
-        mac.play()
+        guard (try? e.start()) != nil, e.isRunning else { engine = nil; return }
+        // A player node with nothing connected throws an Objective-C exception on play(): the other side's format may
+        // not have come yet (the engine is built again when it does).
+        for node in [voice, mac] where !e.outputConnectionPoints(for: node, outputBus: 0).isEmpty { node.play() }
         engine = e
         self.voice = voice
         macSound = mac
@@ -310,7 +311,7 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
                 self.decoder = CallAudioDecoder(f)
                 if let d = self.decoder, let e = self.engine, let v = self.voice {
                     e.connect(v, to: e.mainMixerNode, format: d.output)
-                    v.play()
+                    if e.isRunning { v.play() }
                 }
             }
         case .audioPacket(let p):
@@ -336,7 +337,7 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     }
 
     private func playMacSound(_ b: AVAudioPCMBuffer) {
-        guard let e = engine, let node = macSound else { return }
+        guard let e = engine, e.isRunning, let node = macSound else { return }
         if macSoundFormat != b.format {
             macSoundFormat = b.format
             e.connect(node, to: e.mainMixerNode, format: b.format)
