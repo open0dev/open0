@@ -7114,6 +7114,46 @@
         }
       }
     },
+    "Close Session": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sitzung beenden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cerrar sesión"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Fermer la session"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiudi sessione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "セッションを閉じる"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Fechar sessão"
+          }
+        }
+      }
+    },
     "Codes Match, Allow": {
       "localizations": {
         "de": {
@@ -10354,6 +10394,46 @@
         }
       }
     },
+    "Disconnected. %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Getrennt. %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Desconectado. %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Déconnecté. %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Disconnesso. %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "切断されました。%@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Desconectado. %@"
+          }
+        }
+      }
+    },
     "Display": {
       "localizations": {
         "de": {
@@ -10630,6 +10710,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Duplo"
+          }
+        }
+      }
+    },
+    "Double Click": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Doppelklick"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Doble clic"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Double-clic"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Doppio clic"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ダブルクリック"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clique duplo"
           }
         }
       }
@@ -12686,42 +12806,42 @@
         }
       }
     },
-    "Gestures here control the Mac. Actions has clicking and scrolling.": {
+    "Gestures here control the Mac. Actions has clicks, scrolling, the keyboard and more.": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Gesten hier steuern den Mac. „Aktionen“ enthält Klicken und Scrollen."
+            "state": "needs_review",
+            "value": "Gesten hier steuern den Mac. Unter „Aktionen“ findest du Klicks, Scrollen, die Tastatur und mehr."
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Los gestos aquí controlan el Mac. Acciones incluye hacer clic y desplazarse."
+            "state": "needs_review",
+            "value": "Los gestos aquí controlan el Mac. En Acciones hay clics, desplazamiento, el teclado y más."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Les gestes ici contrôlent le Mac. Actions inclut le clic et le défilement."
+            "state": "needs_review",
+            "value": "Les gestes ici contrôlent le Mac. Actions propose les clics, le défilement, le clavier et plus."
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "I gesti qui controllano il Mac. Azioni include clic e scorrimento."
+            "state": "needs_review",
+            "value": "I gesti qui controllano il Mac. In Azioni trovi clic, scorrimento, la tastiera e altro."
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "ここでのジェスチャでMacを操作します。「アクション」でクリックやスクロールができます。"
+            "state": "needs_review",
+            "value": "ここでのジェスチャでMacを操作します。「アクション」にはクリック、スクロール、キーボードなどがあります。"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Os gestos aqui controlam o Mac. Ações tem cliques e rolagem."
+            "state": "needs_review",
+            "value": "Os gestos aqui controlam o Mac. Em Ações há cliques, rolagem, o teclado e mais."
           }
         }
       }
@@ -23938,6 +24058,46 @@
         }
       }
     },
+    "Reconnecting to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Erneut verbinden mit %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Reconectando con %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Reconnexion à %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Riconnessione a %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@に再接続中"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Reconectando a %@"
+          }
+        }
+      }
+    },
     "Red": {
       "localizations": {
         "de": {
@@ -25138,6 +25298,46 @@
         }
       }
     },
+    "Right Click": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rechtsklick"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clic derecho"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clic droit"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clic destro"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "右クリック"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Clique direito"
+          }
+        }
+      }
+    },
     "Right arrow": {
       "localizations": {
         "de": {
@@ -26178,42 +26378,82 @@
         }
       }
     },
-    "Scroll down": {
+    "Scroll Down": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Nach unten scrollen"
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Desplazar hacia abajo"
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Faire défiler vers le bas"
+            "state": "needs_review",
+            "value": "Défiler vers le bas"
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Scorri verso il basso"
+            "state": "needs_review",
+            "value": "Scorri in basso"
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "下にスクロール"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
+            "state": "needs_review",
             "value": "Rolar para baixo"
+          }
+        }
+      }
+    },
+    "Scroll Up": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nach oben scrollen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Desplazar hacia arriba"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Défiler vers le haut"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Scorri in alto"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "上にスクロール"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rolar para cima"
           }
         }
       }
@@ -26254,46 +26494,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rolar esta lista"
-          }
-        }
-      }
-    },
-    "Scroll up": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nach oben scrollen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Desplazar hacia arriba"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Faire défiler vers le haut"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scorri verso l'alto"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上にスクロール"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rolar para cima"
           }
         }
       }
@@ -30614,6 +30814,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "O Mac não tem um tamanho melhor para esta tela."
+          }
+        }
+      }
+    },
+    "The Mac may be asking for permission. Answer on the Mac.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Der Mac fragt vielleicht nach einer Erlaubnis. Antworte auf dem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Puede que el Mac esté pidiendo permiso. Responde en el Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le Mac demande peut-être une autorisation. Répondez sur le Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Il Mac potrebbe chiedere un permesso. Rispondi sul Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Macが許可を求めている可能性があります。Macで応答してください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O Mac pode estar pedindo permissão. Responda no Mac."
           }
         }
       }

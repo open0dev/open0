@@ -51,7 +51,7 @@ struct ApprovalsView: View {
         VStack(spacing: 10) {
             ForEach(listener.pending) { ApprovalCard(pending: $0) }
         }
-        .animation(.snappy, value: listener.pending.map(\.id))
+        .calmAnimation(listener.pending.map(\.id))
     }
 }
 

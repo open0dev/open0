@@ -60,3 +60,34 @@ The simulator has no ScreenCaptureKit and sends a generated picture. The log is 
 | 7 | Share 20 min | Battery under 5%, never hot |
 | 8 | Type a password, open a banking app | Note what the helper sees |
 | 9 | Upload a build to App Store Connect | `screen-capture` background mode is accepted |
+
+## Accessibility audit (0.6.4)
+
+Run on the iPhone simulator (iOS 27.2, iPhone 18 Pro) with `XCUIApplication.performAccessibilityAudit()`, the same
+checks as Accessibility Inspector, at the default text size and at the largest (AX5). Screens: home with sample Macs
+(`-sampleMacs YES`), Settings › Appearance (`-settings appearance`), and a demo session (`-demo screen`).
+
+| Screen | Default size | AX5 | Notes |
+| --- | --- | --- | --- |
+| Home | 25 | 11 | See below |
+| Settings › Appearance | 10 | 1 | Contrast "nearly passed" on grey section headers and footers (system style) |
+| Session (demo) | 3 | 2 | Name and latency in the session bar stop growing at AX1 on purpose; the large content viewer shows them |
+
+Fixed while auditing: the home screen's two-column cards cut names and status at AX5 (now one column, icon above the
+text); the style and icon pickers in Appearance split words (wider cells as text grows); the practice surface had no
+VoiceOver label.
+
+Still open:
+
+- **Contrast** on the home screen: the Demo and Practice labels on the glass bar, the computer cards' buttons, and
+  "Show this iPhone's screen to someone on a Mac" in Settings. The High Contrast style passes; the Standard style needs a
+  design pass.
+- **Hit area** (4 at the default size, none at AX5) and **text clipped** (3 to 5, behind the floating bar while
+  scrolling) on the home screen; the audit names no element for these.
+- **Dynamic Type stops** on the floating bar (Add, Demo, Practice) at xxxLarge, like the system tab bar. Touch and hold
+  shows the large content viewer.
+- Not yet audited: iPad, the Mac app (Accessibility Inspector on macOS), the Apple Watch app, widgets, and VoiceOver,
+  Switch Control and Voice Control by hand on a device.
+
+`AccessibilityTests` (iOS unit tests) checks that the Mac's screen in a session has the actions Click, Right Click,
+Double Click, Scroll Up, Scroll Down, Keyboard, Trackpad and Close Session, in that order.

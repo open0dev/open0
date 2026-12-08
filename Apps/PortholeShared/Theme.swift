@@ -348,11 +348,19 @@ private struct ChromeFill<S: InsettableShape>: ViewModifier {
     let on: Bool
     let shape: S
     @Environment(\.appStyle) private var style
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         content
             .background(on ? AnyShapeStyle(.tint) : AnyShapeStyle(style.chrome), in: shape)
-            .overlay { if !on, let s = style.chromeStroke { shape.strokeBorder(s, lineWidth: 1) } }
+            .overlay {
+                // Increase Contrast: every control gets a clear edge, not only the styles that draw one.
+                if !on, contrast == .increased {
+                    shape.strokeBorder(Color.white.opacity(0.7), lineWidth: 1.5)
+                } else if !on, let s = style.chromeStroke {
+                    shape.strokeBorder(s, lineWidth: 1)
+                }
+            }
     }
 }
 

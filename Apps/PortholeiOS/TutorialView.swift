@@ -47,6 +47,7 @@ struct TutorialView: View {
     @State private var buttonHeld = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 56
     private var motion: Animation? { reduceMotion ? nil : .snappy }
 
     private var steps: [TutorialStep] { TutorialStep.steps(for: mode) }
@@ -57,7 +58,7 @@ struct TutorialView: View {
             VStack(spacing: 18) {
                 Spacer()
                 Image(systemName: index < steps.count ? steps[index].symbol : "checkmark.circle.fill")
-                    .font(.system(size: 56)).foregroundStyle(.mint).accessibilityHidden(true)
+                    .font(.system(size: hero)).foregroundStyle(.mint).accessibilityHidden(true)
                 Text(index < steps.count ? steps[index].title(mode) : String(localized: "You're ready"))
                     .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                 Text(index < steps.count ? String(localized: "Practice \(index + 1) of \(steps.count). Try it here.") : String(localized: "Open this again from the ? button."))
@@ -116,6 +117,7 @@ private struct PracticeSurface: UIViewRepresentable {
         v.mode = mode
         v.onEvent = onEvent
         v.onZoom = onZoom
+        v.accessibilityLabel = String(localized: "Practice gestures")
         return v
     }
     func updateUIView(_ v: InputSurfaceView, context: Context) {

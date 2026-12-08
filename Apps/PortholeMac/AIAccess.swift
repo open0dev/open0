@@ -63,10 +63,11 @@ struct AIInUseBar: View {
 struct AIConsentView: View {
     let request: AIRequest
     let answer: (AIConsent) -> Void
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 30
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "sparkles").font(.system(size: 30)).foregroundStyle(.orange)
+            Image(systemName: "sparkles").font(.system(size: hero)).foregroundStyle(.orange)
                 .accessibilityHidden(true)
             Text("\(request.peer.name) wants to \(request.scope.ask)")
                 .font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -136,10 +137,11 @@ final class AIConsentController {
 struct AIQuestionView: View {
     let question: AIQuestion
     let answer: (Bool?) -> Void
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 30
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "questionmark.bubble").font(.system(size: 30)).foregroundStyle(.orange)
+            Image(systemName: "questionmark.bubble").font(.system(size: hero)).foregroundStyle(.orange)
                 .accessibilityHidden(true)
             Text(question.byOpen0 ? "Open0 checks first" : "\(question.peer.name) asks").font(.headline)
             Text(verbatim: question.text)

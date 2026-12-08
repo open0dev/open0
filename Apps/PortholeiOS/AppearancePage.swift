@@ -159,9 +159,11 @@ private struct MiniMac: View {
 
 private struct StylePicker: View {
     @Binding var style: AppStyle
+    /// Wider cells as the text grows, so a name isn't split across lines.
+    @ScaledMetric(relativeTo: .caption) private var cell: CGFloat = 92
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 10, alignment: .top)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(cell, 150)), spacing: 10, alignment: .top)], spacing: 12) {
             ForEach(AppStyle.allCases) { s in
                 Button { style = s } label: {
                     VStack(spacing: 6) {
@@ -281,9 +283,10 @@ enum AppIcon: String, CaseIterable, Identifiable {
 private struct AppIconPicker: View {
     @State private var icon = AppIcon.current
     @State private var failed = false
+    @ScaledMetric(relativeTo: .caption) private var cell: CGFloat = 72
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8, alignment: .top)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(cell, 150)), spacing: 8, alignment: .top)], spacing: 12) {
             ForEach(AppIcon.allCases) { i in
                 Button { choose(i) } label: {
                     VStack(spacing: 5) {

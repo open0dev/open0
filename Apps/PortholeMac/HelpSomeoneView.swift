@@ -174,6 +174,8 @@ private struct HelpVideo: NSViewRepresentable {
 }
 
 struct HelpSomeoneView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 44
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 64
     @StateObject private var model = HelpViewerModel()
     @State private var link = ""
     @State private var name = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
@@ -189,7 +191,7 @@ struct HelpSomeoneView: View {
         switch model.phase {
         case .idle, .connecting:
             VStack(spacing: 14) {
-                Image(systemName: "person.2.wave.2").font(.system(size: 44)).foregroundStyle(.tint)
+                Image(systemName: "person.2.wave.2").font(.system(size: hero)).foregroundStyle(.tint).accessibilityHidden(true)
                 Text("Help someone with their iPhone or iPad").font(.title3.weight(.semibold))
                 Text("They open Open0, choose Get Help and send you a link. You see their screen; you can't touch it.")
                     .foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
@@ -204,7 +206,8 @@ struct HelpSomeoneView: View {
         case .waiting(let phone, let code):
             VStack(spacing: 14) {
                 Text("Read this code to the person with \(phone)").multilineTextAlignment(.center)
-                Text(code).font(.system(size: 64, weight: .bold, design: .monospaced))
+                Text(code).font(.system(size: codeSize, weight: .bold, design: .monospaced))
+                    .accessibilityLabel(code.map(String.init).joined(separator: " "))
                 Text("Waiting for them to allow it…").foregroundStyle(.secondary)
                 Button("Cancel") { model.stop() }
             }.padding(40).frame(minWidth: 360, minHeight: 300)

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.4
+
+Accessibility basics (Part 1 of docs/ACCESSIBILITY.md):
+
+- iPhone, iPad, Mac and Apple Watch: text and icons follow the system text size everywhere, including codes, icons
+  and status lights. At the largest sizes the home screen shows one computer per row, so names and status wrap instead
+  of being cut short.
+- Differentiate Without Color: status shown only by a colored dot also gets a symbol (the Mac's menu and Settings, the
+  status lights next to each computer, the Watch's list).
+- Increase Contrast: thicker, brighter outlines on the session controls, trackpad, status lights and the Mac's pairing
+  countdown.
+- Reduce Motion: groups on the home screen, the list of requests, the Mac's status dot and countdown, and the comet
+  trail no longer move; things change in place.
+- Switch Control and Voice Control: the Mac's screen has named actions: Click, Right Click, Double Click, Scroll Up,
+  Scroll Down, Keyboard, Trackpad and Close Session. With Voice Control, say "Tap Right Click".
+- VoiceOver says when a session connects, reconnects, ends (and why), is waiting for the Mac to allow this device, or
+  when the Mac may be asking for permission in a terminal.
+
 ## 0.6.3
 
 - iPhone and iPad: the bar at the bottom of the home screen looks like a tab bar, and adding a computer is a "+" button (VoiceOver reads "Add a computer").

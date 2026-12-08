@@ -12,6 +12,7 @@ struct MacInfoSheet: View {
     @State private var savingPassword = false
     @State private var confirmForget = false
     @State private var passwordSaved = false
+    @ScaledMetric(relativeTo: .headline) private var iconSide: CGFloat = 52
 
     var body: some View {
         NavigationStack {
@@ -19,9 +20,9 @@ struct MacInfoSheet: View {
                 Section {
                     HStack(spacing: 14) {
                         Image(systemName: host.symbol)
-                            .font(.system(size: 26))
+                            .font(.system(size: iconSide / 2))
                             .foregroundStyle(.tint)
-                            .frame(width: 52, height: 52)
+                            .frame(width: iconSide, height: iconSide)
                             .background(.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {

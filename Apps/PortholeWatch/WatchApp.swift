@@ -133,6 +133,8 @@ struct RequestRow: View {
 
 struct MacRow: View {
     let mac: WatchMac
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var noColor
+    @ScaledMetric(relativeTo: .footnote) private var dotSize: CGFloat = 6
 
     var body: some View {
         HStack(spacing: 8) {
@@ -147,7 +149,12 @@ struct MacRow: View {
 
     private var status: some View {
         HStack(spacing: 4) {
-            Circle().fill(dot).frame(width: 6, height: 6)
+            // A shape as well as a color when colors shouldn't be the only cue.
+            if noColor {
+                Image(systemName: mark).foregroundStyle(dot).imageScale(.small)
+            } else {
+                Circle().fill(dot).frame(width: dotSize, height: dotSize)
+            }
             if !mac.sessions.isEmpty {
                 Text("\(mac.sessions.count) connected")
             } else if mac.online == true {
@@ -160,6 +167,10 @@ struct MacRow: View {
                 Text("Not known")
             }
         }
+    }
+
+    private var mark: String {
+        mac.sessions.isEmpty ? (mac.online == true ? "circle" : "circle.dashed") : "checkmark.circle.fill"
     }
 
     private var dot: Color { mac.sessions.isEmpty ? (mac.online == true ? .green.opacity(0.5) : .gray) : .green }
