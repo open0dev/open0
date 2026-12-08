@@ -28,6 +28,8 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     }
     private var dragging = false
     var onZoom: ((CGFloat) -> Void)?
+    /// How much of this view the on-screen keyboard covers (0 when hidden, or only the small bar a hardware keyboard leaves).
+    var onKeyboardHeight: ((CGFloat) -> Void)?
     private var zoom = ScreenZoom()
     /// Where the Mac's pointer is on the picture, when we placed it there.
     private var pointer: CGPoint?
@@ -145,6 +147,7 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         }
         guard h != keyboardHeight else { return }
         keyboardHeight = h
+        onKeyboardHeight?(h)
         let time = n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25
         updateZoomSpace()
         if let pointer { zoom.reveal(pointer) }
