@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Video calls during a session: plan
 
-Status: proposal. No code yet. Owner decisions are at the end.
+Status: agreed plan (decisions taken Dec 8, 2026). No code yet.
 
 ## Goal
 
@@ -13,7 +13,8 @@ The rules:
 
 - **Free:** a call starts only when one side asks and the other says yes. Every time.
 - **Premium:** a setting to answer calls automatically, per computer (on the iPhone or iPad) or per device (on the
-  Mac). Example: your iPhone calling your own Mac at home, where someone is at the desk, starts at once.
+  Mac). It is **off by default**, even with Premium: nothing answers on its own until the person turns it on for that
+  computer or device. Example: you turn it on for your own Mac at home, so a call from your iPhone starts at once.
 - **Never recorded.** Not by Open0, on either side, in any build.
 
 ## What exists
@@ -235,7 +236,8 @@ In code:
   host.oneTime != true && host.id != DemoMac.id`. Calls themselves need no new rule: if `canOpen` let the session open,
   the call is allowed.
 - `PaywallReason` gains `.autoAnswer` ("Answering calls automatically is part of Premium. Calls with a tap stay free.").
-- The auto-answer switch in a computer's settings is always shown. Without Premium it is disabled and grayed, with
+- The auto-answer switch in a computer's settings is always shown and starts off, with or without Premium. Without
+  Premium it is grayed (but still tappable), with
   `PremiumBadge` beside it; tapping the row opens `PaywallView(reason: .autoAnswer)`. With Premium, the badge shows the
   check. Any later Premium-only call option (decision 5) follows the same pattern.
 - When Premium lapses (`Premium.unlocked` false), saved auto-answer switches stay saved but are ignored, and calls ask
@@ -294,17 +296,16 @@ About 6 weeks for the Apple apps, plus the Windows helper later.
 - **Store review.** A remote-control app that turns on a Mac's camera will get questions. The presence check, the
   camera-off start and the always-visible window are the answers.
 
-## Open decisions (owner)
+## Decisions (agreed Dec 8, 2026)
 
-1. **Voice-only calls:** offer "Voice only" as a choice, or always video with Camera off? Recommendation: offer it.
-2. **Auto-answer on the free Mac app.** The Mac has no Premium. Options: (a) the Mac honors its per-device switch only
-   when the calling device says `premium: true`; this can't be proven, which is acceptable since builds from source have
-   everything; (b) make Mac-side auto-answer free and keep only the iPhone side Premium. Recommendation: (a).
-3. **Mac as a client:** ask-and-approve only (the Mac app is free), or auto-answer too? Recommendation: ask-and-approve
-   until the Mac has Premium.
-4. **Ask Apple for multitasking camera access** (an entitlement for video-calling apps) so the person's camera keeps
-   working in Get Help while they are in other apps? Recommendation: yes, after milestone 4 shows people want it.
-5. **More Premium call options later** (background blur through Apple's video effects, higher camera quality, calls
-   that outlast the session). None in the first release. Recommendation: wait for feedback.
-6. **Audio codec:** AAC-ELD only (what we have), or Opus where available? Decide after the spike.
-7. **Ring sound on the Mac** when nobody answers for a while: once, or every few seconds until 30 s? Recommendation: twice.
+1. **Voice-only calls:** offered as a choice beside video.
+2. **Auto-answer on the free Mac app:** the Mac honors its per-device switch only when the calling device says
+   `premium: true` (option a). Builds from source have everything anyway.
+3. **Mac as a client:** ask-and-approve only, until the Mac has Premium.
+4. **Multitasking camera access:** ask Apple for it after milestone 4 shows people use calls.
+5. **More Premium call options** (background blur, higher camera quality, calls that outlast the session): none in the
+   first release; decide from feedback.
+6. **Audio codec:** decided after the spike (AAC-ELD, which we have, or Opus where available).
+7. **Ring on the Mac:** twice when nobody answers.
+8. **Auto-answer is a setting, off by default.** Premium makes the switch available; it never answers on its own until
+   the person turns it on.
