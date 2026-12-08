@@ -31,15 +31,38 @@ jobs:
         run: cargo test --workspace
       - name: Build libtailcat.so
         run: ./scripts/build-lib.sh
-      - name: Build open0
+      - name: Build open0 and open0d
         run: |
           cargo build --release -p open0-linux
           ./target/release/open0 info
+          ./target/release/open0 install-service --print | grep -q '^ExecStart=.*/open0d$'
+          # No service yet: the CLI says so, with its own exit code.
+          ./target/release/open0 status || test $? -eq 3
       # The real library over real relays: Get Help pairs, connects and ends; then a terminal with
-      # a real shell pairs, runs a command, re-attaches with replay, exits, and ends on removal.
+      # a real shell pairs, runs a command, re-attaches with replay, exits, and ends on removal; then
+      # the service pairs, switches the terminal and gives Get Help through its control socket.
       - name: Tailcat end to end
         run: |
           export TAILCAT_LIB="$PWD/target/release/libtailcat.so"
           cargo test -p open0-tailcat --test real -- --ignored
           cargo test -p open0-host --test real_tailcat -- --ignored --nocapture
           cargo test -p open0-linux --test terminal_tailcat -- --ignored --nocapture
+          cargo test -p open0-linux --test service_tailcat -- --ignored --nocapture
+      # The real binaries: open0d starts, the CLI reaches it over the control socket, and SIGTERM
+      # stops it cleanly.
+      - name: open0d and the CLI
+        run: |
+          cp target/release/libtailcat.so target/release/open0 target/release/open0d "$RUNNER_TEMP/"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          "$RUNNER_TEMP/open0d" > "$RUNNER_TEMP/open0d.log" 2>&1 &
+          pid=$!
+          for i in $(seq 1 60); do "$RUNNER_TEMP/open0" status && break; sleep 1; done
+          "$RUNNER_TEMP/open0" devices
+          "$RUNNER_TEMP/open0" config auto-revoke 14
+          "$RUNNER_TEMP/open0" status | grep -q 'unused for 14 days'
+          ! "$RUNNER_TEMP/open0" remove nobody
+          kill -TERM "$pid"
+          wait "$pid"
+          cat "$RUNNER_TEMP/open0d.log"
+          grep -q 'Stopping: ending shells and sessions.' "$RUNNER_TEMP/open0d.log"
+          stat -c '%a' "$XDG_CONFIG_HOME/open0/host.key" | grep -qx 600

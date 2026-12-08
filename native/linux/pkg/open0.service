@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Open0 as a systemd user service: `open0 install-service` puts this in
+# ~/.config/systemd/user/ with @BINDIR@ filled in. With `loginctl enable-linger`, it runs at boot
+# without anyone logged in.
+[Unit]
+Description=Open0: a terminal on this computer for the Open0 apps
+Documentation=https://github.com/open0dev/open0/blob/main/docs/LINUX.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=@BINDIR@/open0d
+Restart=on-failure
+RestartSec=5
+# open0d ends shells itself (SIGHUP, then SIGKILL 2 s later) on SIGTERM.
+KillMode=mixed
+TimeoutStopSec=15
+# No NoNewPrivileges or other sandboxing: the shells are the user's own, and sudo in them must
+# work as it does over ssh.
+
+[Install]
+WantedBy=default.target

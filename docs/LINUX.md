@@ -8,45 +8,74 @@ terminal and no screen yet.
 
 Status (Dec 8, 2026): plan agreed (decisions at the end). Milestones 0 and 1 are on main: the shared
 `native/` workspace (PR #26) and a terminal over Tailcat with `open0 serve` (PR #28). Milestone 2
-(`open0d`, the `open0` CLI over a control socket, systemd units, Get Help) is next.
+adds the service `open0d`, the `open0` CLI over a control socket, systemd units, Get Help, the
+terminal switch, the audit log and the policy file. Tailscale mode (milestone 3) is next.
 
-## What works today (milestones 0 and 1)
+## What works today (milestones 0 to 2)
 
 ```
-$ cd native && cargo build --release -p open0-linux && ./scripts/build-lib.sh
-$ open0 serve            # pairs a device the first time (QR code and link); --pair adds another
+$ cd native && ./scripts/build-lib.sh && cargo build --release -p open0-linux
+$ cp target/release/{open0,open0d,libtailcat.so} ~/.local/bin/
+$ open0 install-service        # systemd user service; prints the `loginctl enable-linger` hint
+$ open0 pair                   # QR code and link; allow the device with the code it shows
 ```
 
-- `open0 serve` runs in the foreground as you and refuses root without `--allow-root`. The first time,
-  or with `--pair`, it draws the pairing QR code (black on white, so it scans on dark terminals) and the
-  `porthole://pair?…` link, then asks *"Allow? It will be able to open a shell as you (user …) whenever
-  Open0 runs."* with the device's code. Each session start and end is one printed line. Ctrl-C and
-  SIGTERM end shells and the Tailcat server cleanly. It also runs on macOS, for development.
+| Command | What it does |
+| --- | --- |
+| `open0 pair [--no-terminal]` | Adds a trusted device. Asks *"Allow? It will be able to open a shell as you (user …) whenever Open0 runs."* with the device's code; `--no-terminal` adds it with its terminal off |
+| `open0 help` | Get Help: a one-time link; the helper gets a shell as you until Ctrl-C (or `open0 end-help`, or 2 minutes after their session drops). A separate, stronger warning; prints when they open a shell |
+| `open0 devices [--ids]` · `open0 remove DEVICE` | List devices (kind, last used, terminal on/off, connected); remove one by name or ID, which ends its shell |
+| `open0 terminal DEVICE on\|off` | The per-device terminal switch. Off ends its shell and refuses new ones ("Terminal is off for this device") |
+| `open0 status` · `open0 config [auto-revoke DAYS] [name NAME]` | What's running and the policy; auto-revoke days (default 30, 0 = never) and the name devices see |
+| `open0 install-service [--system] [--print]` · `open0 uninstall-service` | The systemd units from `native/linux/pkg`: `open0.service` (user) or `open0@.service` (system, `systemctl enable --now open0@USER`) |
+| `open0 serve [--pair]` | The service in the foreground, pairing on this terminal the first time (containers, testing; also runs on macOS) |
+| `open0d` | The service. Refuses root without `--allow-root` |
+
+- **Control socket:** `$XDG_RUNTIME_DIR/open0/control.sock`, else `/tmp/open0-<uid>/control.sock` (a
+  service started at boot may have no `XDG_RUNTIME_DIR`, so the CLI tries both). 0600 in a 0700 folder
+  that must belong to the user, and each peer's uid is checked (`SO_PEERCRED`). One JSON object per
+  line (`native/linux/src/control.rs`). `pair` and `help` keep the connection open: closing it cancels
+  the link, or ends the help.
+- **Audit log:** one line per device added or removed, answer (with the code), session opened or
+  closed, help started or ended, terminal switch, config and policy change. On stdout, so under
+  systemd it's the journal: `journalctl --user -u open0`.
+- **Auto-revoke:** devices unused for the set days are removed at start and then every hour
+  (the hourly check is in the shared engine, so Windows has it too).
+- **Policy file** `/etc/open0/policy.json`, read at start and within seconds of a change:
+  `{"terminal": false, "getHelp": false, "autoRevokeDays": 7, "allowRoot": false}`. It only takes
+  away: `terminal: false` ends every shell and refuses new ones, `getHelp: false` refuses and ends
+  help, `autoRevokeDays` caps the setting, `allowRoot: false` makes `--allow-root` refuse. A file that
+  can't be read or parsed (unknown keys included) turns the terminal and Get Help off and says why in
+  the log. It binds the service, not a determined user, who could run their own build.
 - Paired devices open **Terminal** from today's iPhone, iPad and Mac apps, unchanged. A Screen session
   is refused with "This computer doesn't share its screen yet. Use Terminal."
 - `open0 info` prints what the computer tells a device (name, `linux` kind, distribution, kernel).
 - State: `~/.config/open0/host.json` (0600, in a 0700 folder), its secrets sealed with
   ChaCha20-Poly1305 by a key in `~/.config/open0/host.key` (0600).
 
-Not yet: `open0d` and the CLI commands below (`pair`, `devices`, `remove`, `help`, `status`), systemd
-units, Get Help, Tailscale mode, the policy file, a per-device terminal switch, packages. The
-"What the user sees" section describes where this is going.
+Not yet: Tailscale mode, packages and install.sh, the desktop window. The "What the user sees"
+section describes where this is going.
 
 How it differs from the plan below:
 
 - The engine's `Desktop` (screen and input) is an `Option`: a host offers a screen, terminals, or both.
   Terminals are a `Terminals` trait in `open0-host`; `open0-pty`'s `Shells` implements it, so the
   engine itself has no Unix code and Windows can plug in ConPTY later.
+- The policy and the per-device terminal switch live in the shared engine (`Policy`,
+  `set_device_terminal`), so Windows can use them when it gets terminals.
 - The vault is the sealed file only, on desktops too. The Secret Service and `systemd-creds` come later.
-- Tailcat is loaded as `libtailcat.so` next to `open0` (or `--tailcat-lib`, `TAILCAT_LIB`). The static
+- Tailcat is loaded as `libtailcat.so` next to `open0d` (or `--tailcat-lib`, `TAILCAT_LIB`). The static
   single binary (decision 5) comes with packaging (milestone 4).
-- CI: `.github/workflows/linux.yml` on ubuntu-24.04 runs fmt, clippy, every test (real PTYs included),
-  builds `libtailcat.so` and `open0`, then runs the Tailcat tests over real relays, including
-  `terminal_tailcat`: pair, run a command in a real shell, drop and re-attach with replay, exit code,
-  and removal ending the shell. The Windows workflow and its `Open0-Setup-<version>.exe` /
-  `Open0-Setup-unsigned` artifact are unchanged.
-- Not yet tried from the real iPhone, iPad and Mac apps: so far a test client in `terminal_tailcat`
-  speaks to it over real relays with the apps' messages. Trying it from a phone is the next check.
+- `open0 help` takes the place of `--help` for usage, as planned; `open0` alone or `open0 --help`
+  prints usage.
+- CI: `.github/workflows/linux.yml` on ubuntu-24.04 runs fmt, clippy, every test (real PTYs and the
+  service over the in-memory network included), builds `libtailcat.so`, `open0` and `open0d`, runs the
+  Tailcat tests over real relays (`terminal_tailcat`: pair, a command in a real shell, re-attach with
+  replay, exit code, removal; `service_tailcat`: the same through the control socket, plus the
+  terminal switch and Get Help), then starts the real `open0d` and drives it with the CLI. The Windows
+  workflow and its `Open0-Setup-<version>.exe` / `Open0-Setup-unsigned` artifact are unchanged.
+- Not yet tried from the real iPhone, iPad and Mac apps: so far test clients speak to it over real
+  relays with the apps' messages.
 
 ## What the user sees
 
@@ -304,13 +333,13 @@ Left out: offering Linux peers in "find my Macs", Mission Control buttons (scree
 
 ## Effort
 
-Terminal MVP ≈ **7 weeks**; the screen is a separate, larger project. ✓ = on main.
+Terminal MVP ≈ **7 weeks**; the screen is a separate, larger project. ✓ = done.
 
 | # | Milestone | Weeks |
 | --- | --- | --- |
 | 0 ✓ | Shared workspace: move `Windows/` crates, optional `Desktop`, `Terminals` trait, Linux CI job (build, tests, real Tailcat e2e on ubuntu) | 1 |
 | 1 ✓ | `open0-pty` + terminal sessions in the engine (shells by key, replay, resize, revoke, limits); `open0 serve` with pairing QR; Linux vault. Tested with the in-memory net, real PTYs, and today's iPhone and Mac apps | 2 |
-| 2 | `open0d` + `open0` over the control socket; systemd user and system units; Get Help; auto-revoke; audit log; policy file | 1.5 |
+| 2 ✓ | `open0d` + `open0` over the control socket; systemd user and system units; Get Help; auto-revoke; audit log; policy file | 1.5 |
 | 3 | Tailscale mode in the shared engine (LocalAPI whois, tailnet bind, allowed logins, quick-add QR) | 1 |
 | 4 | Packaging: tarball + install.sh, .deb/.rpm + repos, attestations and signatures, `open0 update`, site page; client PR (`hostsScreen`, kinds) | 1.5 |
 | 5 | Desktop: GTK4 window + tray, autostart | 2 |

@@ -101,6 +101,35 @@ impl Features {
     }
 }
 
+/// What this computer's administrator allows (on Linux, `/etc/open0/policy.json`). A policy only
+/// ever takes away: the default allows everything the app offers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Policy {
+    /// Terminal sessions. Off ends every shell and refuses new ones.
+    pub terminal: bool,
+    /// Get Help. Off refuses new help and ends one in progress.
+    pub help: bool,
+    /// Trusted devices unused this long are removed, whatever the setting says. `None` or 0: the setting decides.
+    pub max_auto_revoke_days: Option<u32>,
+}
+
+impl Default for Policy {
+    fn default() -> Self {
+        Policy { terminal: true, help: true, max_auto_revoke_days: None }
+    }
+}
+
+impl Policy {
+    /// The auto-revoke days in force: the setting, capped by the policy. 0 means never.
+    pub fn auto_revoke_days(&self, setting: u32) -> u32 {
+        match self.max_auto_revoke_days {
+            None | Some(0) => setting,
+            Some(max) if setting == 0 => max,
+            Some(max) => setting.min(max),
+        }
+    }
+}
+
 /// The key a device's shell lives under.
 pub fn terminal_key(device_id: &str) -> String {
     format!("device:{device_id}")
@@ -174,6 +203,8 @@ pub struct DeviceRow {
     pub kind: String,
     pub last_used: u64,
     pub connected: bool,
+    /// May open a terminal.
+    pub terminal: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -214,6 +245,8 @@ struct PairingWindow {
     server: Arc<dyn Server>,
     url: String,
     expires: Instant,
+    /// Whether the device added through this link may open a terminal.
+    terminal: bool,
 }
 
 struct Help {
@@ -265,6 +298,7 @@ struct Inner {
     host_name: String,
     device: DeviceInfo,
     timing: Timing,
+    policy: Mutex<Policy>,
     state: Mutex<State>,
     /// Serializes starting and restarting the trusted server, which blocks.
     trusted_start: Mutex<()>,
@@ -326,6 +360,7 @@ impl Host {
                 host_name,
                 device,
                 timing,
+                policy: Mutex::new(Policy::default()),
                 state: Mutex::new(state),
                 trusted_start: Mutex::new(()),
             }),
@@ -336,11 +371,82 @@ impl Host {
     /// Blocks while the server registers.
     pub fn start(&self) -> io::Result<()> {
         self.inner.sweep_expired();
+        // Devices also go while the computer stays on: check every hour.
+        let weak = Arc::downgrade(&self.inner);
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_secs(3600));
+            match weak.upgrade() {
+                Some(inner) => inner.sweep_expired(),
+                None => break,
+            }
+        });
         let any = !self.inner.lock().store.state.devices.is_empty();
         if any {
             self.inner.start_trusted()?;
         }
         Ok(())
+    }
+
+    /// Removes trusted devices unused longer than the auto-revoke days now. `start` does this,
+    /// then every hour.
+    pub fn remove_unused_devices(&self) {
+        self.inner.sweep_expired();
+    }
+
+    pub fn policy(&self) -> Policy {
+        *self.inner.policy.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Applies the administrator's policy: what it turns off ends now.
+    pub fn set_policy(&self, policy: Policy) {
+        let old = std::mem::replace(&mut *self.inner.policy.lock().unwrap_or_else(|e| e.into_inner()), policy);
+        if old == policy {
+            return;
+        }
+        if !policy.terminal {
+            {
+                let s = self.inner.lock();
+                for a in s.sessions.iter().filter(|a| a.kind == SessionKind::Terminal) {
+                    a.sender.close();
+                }
+            }
+            if let Some(t) = &self.inner.features.terminals {
+                t.end_all();
+            }
+        }
+        if !policy.help {
+            let help_link = self.inner.lock().pairing.as_ref().is_some_and(|p| p.access == Access::Help);
+            if help_link {
+                self.cancel_pairing();
+            }
+            self.end_help();
+        }
+        if policy.max_auto_revoke_days != old.max_auto_revoke_days {
+            self.inner.sweep_expired();
+        }
+        self.inner.emit(Event::Changed);
+    }
+
+    /// Lets a trusted device open terminals, or not. Off also ends its shell.
+    pub fn set_device_terminal(&self, id: &str, on: bool) {
+        {
+            let mut s = self.inner.lock();
+            let Some(d) = s.store.state.devices.iter_mut().find(|d| d.id == id) else { return };
+            if d.terminal == on {
+                return;
+            }
+            d.terminal = on;
+            if !on {
+                for a in s.sessions.iter().filter(|a| a.device_id == id && a.kind == SessionKind::Terminal) {
+                    a.sender.close();
+                }
+            }
+            self.inner.save(&s);
+        }
+        if !on {
+            self.inner.end_terminal(id);
+        }
+        self.inner.emit(Event::Changed);
     }
 
     pub fn snapshot(&self) -> Snapshot {
@@ -364,6 +470,7 @@ impl Host {
                     kind: d.info.as_ref().map(|i| i.kind.clone()).unwrap_or_default(),
                     last_used: d.last_used,
                     connected: s.sessions.iter().any(|a| a.device_id == d.id),
+                    terminal: d.terminal,
                 })
                 .collect(),
             pairing: s.pairing.as_ref().and_then(|p| {
@@ -390,6 +497,15 @@ impl Host {
     /// Opens a 5-minute, single-use pairing link on a throwaway Tailcat server. Blocks while
     /// the server registers. A new link replaces an open one; Get Help also ends any help in progress.
     pub fn open_pairing(&self, access: Access) -> io::Result<String> {
+        self.open_pairing_with(access, true)
+    }
+
+    /// `open_pairing`, saying whether a device added for Connect may open terminals. A helper
+    /// always may (it's what Get Help is for, on a computer with terminals).
+    pub fn open_pairing_with(&self, access: Access, terminal: bool) -> io::Result<String> {
+        if access == Access::Help && !self.policy().help {
+            return Err(other(format!("Get Help is turned off on this {} by its administrator.", self.inner.noun)));
+        }
         self.cancel_pairing();
         if access == Access::Help {
             self.end_help();
@@ -417,7 +533,8 @@ impl Host {
             let mut s = self.inner.lock();
             let id = s.id();
             let expires = Instant::now() + self.inner.timing.pairing_window;
-            s.pairing = Some(PairingWindow { id, access, token, server: server.clone(), url: url.clone(), expires });
+            s.pairing =
+                Some(PairingWindow { id, access, token, server: server.clone(), url: url.clone(), expires, terminal });
             id
         };
         self.inner.accept_loop(listener, Via::Pairing(id));
@@ -552,6 +669,14 @@ impl Inner {
 
     fn emit(&self, e: Event) {
         (self.events)(e)
+    }
+
+    fn policy(&self) -> Policy {
+        *self.policy.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn revoke_days(&self, s: &State) -> u32 {
+        self.policy().auto_revoke_days(s.store.state.settings.auto_revoke_days)
     }
 
     fn end_terminal(&self, device_id: &str) {
@@ -697,7 +822,7 @@ impl Inner {
     fn sweep_expired(self: &Arc<Self>) {
         let removed = {
             let mut s = self.lock();
-            let days = s.store.state.settings.auto_revoke_days;
+            let days = self.revoke_days(&s);
             let now = now_secs();
             let in_use: Vec<String> = s.sessions.iter().map(|a| a.device_id.clone()).collect();
             let (kept, gone): (Vec<_>, Vec<_>) = std::mem::take(&mut s.store.state.devices)
@@ -799,7 +924,7 @@ impl Inner {
         let secret = crypto::random_bytes(32);
         let info = req.device.as_ref().map(DeviceInfo::checked);
         let (address, one_time) = match window.access {
-            Access::Trusted => (self.add_trusted(&device_id, &name, &secret, &key, info)?, None),
+            Access::Trusted => (self.add_trusted(&device_id, &name, &secret, &key, info, window.terminal)?, None),
             Access::Help => (self.start_help(&device_id, &name, &secret, &key)?, Some(true)),
         };
         let (host_id, port, host_name) = {
@@ -850,6 +975,7 @@ impl Inner {
         secret: &[u8],
         key: &str,
         info: Option<DeviceInfo>,
+        terminal: bool,
     ) -> io::Result<String> {
         {
             let mut s = self.lock();
@@ -862,6 +988,7 @@ impl Inner {
                 paired_at: now,
                 last_used: now,
                 info,
+                terminal,
             });
             self.save(&s);
         }
@@ -951,11 +1078,21 @@ impl Inner {
         }
         proven.store(true, Ordering::SeqCst);
         rx.set_limit(MAX_FRAME);
+        if kind == SessionKind::Terminal && !probe {
+            if !self.policy().terminal {
+                let reason = format!("Terminal is turned off on this {} by its administrator.", self.noun);
+                return Self::refuse(tx, &reason);
+            }
+            let off = access == Access::Trusted
+                && self.lock().store.state.devices.iter().any(|d| d.id == device_id && !d.terminal);
+            if off {
+                return Self::refuse(tx, &format!("Terminal is off for this device. Turn it on on the {}.", self.noun));
+            }
+        }
 
         let (host_id, key, auto_revoke_days, host_name) = {
             let s = self.lock();
-            let days = s.store.state.settings.auto_revoke_days;
-            (self.host_id(&s, access), s.store.state.signing_key(), days, self.name(&s))
+            (self.host_id(&s, access), s.store.state.signing_key(), self.revoke_days(&s), self.name(&s))
         };
         let host_proof = hello.host_nonce.as_deref().and_then(|n| host_proof::sign(&key, n, &host_id));
         let displays = match (&self.features.desktop, kind) {

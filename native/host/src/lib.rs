@@ -10,12 +10,13 @@ pub mod net;
 pub mod pixels;
 pub mod store;
 
-#[cfg(test)]
-mod fake;
+/// An in-memory network, for tests here and in the apps.
+#[cfg(any(test, feature = "fake-net"))]
+pub mod fake;
 #[cfg(test)]
 mod tests;
 
 pub use engine::{
-    Access, Desktop, Event, Features, Host, NoVideo, Out, PairingPrompt, Snapshot, Terminal, Terminals, Timing, Video,
-    VideoOut,
+    Access, Desktop, Event, Features, Host, NoVideo, Out, PairingPrompt, Policy, Snapshot, Terminal, Terminals, Timing,
+    Video, VideoOut,
 };

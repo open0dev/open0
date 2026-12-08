@@ -7,6 +7,10 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[features]
+# The in-memory network (open0_host::fake), for other crates' tests.
+fake-net = []
+
 [dependencies]
 open0-proto = { path = "../proto" }
 open0-tailcat = { path = "../tailcat" }

@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+# Open0 as a system service for one user: `sudo open0 install-service --system` puts this in
+# /etc/systemd/system/ with @BINDIR@ filled in, then `systemctl enable --now open0@USER`.
+# Same process and permissions as the user service, started by PID 1 at boot.
+[Unit]
+Description=Open0 for %i: a terminal on this computer for the Open0 apps
+Documentation=https://github.com/open0dev/open0/blob/main/docs/LINUX.md
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=%i
+ExecStart=@BINDIR@/open0d
+Restart=on-failure
+RestartSec=5
+KillMode=mixed
+TimeoutStopSec=15
+# No NoNewPrivileges or other sandboxing: the shells are the user's own, and sudo in them must
+# work as it does over ssh.
+
+[Install]
+WantedBy=multi-user.target
