@@ -940,6 +940,8 @@ public final class HostServer: @unchecked Sendable {
             }
         }
 
+        // Large frames (keyframes) go in pieces, so the device's urgent messages don't wait behind them.
+        if hello.acceptsFragments == true { channel.enableFragments() }
         let session = Session(channel: channel, info: info, hostID: snap.hostID, hostName: hostName,
                               streamConfig: snap.settings.streamConfig,
                               autoRevokeDays: via == .tailcat ? snap.settings.autoRevokeDays : nil,

@@ -17,6 +17,12 @@ struct BitrateController: Sendable {
     let floor: Int
     private(set) var current: Int
     private var calm = 0
+    /// During a call the camera's bitrate comes off the top, so the two don't fight there.
+    private(set) var callBudget = 0
+    /// The last second skipped more than `behind`: the camera yields while this is true.
+    private(set) var cutting = false
+
+    var effectiveCeiling: Int { max(floor, ceiling - callBudget) }
 
     init(ceiling: Int) {
         self.ceiling = ceiling
@@ -27,15 +33,23 @@ struct BitrateController: Sendable {
     /// One second of capture. Returns the new bitrate when it changes.
     mutating func second(encoded: Int, skipped: Int) -> Int? {
         let total = encoded + skipped
-        guard total >= Self.quietFrames else { return nil }     // a still screen proves nothing
+        guard total >= Self.quietFrames else { cutting = false; return nil }     // a still screen proves nothing
         if Double(skipped) > Double(total) * Self.behind {
             calm = 0
+            cutting = true
             return set(max(floor, current * 7 / 10))
         }
+        cutting = false
         calm = skipped == 0 ? calm + 1 : 0
-        guard calm >= Self.calmSeconds, current < ceiling else { return nil }
+        guard calm >= Self.calmSeconds, current < effectiveCeiling else { return nil }
         calm = 0
-        return set(min(ceiling, current * 23 / 20))
+        return set(min(effectiveCeiling, current * 23 / 20))
+    }
+
+    /// A call starts (the camera's bitrate) or ends (0). Returns the new bitrate when it changes.
+    mutating func setCallBudget(_ bits: Int) -> Int? {
+        callBudget = max(0, bits)
+        return current > effectiveCeiling ? set(effectiveCeiling) : nil
     }
 
     private mutating func set(_ value: Int) -> Int? {

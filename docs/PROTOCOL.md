@@ -115,6 +115,27 @@ name. The client connects to each on port 7300 to see which run Open0.
 dy>0 = fingers moved down · `key{hidUsage, down}` USB HID page 7 ·
 `text(String)` · `releaseAll`.
 
+## Fragments (0.6.6)
+
+One TCP stream carries everything, so a large message being written holds up everything behind it, call audio included.
+A side that can put pieces back together says `acceptsFragments: true` (client in `hello`, host in `authOK`; in Get Help,
+the helper in `pairRequest` and the phone in `authOK`). The other side may then send any message over 16 KiB as pieces:
+
+| Type | Payload |
+| --- | --- |
+| `fragment` 97 | `type u8 · total u32 · offset u32 · bytes` (at most 16 KiB of bytes) |
+
+- `type` and `total` are the whole message's type and payload length; `offset` says where these bytes go. Pieces of one
+  message come in order with no gaps, and a second message's pieces never start before the first is whole. Other
+  (whole) messages may come between pieces: that is the point, so urgent ones (`ping`, call signalling, call audio) wait for one
+  piece at most. Messages whose order matters against the ones before them (`input` after `clipboard`, for example)
+  are never sent between the pieces of an earlier message.
+- The receiver ends the connection on a piece out of order, a different `type` or `total` mid-message, bytes past
+  `total`, a `fragment` inside a fragment, or a `total` over its frame limit (64 KiB before the peer is known, 16 MiB
+  after). The whole message is then handled as if it came in one frame; an unknown `type` is skipped.
+- A sender that starts a message finishes it, so an encoded video frame is never half sent or dropped.
+- Without `acceptsFragments` from the other side, nothing is split: older hosts and clients see no change.
+
 ## Help sessions (an iPhone shows its screen)
 
 Separate from pairing, always over a throwaway Tailcat server on the phone. The link
