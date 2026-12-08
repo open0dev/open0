@@ -165,14 +165,15 @@ broken voice is not.
 - **The screen's ceiling drops a little.** During a call the screen's bitrate ceiling goes down by the camera's budget,
   so the two don't fight at the top.
 - **Audio jumps the queue.** Today the writer sends in order, so a voice packet waits behind a whole screen keyframe
-  (hundreds of KB, close to a second on a slow link). The writer gets two lanes: control messages, pings and call audio
-  first, everything else after. A frame already being written finishes; the next one comes from the urgent lane if it
+  (hundreds of KB, close to a second on a slow link). The writer gets two lanes: pings, call signalling and call audio
+  first, everything else after. Input stays in the normal lane: Command-V must never pass the clipboard sent before it. A frame already being written finishes; the next one comes from the urgent lane if it
   has anything. Pings in the urgent lane also make the latency readout honest.
 - **Big frames go in pieces.** The spike showed the lanes don't help with the keyframe already being written (about a
   second at 2 Mbit/s). When the other side says `acceptsFragments`, a frame over 16 KB is written as `fragment` pieces
   and urgent messages go between them: voice waits about 30 ms instead of 900 (`docs/SPIKE.md`). A frame once started
   is always finished, so no encoded frame is ever dropped. During a call the screen's encoder also caps any quarter
-  second at 96 KB, so a keyframe stays small and the picture sharpens over the next frames.
+  second at 96 KB (or 1.5x the quarter second's average on a faster link, so the average bitrate isn't lowered), so a
+  keyframe stays small and the picture sharpens over the next frames.
 - **Late audio isn't sent.** Like `sendSound`: at most about 6 packets (120 ms) waiting; older ones are dropped, and the
   receiver's jitter buffer (40 to 120 ms, adaptive) covers the gaps.
 - **Terminal sessions** carry no screen video, so the call gets the whole link, but terminal output (`TerminalShell`

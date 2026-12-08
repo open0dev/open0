@@ -227,8 +227,10 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         codec = chosen
     }
 
-    /// During a call, no more than this many bytes in any quarter second, so a keyframe stays small: a sharp
-    /// picture comes back over the next frames instead of arriving all at once ahead of the voice.
+    /// During a call, no more than this many bytes in any quarter second (or 1.5x the quarter second's average, if
+    /// that is more), so a keyframe stays small on a slow link: a sharp picture comes back over the next frames
+    /// instead of arriving all at once ahead of the voice. Scaling with the bitrate keeps it from lowering the
+    /// average on a fast link, which `BitrateController` wouldn't know about.
     static let callKeyframeCap = 96 * 1024
     /// Queue-confined. Set while a call is live.
     private var keyframeCap: Int?
@@ -237,14 +239,22 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     static func rateLimits(bitrate: Int, keyframeCap: Int?) -> [NSNumber] {
         // Cap bursts at ~1.5x the average over one second, and during a call also over a quarter second.
         var limits = [NSNumber(value: Int(Double(bitrate) * 1.5 / 8)), NSNumber(value: 1)]
-        if let keyframeCap { limits += [NSNumber(value: keyframeCap), NSNumber(value: 0.25)] }
+        if let keyframeCap { limits += [NSNumber(value: max(keyframeCap, Int(Double(bitrate) * 1.5 / 8 / 4))), NSNumber(value: 0.25)] }
         return limits
     }
 
-    private static func setRate(_ s: VTCompressionSession, _ bitrate: Int, keyframeCap: Int?) {
+    @discardableResult
+    static func setRate(_ s: VTCompressionSession, _ bitrate: Int, keyframeCap: Int?) -> OSStatus {
         VTSessionSetProperty(s, key: kVTCompressionPropertyKey_AverageBitRate, value: NSNumber(value: bitrate))
-        VTSessionSetProperty(s, key: kVTCompressionPropertyKey_DataRateLimits,
-                             value: rateLimits(bitrate: bitrate, keyframeCap: keyframeCap) as CFArray)
+        let st = VTSessionSetProperty(s, key: kVTCompressionPropertyKey_DataRateLimits,
+                                      value: rateLimits(bitrate: bitrate, keyframeCap: keyframeCap) as CFArray)
+        if st != noErr, keyframeCap != nil {
+            // An encoder that takes only one pair keeps the one-second cap.
+            hostLog("   (two data rate limits not supported: \(st))")
+            return VTSessionSetProperty(s, key: kVTCompressionPropertyKey_DataRateLimits,
+                                        value: rateLimits(bitrate: bitrate, keyframeCap: nil) as CFArray)
+        }
+        return st
     }
 
     /// A call started or ended: cap the size of keyframes while it's live (on the encoder's queue).

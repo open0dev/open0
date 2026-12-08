@@ -149,7 +149,7 @@ public final class OnceFlag: @unchecked Sendable {
 ///
 /// * Sends are queued and written by one writer task, so callers on any thread
 ///   can send without overlapping writes (TailcatKit forbids overlapping sends).
-/// * The writer has two lanes. Pings, input, call signalling and call audio go in the urgent lane and are written
+/// * The writer has two lanes. Pings, call signalling and call audio go in the urgent lane and are written
 ///   before anything waiting in the normal lane, so a voice packet doesn't wait behind a screen keyframe. A frame
 ///   already being written always finishes; order is kept within each lane (`MessageType.isUrgent`).
 /// * Video frames are sent as "droppable": if the network falls behind, new
@@ -186,6 +186,15 @@ public final class MessageChannel: @unchecked Sendable {
             head += 1
             if head > 64, head * 2 > items.count { items.removeFirst(head); head = 0 }
             return item
+        }
+        /// Removes every waiting item that matches, returning them.
+        mutating func removeAll(where match: (Outgoing) -> Bool) -> [Outgoing] {
+            let waiting = items[head...]
+            let gone = waiting.filter(match)
+            guard !gone.isEmpty else { return [] }
+            items = waiting.filter { !match($0) }
+            head = 0
+            return gone
         }
         /// Removes the oldest item of `kind`, returning it.
         mutating func removeOldest(_ kind: Kind) -> Outgoing? {
@@ -252,8 +261,10 @@ public final class MessageChannel: @unchecked Sendable {
         }
     }
 
-    /// Call from the reader, between frames.
-    public func allowLargeFrames() { decoder.limit = Wire.maxFrameLength }
+    /// Lets the peer send frames up to `Wire.maxFrameLength`. Safe from any thread: the reader applies it before
+    /// its next frame.
+    public func allowLargeFrames() { lock.withLock { largeFramesAllowed = true } }
+    private var largeFramesAllowed = false
 
     /// Answers a ping, unless it is suspiciously large.
     public func pong(_ ping: Frame) {
@@ -290,6 +301,24 @@ public final class MessageChannel: @unchecked Sendable {
         case .sound: pendingSound -= 1
         case .callAudio: pendingCallAudioCount -= 1
         case .callVideo: pendingCallVideoCount -= 1
+        }
+        lock.unlock()
+    }
+
+    /// A call ended: call media still waiting in either lane belongs to it and is dropped, so none of it can reach
+    /// the next call. A frame already being written finishes (the peer drops it: no call is live).
+    public func dropQueuedCallMedia() {
+        let media: Set<UInt8> = [MessageType.callVideoFormat, .callVideoFrame, .callKeyframe, .callAudioFormat, .callAudioPacket]
+            .reduce(into: []) { $0.insert($1.rawValue) }
+        lock.lock()
+        for item in urgent.removeAll(where: { $0.data.count > 4 && media.contains($0.data[$0.data.startIndex + 4]) })
+            + normal.removeAll(where: { $0.data.count > 4 && media.contains($0.data[$0.data.startIndex + 4]) }) {
+            queuedBytes -= item.data.count
+            switch item.kind {
+            case .callAudio: pendingCallAudioCount -= 1
+            case .callVideo: pendingCallVideoCount -= 1
+            default: break
+            }
         }
         lock.unlock()
     }
@@ -398,6 +427,7 @@ public final class MessageChannel: @unchecked Sendable {
     /// Reads the next frame. Throws `WireError.closed` at EOF.
     public func nextFrame() async throws -> Frame {
         while true {
+            if lock.withLock({ largeFramesAllowed }) { decoder.limit = Wire.maxFrameLength }
             if let frame = try decoder.next() {
                 guard frame.type == .fragment else { return frame }
                 if let whole = try assembler.add(frame.payload, limit: decoder.limit) { return whole }

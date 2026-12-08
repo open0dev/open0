@@ -81,10 +81,12 @@ public enum MessageType: UInt8, Sendable {
 
 extension MessageType {
     /// Written before anything waiting in the normal lane (see `MessageChannel`). Only small messages whose order
-    /// against bulk data doesn't matter: a terminal's exit, for example, must not pass the output before it.
+    /// against everything else doesn't matter: a terminal's exit must not pass the output before it, and input must
+    /// not pass the clipboard, display choice, unlock or file chunks sent before it (Command-V after a paste), so
+    /// input, keyframe requests and quality stay in the normal lane.
     public var isUrgent: Bool {
         switch self {
-        case .ping, .pong, .input, .requestKeyframe, .quality,
+        case .ping, .pong,
              .callInvite, .callAnswer, .callEnd, .callState, .callKeyframe, .callAudioFormat, .callAudioPacket:
             return true
         default:

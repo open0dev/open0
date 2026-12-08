@@ -127,8 +127,9 @@ the helper in `pairRequest` and the phone in `authOK`). The other side may then 
 
 - `type` and `total` are the whole message's type and payload length; `offset` says where these bytes go. Pieces of one
   message come in order with no gaps, and a second message's pieces never start before the first is whole. Other
-  (whole) messages may come between pieces: that is the point, so urgent ones (`ping`, `input`, call audio) wait for one
-  piece at most.
+  (whole) messages may come between pieces: that is the point, so urgent ones (`ping`, call signalling, call audio) wait for one
+  piece at most. Messages whose order matters against the ones before them (`input` after `clipboard`, for example)
+  are never sent between the pieces of an earlier message.
 - The receiver ends the connection on a piece out of order, a different `type` or `total` mid-message, bytes past
   `total`, a `fragment` inside a fragment, or a `total` over its frame limit (64 KiB before the peer is known, 16 MiB
   after). The whole message is then handled as if it came in one frame; an unknown `type` is skipped.

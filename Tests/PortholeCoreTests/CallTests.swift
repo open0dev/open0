@@ -124,6 +124,22 @@ final class CallMachineTests: XCTestCase {
         XCTAssertEqual(m.received(second), .reply(CallAnswer(id: second.id, accept: false, reason: .busy)))
     }
 
+    func testCrossedInvitesRingOnce() {
+        var a = CallMachine(), b = CallMachine()
+        let fromA = a.invite(video: true)!, fromB = b.invite(video: false)!
+        let aWins = fromA.id.lexicographicallyPrecedes(fromB.id)
+        let effectAtA = a.received(fromB), effectAtB = b.received(fromA)
+        XCTAssertEqual(effectAtA, aWins ? .none : .ring)
+        XCTAssertEqual(effectAtB, aWins ? .ring : .none)
+        var (winner, loser) = aWins ? (a, b) : (b, a)
+        let winnerInvite = aWins ? fromA : fromB
+        guard case .ringing(let id, _, _, _) = loser.phase else { return XCTFail("\(loser.phase)") }
+        XCTAssertEqual(id, winnerInvite.id)
+        let answer = loser.answer(accept: true)!
+        XCTAssertEqual(winner.received(answer), .start)
+        XCTAssertTrue(winner.isLive && loser.isLive)
+    }
+
     func testUnansweredInviteTimesOut() {
         var m = CallMachine()
         let t0 = Date()
@@ -217,6 +233,46 @@ final class TwoLaneChannelTests: XCTestCase {
         s.release()
         await waitUntil { s.types.count == 7 }
         XCTAssertEqual(s.types.count, 7)
+    }
+
+    /// Messages that existed before the urgent lane keep their order: Command-V never passes the clipboard sent
+    /// before it (even in fragments), and input never passes a display choice, an unlock or file chunks.
+    func testExistingMessagesKeepTheirOrderAcrossLanes() async {
+        for before in [MessageType.clipboard, .selectDisplay, .unlock, .fileData, .audio, .terminalData] {
+            for after in [MessageType.input, .requestKeyframe, .quality] {
+                XCTAssertEqual(before.isUrgent, after.isUrgent, "\(after) must not pass \(before)")
+            }
+        }
+        let s = SlowStream(holdFirst: true)
+        let ch = MessageChannel(s)
+        ch.enableFragments()
+        ch.send(.ping)
+        await waitUntil { s.started }
+        ch.send(.clipboard, Data(count: 40_000))        // a picture: three pieces
+        ch.send(.input, Data("{}".utf8))
+        ch.send(.requestKeyframe)
+        s.release()
+        await waitUntil { s.types.count == 6 }
+        XCTAssertEqual(s.types, [16, 97, 97, 97, 48, 34].map(UInt8.init))
+    }
+
+    /// Media of an ended call still waiting is dropped, so none of it reaches the next call. The rest stays.
+    func testEndingACallDropsItsQueuedMedia() async {
+        let s = SlowStream(holdFirst: true)
+        let ch = MessageChannel(s)
+        ch.send(.ping)
+        await waitUntil { s.started }
+        ch.send(.callVideoFormat, Data([1]))
+        ch.sendCallVideo(Data(count: 10))
+        ch.send(.terminalData, Data([2]))
+        ch.sendCallAudio(Data([3]))
+        ch.dropQueuedCallMedia()
+        XCTAssertEqual(ch.pendingCallVideo, 0)
+        ch.send(.callEnd, Data("{}".utf8))
+        s.release()
+        await waitUntil { s.types.count == 3 }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(s.types, [16, 90, 64].map(UInt8.init))
     }
 
     func testCloseFlushesBothLanes() async {
@@ -316,6 +372,19 @@ final class CallLinkTests: XCTestCase {
         let (a, _, _, _, readers) = pair(acceptsB: false)
         defer { readers.forEach { $0.cancel() } }
         XCTAssertFalse(a.invite(video: true))
+    }
+
+    /// A side that didn't say `acceptsCalls` can't ring us either: its call frames are read and ignored.
+    func testCallFramesFromASideThatCantTakeCallsAreIgnored() throws {
+        let (s1, _) = PipeStream.pair()
+        let link = CallLink(channel: MessageChannel(s1), peerAccepts: false)
+        let events = Events()
+        link.onEvent = { events.add($0) }
+        let invite = try JSONEncoder().encode(CallInvite(video: true))
+        XCTAssertTrue(link.handle(Frame(type: .callInvite, payload: invite)))
+        XCTAssertTrue(events.all.isEmpty)
+        XCTAssertEqual(link.phase, .idle)
+        XCTAssertFalse(link.handle(Frame(type: .ping, payload: Data())))
     }
 
     func testDeclineAndBusy() async {

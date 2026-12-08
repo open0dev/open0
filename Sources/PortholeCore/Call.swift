@@ -105,6 +105,8 @@ public struct CallAudioFormat: Sendable, Equatable {
 /// The rules of one session's call, the same on every side. Pure: the apps keep it and act on what it returns.
 ///
 /// * One call per session; a second invite while one is open gets `busy`.
+/// * Both sides inviting at once: the invite with the lower id wins. The side whose invite lost drops it and rings
+///   for the other one; the winner ignores the losing invite, so neither side is left busy.
 /// * Media is accepted only while `isLive` (between an accepting answer and the end).
 /// * An invite not answered in `ringTimeout` counts as declined (`timeout`).
 public struct CallMachine: Sendable, Equatable {
@@ -159,6 +161,12 @@ public struct CallMachine: Sendable, Equatable {
         guard invite.isValid else { return .none }
         guard case .idle = phase else {
             if id == invite.id { return .none }
+            if case .calling(let ours, _, _) = phase {
+                // Both invited at once. Ours wins: the other side rings for it. Theirs wins: we ring for it.
+                if ours.lexicographicallyPrecedes(invite.id) { return .none }
+                phase = .ringing(id: invite.id, video: invite.video, premium: invite.premium == true, since: now)
+                return .ring
+            }
             return .reply(CallAnswer(id: invite.id, accept: false, reason: .busy))
         }
         phase = .ringing(id: invite.id, video: invite.video, premium: invite.premium == true, since: now)
@@ -176,7 +184,7 @@ public struct CallMachine: Sendable, Equatable {
         return CallAnswer(id: id, accept: false, reason: reason ?? .declined)
     }
 
-    /// They answer our invite.
+    /// They answer our invite. (After crossed invites, a `busy` for the losing one finds us ringing and is ignored.)
     public mutating func received(_ answer: CallAnswer, now: Date = Date()) -> Effect {
         guard case .calling(let id, let video, _) = phase, answer.id == id else { return .none }
         if answer.accept {

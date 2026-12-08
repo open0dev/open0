@@ -91,6 +91,7 @@ public final class CallLink: @unchecked Sendable {
         }
         stopTimer()
         guard let e else { return }
+        channel.dropQueuedCallMedia()
         channel.send(.callEnd, json: e)
         onEvent?(.ended(reason, byPeer: false, seconds: seconds))
     }
@@ -123,6 +124,9 @@ public final class CallLink: @unchecked Sendable {
     /// Hands a call frame (types 88–96) to the link. Returns false for any other type.
     @discardableResult
     public func handle(_ frame: Frame) -> Bool {
+        let callTypes: ClosedRange<UInt8> = MessageType.callInvite.rawValue...MessageType.callAudioPacket.rawValue
+        // A side that didn't say `acceptsCalls` can't start one either; its call frames are read and ignored.
+        if !peerAccepts { return callTypes.contains(frame.type.rawValue) }
         switch frame.type {
         case .callInvite:
             guard let invite = try? frame.decodeJSON(CallInvite.self) else { return true }
@@ -142,7 +146,7 @@ public final class CallLink: @unchecked Sendable {
                 if case .none = e {} else { liveSince = nil }
                 return (e, s)
             }
-            if case .stop(let r) = effect { stopTimer(); onEvent?(.ended(r, byPeer: true, seconds: seconds)) }
+            if case .stop(let r) = effect { stopTimer(); channel.dropQueuedCallMedia(); onEvent?(.ended(r, byPeer: true, seconds: seconds)) }
             if case .declined = effect { stopTimer(); onEvent?(.declined(nil)) }
         case .callState:
             guard isLive, let s = try? frame.decodeJSON(CallState.self), s.id == callID else { return true }
@@ -176,6 +180,7 @@ public final class CallLink: @unchecked Sendable {
             onEvent?(.started(sendVideo: send, peerVideo: peer))
         case .stop(let r):
             stopTimer()
+            channel.dropQueuedCallMedia()
             onEvent?(.ended(r, byPeer: true, seconds: 0))
         case .declined(let r):
             stopTimer()
