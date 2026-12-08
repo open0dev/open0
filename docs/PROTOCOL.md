@@ -37,10 +37,10 @@ Links: `porthole://pair?v=1&name=…&port=…&tc=<pairing tailcat addr>&t=<token
 ## Session handshake
 
 ```
-client → host   hello     {protocolVersion, deviceID?, deviceName, probe?, kind?, findMacs?, device?, hostNonce?, installID?, canWait?}
+client → host   hello     {protocolVersion, deviceID?, deviceName, probe?, kind?, findMacs?, device?, hostNonce?, installID?, canWait?, acceptsCalls?, acceptsFragments?}
 
 over Tailscale (ACL already passed; host runs `tailscale whois`):
-host   → client authOK    {hostID, hostName, via, peerDescription, displays, autoRevokeDays? (Tailcat only), acceptsPush?, device?, hostKey?, hostProof?}
+host   → client authOK    {hostID, hostName, via, peerDescription, displays, autoRevokeDays? (Tailcat only), acceptsPush?, device?, hostKey?, hostProof?, acceptsCalls?, acceptsFragments?}
 
 over Tailcat:
 host   → client challenge {protocolVersion, hostName, nonce(32)}
@@ -154,6 +154,41 @@ phone  → helper videoLayout {turns, x, y, width, height}, videoFormat, videoFr
 clockwise make it upright. It is sent again when the phone turns or folds.
 
 The helper may send only `ping` and `requestKeyframe`; anything else ends the session. 60 minutes at most. Nothing is stored.
+
+**Calls in Get Help (0.6.6).** A helper that takes calls adds `acceptsCalls: true` to `pairRequest`; a phone that also does
+answers `authOK {minutes, acceptsCalls: true}`. Only then, and only after Allow, may either side send the call messages
+below as well. A phone or helper that doesn't say it gets no calls. Calls in Get Help are always answered with a tap.
+
+## Calls (0.6.6)
+
+A video or voice call rides on a screen or terminal session (see docs/VIDEO-CALL.md). The client says `acceptsCalls: true`
+in `hello` (not for `probe` or `approve`); the host says it in `authOK`. Only the Mac app says it, never the CLI. Either side
+may invite once both said it. JSON unless shown otherwise; `id` is the call's 16 random bytes.
+
+| Type | Dir | Payload |
+| --- | --- | --- |
+| `callInvite` 88 | both | `{id, video, premium?}`. `premium` only from an iPhone or iPad that has it; the Mac reads it for auto-answer |
+| `callAnswer` 89 | both | `{id, accept, video?, reason?: declined\|busy\|timeout\|noPermission\|unavailable}`. `video`: the answerer sends its camera |
+| `callEnd` 90 | both | `{id, reason?: hungUp\|sessionEnded\|failed}`. Also cancels an invite |
+| `callState` 91 | both | `{id, mic, camera, cameraPaused?: background\|slowConnection}` on any change |
+| `callVideoFormat` 92 | both | as `videoFormat`, codec 2 (H.264 Constrained Baseline) |
+| `callVideoFrame` 93 | both | as `videoFrame` |
+| `callKeyframe` 94 | both | empty: send a keyframe |
+| `callAudioFormat` 95 | both | `codec u8 (1 AAC-ELD, 2 Opus) · sampleRate u32 · channels u8 · framesPerPacket u16 · cookie` (Opus: no cookie) |
+| `callAudioPacket` 96 | both | one packet, at most 4 KiB. May be dropped |
+
+Rules:
+
+- One call per session. An invite while one is open is answered `busy`. Nobody answering for 30 seconds is `timeout`; the
+  inviter gives up after 35. A locked Mac answers `unavailable` and never rings.
+- Media flows only while the call is live; anything that arrives otherwise is ignored. Ending the session ends the call.
+- **Two lanes.** The writer sends `ping`, `pong`, `input`, `requestKeyframe`, `quality`, the call control messages and call
+  audio before anything else queued, keeping order within each lane. A frame already being written still finishes first,
+  so with a peer that says `acceptsFragments` large frames go in 16 KiB pieces (see Fragments) and voice waits for one
+  piece at most; during a call the host also keeps screen keyframes small (docs/SPIKE.md).
+- Encoded call video is never dropped, like screen video: the sender skips encoding instead. Queued call audio is dropped
+  oldest first after 6 packets. The camera steps down (half frame rate, half bitrate, paused) while the screen's bitrate
+  is being cut, and back up after 3 calm seconds.
 
 ## Planned for v2
 

@@ -266,6 +266,25 @@ why a menu bar app uses the camera: the review note says "video calls inside a r
 answers, never recorded". No other sandbox limits apply: calls need no Accessibility, no tailscale CLI and no terminal, so
 both builds behave the same. Floating windows and leaving a window out of our own capture work in the sandbox.
 
+## App Store (for 0.6.6)
+
+Nothing here is submitted by the code; whoever uploads 0.6.6 uses it.
+
+- **Privacy labels** (both apps): no change to what is collected. Camera and microphone data, and audio and video in
+  calls, are **not collected**: they go only between the two ends of a session, encrypted, and never reach Open0's
+  developers. So no new data type in App Store Connect; the privacy policy (PRIVACY.md) says it in words.
+- **Review note, iPhone and iPad:** "Open0 can make video and voice calls inside a remote session, between this device and
+  the user's own Mac, or with the person helping them in Get Help. The camera and microphone are used only during a call
+  the user starts or answers. Calls go directly between the two devices, encrypted; they are never recorded and never
+  reach our servers. Answering automatically is an optional Premium setting, off by default, per computer. To try it,
+  open the demo Mac and tap the phone button."
+- **Review note, Mac:** "The menu bar app can take a video or voice call from the user's own iPhone, iPad or Mac while
+  that device is connected, so the two people can talk while one helps on the other's screen. A call starts only after the
+  person at the Mac answers (a notification and the in-use bar ask). A per-device auto-answer setting is off by default
+  and works only while someone is using the unlocked Mac. The call window is always visible and the system's camera
+  indicator always shows. Calls are never recorded and never reach our servers."
+- `PrivacyInfo.xcprivacy`: no change; the camera and microphone aren't required-reason APIs.
+
 ## Effort and milestones
 
 0. **Spike (3 to 4 days).** Camera → `FrameEncoder` (H.264) → channel → `VideoRenderer` between two Macs and an iPhone
