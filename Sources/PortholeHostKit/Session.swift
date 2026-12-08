@@ -11,6 +11,8 @@ public struct SessionInfo: Identifiable, Equatable, Sendable {
     public var via: ConnectionMode
     public var deviceID: String?         // Tailcat-paired device, if any
     public var tailnetKey: String?       // device allowed over Tailscale, if any
+    /// The Tailscale login whois reported for this connection (lowercased). Nil where whois can't run.
+    public var tailnetLogin: String?
     public var kind: SessionKind = .screen
     public var startedAt = Date()
     /// What the device said it is. Only for show.

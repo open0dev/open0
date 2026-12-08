@@ -358,7 +358,6 @@ final class HostsModel: ObservableObject {
 
     func remove(_ host: PairedHost) {
         drop(host)
-        AutoAnswerStore.forget(host.id)
         save()
         guard syncOn, host.oneTime != true else { return }
         var forgotten = UserDefaults.standard.dictionary(forKey: Self.forgottenKey) as? [String: Date] ?? [:]
@@ -369,6 +368,7 @@ final class HostsModel: ObservableObject {
 
     private func drop(_ host: PairedHost) {
         UnlockStore.remove(host.id)
+        AutoAnswerStore.forget(host.id)
         ConnectionHistory.forget(hostID: host.id)
         #if os(iOS)
         AccessReminder.cancel(hostID: host.id)

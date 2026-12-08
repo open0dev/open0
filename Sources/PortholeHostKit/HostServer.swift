@@ -173,7 +173,8 @@ public final class HostServer: @unchecked Sendable {
             return (d.autoAnswer == true, d.autoAnswerCamera == true, true)
         }
         if let key = info.tailnetKey, let d = state.tailnetDevices.first(where: { $0.id == key }) {
-            return (d.autoAnswer == true, d.autoAnswerCamera == true, d.canAutoAnswer)
+            // The install ID is only what the device says; the login whois sees is what proves it.
+            return (d.autoAnswer == true, d.autoAnswerCamera == true, d.autoAnswers(whoisLogin: info.tailnetLogin))
         }
         return (false, false, false)
     }
@@ -951,6 +952,7 @@ public final class HostServer: @unchecked Sendable {
             }
             info = SessionInfo(peerName: name, via: .tailscale, deviceID: nil)
             info.tailnetKey = key
+            info.tailnetLogin = login
             terminalAllowed = snap.settings.tailnetTerminal
             if let ip = peerIP, let login = peer?.loginName { shellKey = "tailnet:\(login.lowercased()):\(ip)" }
 

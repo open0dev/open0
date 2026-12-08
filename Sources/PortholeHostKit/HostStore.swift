@@ -97,8 +97,15 @@ public struct TailnetDevice: Codable, Identifiable, Hashable, Sendable {
     public var autoAnswerCamera: Bool?
 
     public var lastActivity: Date { lastUsed ?? allowedAt }
-    /// Auto-answer needs to know which device is calling: never for one known only by its name.
-    public var canAutoAnswer: Bool { InstallID.isValid(id) }
+    /// Auto-answer needs to know which device is calling: a real install ID and the Tailscale login whois saw when it
+    /// was allowed. Never for one known only by its name, or where whois can't run (the App Store build): an install
+    /// ID alone is only what the device says about itself.
+    public var canAutoAnswer: Bool { InstallID.isValid(id) && login != nil }
+    /// This connection is that device for auto-answer: whois sees the same login now as when it was allowed.
+    public func autoAnswers(whoisLogin: String?) -> Bool {
+        guard canAutoAnswer, let login, let whoisLogin else { return false }
+        return login.caseInsensitiveCompare(whoisLogin) == .orderedSame
+    }
     /// Whether "Ask on this device" can be offered: a real install ID, and the Mac's own Tailscale user.
     public func canAsk(ownerLogin: String?) -> Bool {
         guard InstallID.isValid(id), let login, let ownerLogin else { return false }

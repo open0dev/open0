@@ -87,4 +87,19 @@ final class CallHostTests: XCTestCase {
         XCTAssertNil(named.autoAnswer)
         XCTAssertFalse(named.canAutoAnswer)
     }
+
+    /// An install ID is only what the device says about itself: auto-answer also needs the login whois saw when it
+    /// was allowed, and the same login on this connection.
+    func testATailnetDeviceNeedsItsWhoisLogin() {
+        let id = InstallID.from(publicKey: "sample key")
+        var device = TailnetDevice(id: id, name: "Sample iPhone", login: nil, allowedAt: Date())
+        XCTAssertFalse(device.canAutoAnswer, "no whois (App Store build): never")
+        XCTAssertFalse(device.autoAnswers(whoisLogin: nil))
+        XCTAssertFalse(device.autoAnswers(whoisLogin: "them@example.com"))
+        device.login = "you@example.com"
+        XCTAssertTrue(device.canAutoAnswer)
+        XCTAssertTrue(device.autoAnswers(whoisLogin: "You@example.com"))
+        XCTAssertFalse(device.autoAnswers(whoisLogin: "them@example.com"), "another tailnet user with the same ID")
+        XCTAssertFalse(device.autoAnswers(whoisLogin: nil), "this connection's whois failed")
+    }
 }
