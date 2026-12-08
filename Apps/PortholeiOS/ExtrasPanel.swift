@@ -10,12 +10,20 @@ struct ExtrasPanel: View {
     @ObservedObject var extras: SessionExtras
     let pickFile: () -> Void
     let pickPhoto: () -> Void
+    /// Set without Premium: the clipboard and files are offered, and open the paywall.
+    var showPremium: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if extras.hasClipboard {
+                if extras.hasClipboard, let showPremium {
+                    Text("Clipboard and Files").font(.headline).accessibilityAddTraits(.isHeader)
+                    Button { dismiss(); showPremium() } label: { Label("Get Premium", systemImage: "lock.fill") }
+                        .buttonStyle(.bordered)
+                    Text("Copy, paste and sending files are part of Premium.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if extras.hasClipboard {
                     Text("Clipboard").font(.headline).accessibilityAddTraits(.isHeader)
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { copyButton; pasteButton }
@@ -258,6 +266,7 @@ struct ExtrasButton: View {
     @ObservedObject var extras: SessionExtras
     @Binding var pickingFile: Bool
     @Binding var pickingPhoto: Bool
+    var showPremium: (() -> Void)? = nil
     let done: () -> Void
     @State private var open = false
 
@@ -273,7 +282,8 @@ struct ExtrasButton: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Clipboard, files, sound and displays")
             .popover(isPresented: $open) {
-                ExtrasPanel(extras: extras, pickFile: { later { pickingFile = true } }, pickPhoto: { later { pickingPhoto = true } })
+                ExtrasPanel(extras: extras, pickFile: { later { pickingFile = true } }, pickPhoto: { later { pickingPhoto = true } },
+                            showPremium: showPremium.map { show in { later(show) } })
             }
             .onChange(of: open) { _, on in if !on { done() } }
         }

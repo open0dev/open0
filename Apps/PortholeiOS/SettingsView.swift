@@ -14,6 +14,7 @@ struct SettingsView: View {
     @ObservedObject private var push = PushModel.shared
     @AppStorage(AppStyle.key) private var style = AppStyle.standard
     @State private var showPaywall = false
+    @State private var paywallReason: PaywallReason?
     @State private var path: [SettingsPage] = Self.startPath
     @Environment(\.dismiss) private var dismiss
 
@@ -42,7 +43,15 @@ struct SettingsView: View {
                 }
                 Section {
                     link(.siri, "Siri, Widgets & Lock Screen", "square.grid.2x2.fill", .blue)
-                    if SyncStore.shared != nil {
+                    // Turning sync on needs Premium. Once on, it stays on (and can be turned off) without it.
+                    if SyncStore.shared != nil, !premium.unlocked, !hosts.syncOn {
+                        Button { paywallReason = .sync; showPaywall = true } label: {
+                            SettingsLabel(title: "iCloud", symbol: "icloud.fill", color: Color(red: 0.25, green: 0.56, blue: 0.95),
+                                          value: String(localized: "Premium"))
+                        }
+                        .foregroundStyle(.primary)
+                        .accessibilityHint("Needs Open0 Premium.")
+                    } else if SyncStore.shared != nil {
                         link(.iCloud, "iCloud", "icloud.fill", Color(red: 0.25, green: 0.56, blue: 0.95),
                              value: hosts.syncOn ? String(localized: "On") : String(localized: "Off"))
                     }
@@ -68,7 +77,7 @@ struct SettingsView: View {
                 }
                 .navigationTitle(page.title)
             }
-            .sheet(isPresented: $showPaywall) { PaywallView() }
+            .sheet(isPresented: $showPaywall, onDismiss: { paywallReason = nil }) { PaywallView(reason: paywallReason) }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }

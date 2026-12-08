@@ -109,7 +109,7 @@ To restrict access in your tailnet policy, add a grant like this (the Mac app ge
 | --- | --- | --- | --- |
 | **Open0 for Mac**: menu bar app, needed on every Mac you want to reach | Free | Apache-2.0 | `Apps/PortholeMac` + `Sources/PortholeHostKit` |
 | `open0-host`: headless CLI with the same engine | Free | Apache-2.0 | `Sources/PortholeHost` |
-| **Open0 for iPhone & iPad** | Free to get help. Everything else is Premium: yearly with 7 days free, or a one-time purchase. It funds the project | Apache-2.0 (build it yourself if you like) | `Apps/PortholeiOS` |
+| **Open0 for iPhone & iPad** | Free to get help and to share one computer's screen. More computers, the terminal, clipboard, files, widgets and Apple Watch are Premium: yearly with 7 days free, or a one-time purchase. It funds the project | Apache-2.0 (build it yourself if you like) | `Apps/PortholeiOS` |
 | Protocol + core library | Free | Apache-2.0 | `Sources/PortholeCore`, `docs/PROTOCOL.md` |
 
 ## Install
@@ -143,7 +143,7 @@ Switching versions? Quit and delete the old one first, and allow the permissions
 different apps. Paired (Tailcat) devices must pair again. Macs added
 by name over Tailscale keep working; open the screen once and the Terminal option updates.
 
-On **iPhone or iPad**, get it from the [App Store](https://apps.apple.com/app/id6841967633): Get Help is free, and connecting to Macs needs Premium. Built from source, it has everything.
+On **iPhone or iPad**, get it from the [App Store](https://apps.apple.com/app/id6841967633): Get Help and one computer's screen are free; more computers and the rest need Premium. Built from source, it has everything.
 
 ## Use it
 

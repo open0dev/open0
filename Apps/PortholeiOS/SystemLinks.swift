@@ -28,7 +28,8 @@ enum SystemLinks {
 
     static func update(_ hosts: [PairedHost]) {
         WatchBridge.shared.update(hosts)
-        let macs = on ? hosts.filter { !$0.needsPairing }.map { ListedMac(id: $0.id, name: $0.name, terminal: $0.noTerminal != true, last: $0.lastConnected, symbol: $0.device?.symbol) } : []
+        // Widgets, controls, Siri and Spotlight share this list, and need Premium.
+        let macs = on && Premium.shared.keepsExtras ? hosts.filter { !$0.needsPairing }.map { ListedMac(id: $0.id, name: $0.name, terminal: $0.noTerminal != true, last: $0.lastConnected, symbol: $0.device?.symbol) } : []
         let names = MacList.read().map { [$0.id, $0.name] }
         guard MacList.write(macs) else { return }
         WidgetCenter.shared.reloadAllTimelines()
@@ -65,7 +66,7 @@ final class SessionActivity {
     }
 
     func connected(_ host: PairedHost, kind: SessionKind, keepsRunning: Bool) {
-        guard Self.on, host.id != DemoMac.id, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        guard Self.on, host.id != DemoMac.id, Premium.shared.unlocked, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         self.keepsRunning = keepsRunning
         if activity != nil { return show(.connected) }
         since = Date()

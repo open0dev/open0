@@ -14,8 +14,9 @@ A TERMINAL TOO
 • Open a shell on your Mac when you allow it, device by device
 • Needs the free Open0 for Mac download from open0.dev on that Mac
 
-GET HELP FOR FREE
-• Show your screen to someone helping you. They can look, but not touch.
+FREE TO START
+• Add one computer and share its screen, with keyboard and pointer, for as long as you like
+• Get Help: show your screen to someone helping you. They can look, but not touch.
 
 PRIVATE
 • No Open0 account, ads or cross-app tracking
@@ -24,7 +25,7 @@ PRIVATE
 • Your Mac shows when someone is connected and can disconnect them
 
 OPEN0 PREMIUM
-Get Help is free. Adding and connecting to Macs needs Premium: a yearly subscription with 7 days free for new subscribers, or a one-time purchase that lasts for life. Payment is charged to your Apple Account. The subscription renews each year unless you cancel at least 24 hours before the period ends. Manage or cancel it in your App Store account settings.
+Get Help and one computer's screen are free. Premium adds as many computers as you like, the terminal, copy and paste, sending files, groups, widgets, the Lock Screen, Apple Watch and iCloud sync: a yearly subscription with 7 days free for new subscribers, or a one-time purchase that lasts for life. Payment is charged to your Apple Account. The subscription renews each year unless you cancel at least 24 hours before the period ends. Manage or cancel it in your App Store account settings.
 
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
 Privacy Policy: https://github.com/open0dev/open0/blob/main/PRIVACY.md
