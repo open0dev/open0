@@ -21612,6 +21612,46 @@
         }
       }
     },
+    "Open Open0 to answer.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Öffne Open0, um anzunehmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Abre Open0 para responder."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ouvrez Open0 pour répondre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apri Open0 per rispondere."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "応答するにはOpen0を開いてください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Abra o Open0 para atender."
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "de": {
@@ -31894,6 +31934,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apenas Tailscale"
+          }
+        }
+      }
+    },
+    "Talk while they look. Their face shows in a small window over your other apps.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sprecht miteinander, während sie zusehen. Ihr Gesicht erscheint in einem kleinen Fenster über deinen anderen Apps."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Habla mientras miran. Su cara aparece en una ventana pequeña sobre tus otras apps."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Parlez pendant qu’ils regardent. Leur visage s’affiche dans une petite fenêtre par-dessus vos autres apps."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Parlate mentre guardano. Il loro volto appare in una piccola finestra sopra le altre app."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "見てもらいながら話せます。相手の顔は他のアプリの上に小さなウインドウで表示されます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Converse enquanto a pessoa vê. O rosto dela aparece numa janela pequena sobre seus outros apps."
           }
         }
       }

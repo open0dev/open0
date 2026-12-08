@@ -16,6 +16,9 @@ final class HelpViewerModel: ObservableObject {
     @Published var videoSize = CGSize.zero
     @Published var fitRequest = 0
     let renderer = VideoRenderer()
+    /// A call with the person, when their phone takes calls. Always ask-and-approve.
+    @Published private(set) var call: CallModel?
+    private let callWindow = CallWindowController()
     private var client: HelpClient?
     private var task: Task<Void, Never>?
     private var ticker: Timer?
@@ -30,7 +33,7 @@ final class HelpViewerModel: ObservableObject {
         videoSize = .zero
         task = Task {
             do {
-                let c = try await HelpClient.connect(invite, name: name)
+                let c = try await HelpClient.connect(invite, name: name, acceptsCalls: true)
                 if Task.isCancelled { c.close(); return }
                 client = c
                 phase = .waiting(c.phoneName, c.code)
@@ -48,7 +51,9 @@ final class HelpViewerModel: ObservableObject {
                     switch f.type {
                     case .authOK:
                         phase = .viewing(c.phoneName)
-                        if (try? f.decodeJSON(HelpStarted.self))?.acceptsFragments == true { c.channel.enableFragments() }
+                        let started = try? f.decodeJSON(HelpStarted.self)
+                        if started?.acceptsFragments == true { c.channel.enableFragments() }
+                        if started?.acceptsCalls == true { makeCall(c) }
                     case .videoFormat:
                         renderer.setFormat(try VideoFormat(decoding: f.payload))
                         videoSize = renderer.videoSize
@@ -57,11 +62,26 @@ final class HelpViewerModel: ObservableObject {
                         layout = l.isValid ? l : .full
                     case .videoFrame: renderer.enqueue(try VideoFrame(decoding: f.payload))
                     case .refused: throw WireError.unexpected(try f.decodeJSON(Refused.self).reason)
-                    default: break
+                    default: _ = call?.link.handle(f)
                     }
                 }
             } catch WireError.unexpected(let why) { stop(why) } catch { stop(String(localized: "The connection ended.")) }
         }
+    }
+
+    private func makeCall(_ c: HelpClient) {
+        let call = CallModel(link: CallLink(channel: c.channel, peerAccepts: true), peerName: c.phoneName)
+        call.onPhase = { [weak self, weak call] phase in
+            guard let self, let call else { return }
+            if case .live = phase { self.callWindow.show(call) } else { self.callWindow.hide() }
+            if case .ringing = phase { NSSound(named: "Submarine")?.play() }
+        }
+        self.call = call
+    }
+
+    func answerCall(video: Bool) {
+        guard let call else { return }
+        Task { await call.answer(video: video) }
     }
 
     func setZoom(_ z: CGFloat) { zoom = min(max(z, 1), 6) }
@@ -69,6 +89,9 @@ final class HelpViewerModel: ObservableObject {
     func stop(_ why: String = "") {
         task?.cancel()
         ticker?.invalidate()
+        call?.close()
+        call = nil
+        callWindow.hide()
         client?.close()
         client = nil
         renderer.layer.sampleBufferRenderer.flush(removingDisplayedImage: true, completionHandler: nil)
@@ -240,6 +263,7 @@ struct HelpSomeoneView: View {
                                 .help("Full screen").accessibilityLabel("Full screen")
                         }
                         .buttonStyle(.borderless)
+                        if let call = model.call { InUseCallRow(call: call) { model.answerCall(video: $0) } }
                         Button(String(localized: "End")) { model.stop(String(localized: "You ended it.")) }
                     }
                     .padding(8)
