@@ -77,10 +77,18 @@ final class Session: @unchecked Sendable {
 
     /// The Mac's public key and its signature over the device's nonce, if it sent one.
     private let proof: HostServer.Proof?
+    /// This session's call, when the Mac's app takes calls and the device said `acceptsCalls`. Nil in the CLI.
+    let call: CallLink?
+    /// Whether the Mac's app takes calls at all (`AuthOK.acceptsCalls`).
+    let hostsCalls: Bool
+    /// Whether the Mac's camera should yield to the screen, once a second.
+    var onScreenSecond: ((_ cutting: Bool) -> Void)?
 
     init(channel: MessageChannel, info: SessionInfo, hostID: String, hostName: String, streamConfig: ScreenStreamer.Config,
-         autoRevokeDays: Int? = nil, proof: HostServer.Proof? = nil) {
+         autoRevokeDays: Int? = nil, proof: HostServer.Proof? = nil, hostsCalls: Bool = false, peerAcceptsCalls: Bool = false) {
         self.proof = proof
+        self.hostsCalls = hostsCalls
+        self.call = hostsCalls && peerAcceptsCalls ? CallLink(channel: channel, peerAccepts: true) : nil
         self.channel = channel
         self.info = info
         self.hostID = hostID
@@ -91,8 +99,16 @@ final class Session: @unchecked Sendable {
 
     func stop() {
         heardLock.withLock { stopped = true }
+        call?.close()
         channel.close()
     }
+
+    /// The camera's share of the link comes off the screen's ceiling while a call sends video.
+    func setCallBudget(_ bits: Int) {
+        Task { await turn.take { streamer?.setCallBudget(bits) } }
+        callBudget.withLock { $0 = bits }
+    }
+    private let callBudget = LockedValue(0)
 
     func run() async {
         hostLog("▶︎ \(info.kind.rawValue) session started: \(info.peerName) via \(info.via.rawValue)")
@@ -114,6 +130,7 @@ final class Session: @unchecked Sendable {
         } else {
             await runScreen()
         }
+        call?.close()
         channel.close()
         hostLog("■ Session ended: \(info.peerName) after \(Int(Date().timeIntervalSince(info.startedAt)))s")
     }
@@ -126,6 +143,7 @@ final class Session: @unchecked Sendable {
         ok.hostKey = proof?.key
         ok.hostProof = proof?.signature
         ok.acceptsFragments = true
+        ok.acceptsCalls = hostsCalls ? true : nil
         guard info.kind == .screen else { return ok }
         let p = permissions()
         ok.acceptsClipboard = p.shareClipboard
@@ -276,7 +294,7 @@ final class Session: @unchecked Sendable {
                     if let s = try? frame.decodeJSON(TerminalSize.self) { shell.resize(s) }
                 case .pushGrant: takePushGrant(frame)
                 case .ping: channel.pong(frame)
-                default: break
+                default: call?.handle(frame)
                 }
             }
         } catch WireError.closed {
@@ -319,6 +337,9 @@ final class Session: @unchecked Sendable {
         let s = ScreenStreamer(display: display, config: streamConfig.at(level))
         let channel = self.channel
         s.shouldEncode = { channel.pendingDroppable < 2 }
+        let budget = callBudget.withLock { $0 }
+        if budget > 0 { s.setCallBudget(budget) }
+        s.onSecond = { [weak self] cutting in self?.onScreenSecond?(cutting) }
         // Not for a stream that has already been replaced.
         s.onStopped = { [weak self, weak s] in if let self, let s, self.streamer === s { self.restartSignal.yield() } }
         s.onFormat = { format in channel.send(.videoFormat, format.encoded()) }
@@ -401,7 +422,7 @@ final class Session: @unchecked Sendable {
                         }
                     }
                 default:
-                    break
+                    call?.handle(frame)
                 }
             }
         } catch WireError.closed {
@@ -463,4 +484,12 @@ actor AsyncTurn {
         await work()
         if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
     }
+}
+
+/// A value behind a lock.
+final class LockedValue<T>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: T
+    init(_ value: T) { self.value = value }
+    func withLock<R>(_ body: (inout T) -> R) -> R { lock.lock(); defer { lock.unlock() }; return body(&value) }
 }

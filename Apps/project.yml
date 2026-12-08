@@ -69,9 +69,10 @@ targets:
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
-        UIBackgroundModes: [screen-capture]   # Get Help keeps showing the screen in other apps
+        UIBackgroundModes: [screen-capture, audio]   # Get Help keeps showing the screen in other apps; a call keeps its voice
         NSFaceIDUsageDescription: Unlock Open0.
-        NSCameraUsageDescription: Scan the pairing code shown on your Mac.
+        NSCameraUsageDescription: Scan pairing codes, and show you in video calls you start or answer.
+        NSMicrophoneUsageDescription: Let the other side hear you in calls you start or answer.
         NSLocalNetworkUsageDescription: Open0 connects directly to your Macs, or the person helping you, for the lowest latency.
         CFBundleURLTypes:
           - CFBundleURLName: app.porthole.pair
@@ -158,7 +159,7 @@ targets:
     deploymentTarget: "14.0"
     sources: &macSources
       - path: PortholeMac
-        excludes: [Store.entitlements, Sync.entitlements, StoreSync.entitlements]
+        excludes: [Store.entitlements, Sync.entitlements, StoreSync.entitlements, Direct.entitlements]
       - PortholeShared
       - Strings/Localizable.xcstrings
     dependencies:
@@ -202,6 +203,8 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSUIElement: true                 # menu bar only, no Dock icon
         LSMinimumSystemVersion: "14.0"
+        NSCameraUsageDescription: Show you in video calls you start or answer from a device using this Mac.
+        NSMicrophoneUsageDescription: Let the other side hear you in calls you start or answer.
         NSHumanReadableCopyright: "Open0 contributors · Apache-2.0"
   # The same app for the Mac App Store: sandboxed, so no terminal hosting and no tailscale CLI.
   PortholeMacStore:

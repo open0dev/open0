@@ -44,6 +44,10 @@ public enum HostEvent: Sendable {
     case approvalAnswered(ApprovalRequest, by: String, allow: Bool)
     /// A question (by `ApprovalRequest.id`) isn't waiting any more, wherever it was answered. Close its panel.
     case approvalClosed(String)
+    /// A call in the current session (docs/VIDEO-CALL.md). The app rings, and runs the camera and microphone.
+    case call(CallLink.Event, SessionInfo)
+    /// The Mac answered a call by itself (the device's auto-answer switch).
+    case callAutoAnswered(SessionInfo, video: Bool)
 }
 
 public struct PairingInfo: Sendable, Equatable {
@@ -114,6 +118,39 @@ public final class HostServer: @unchecked Sendable {
     private var nwListener: NWListener?
     private var pairing: PairingWindow?
     private var activeSession: Session?
+
+    /// Set by the Mac app before `start()`: a person is here to answer calls. The CLI leaves it off, so it never
+    /// says `acceptsCalls`.
+    public var hostsCalls = false
+    /// Once a second while a screen session streams: whether the screen is cutting its bitrate (the camera yields).
+    public var onScreenSecond: (@Sendable (_ cutting: Bool) -> Void)?
+
+    /// The current session's call, if it can have one.
+    public var currentCall: CallLink? { lock.withLock { activeSession?.call } }
+
+    /// The person at the Mac calls the device. False when it can't take calls or a call is already open.
+    @discardableResult
+    public func startCall(video: Bool) -> Bool { currentCall?.invite(video: video) ?? false }
+
+    /// The person at the Mac answers a ringing call.
+    public func answerCall(accept: Bool, video: Bool) { currentCall?.answer(accept: accept, video: video) }
+
+    public func endCall() { currentCall?.end() }
+
+    /// The Mac's camera is sending this much: it comes off the screen's ceiling. 0 when it stops.
+    public func setCallBudget(_ bits: Int) {
+        lock.withLock { activeSession }?.setCallBudget(bits)
+    }
+
+    private func callEvent(_ event: CallLink.Event, link: CallLink, info: SessionInfo) {
+        if case .ringing = event, LockScreen.isLocked {
+            // Nobody is there to answer, and a locked Mac never turns its camera on.
+            link.answer(accept: false, reason: .unavailable)
+            emit(.call(.declined(.unavailable), info))
+            return
+        }
+        emit(.call(event, info))
+    }
     private var sweepTask: Task<Void, Never>?
     /// Open shells by device. They outlive a connection; see TerminalShell.
     private var shells: [String: TerminalShell] = [:]
@@ -945,7 +982,15 @@ public final class HostServer: @unchecked Sendable {
         let session = Session(channel: channel, info: info, hostID: snap.hostID, hostName: hostName,
                               streamConfig: snap.settings.streamConfig,
                               autoRevokeDays: via == .tailcat ? snap.settings.autoRevokeDays : nil,
-                              proof: proof(for: hello, hostID: snap.hostID, signingKey: snap.signingKey))
+                              proof: proof(for: hello, hostID: snap.hostID, signingKey: snap.signingKey),
+                              hostsCalls: hostsCalls, peerAcceptsCalls: hello.acceptsCalls == true)
+        if let link = session.call {
+            link.onEvent = { [weak self, weak link] e in
+                guard let self, let link else { return }
+                self.callEvent(e, link: link, info: info)
+            }
+        }
+        session.onScreenSecond = { [weak self] cutting in self?.onScreenSecond?(cutting) }
         session.shell = shell
         session.permissions = { [store] in store.snapshot.settings }
         session.terminalSize = size

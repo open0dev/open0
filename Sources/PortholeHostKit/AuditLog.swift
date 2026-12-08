@@ -68,6 +68,19 @@ public final class AuditLog: @unchecked Sendable {
             }
             return "\(by) answered \(allow ? "yes" : "no") to \(what)"
         case .approvalClosed: return nil
+        // Who, which way, how it ended and how long. Never pictures, sound or anything said.
+        case .call(let e, let s):
+            switch e {
+            case .ringing(let invite): return "\(s.peerName) asked for a \(invite.video ? "video" : "voice") call"
+            case .calling(let video): return "This Mac asked \(s.peerName) for a \(video ? "video" : "voice") call"
+            case .started(let send, _): return "Call with \(s.peerName) started (this Mac's camera \(send ? "on" : "off"))"
+            case .declined(let reason): return "Call with \(s.peerName) not answered (\(reason?.rawValue ?? "cancelled"))"
+            case .ended(_, let byPeer, let seconds):
+                return "Call with \(s.peerName) ended by \(byPeer ? s.peerName : "this Mac") after \(seconds)s"
+            case .peerState: return nil
+            }
+        case .callAutoAnswered(let s, let video):
+            return "Answered a call from \(s.peerName) automatically (camera \(video ? "on" : "off"))"
         }
     }
 

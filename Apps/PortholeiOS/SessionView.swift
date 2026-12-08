@@ -101,6 +101,9 @@ struct SessionView: View {
                     VStack { Spacer(); clickBar.padding(.bottom, 12) }
                 }
             }
+            if let call = model.call {
+                CallOverlay(call: call, bottomInset: trackpadOpen ? (padRect?.height ?? 200) + 24 : (expanded ? 150 : 80))
+            }
             if showTutorial {
                 TutorialView(mode: pointerMode) {
                     showTutorial = false
@@ -134,7 +137,11 @@ struct SessionView: View {
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.dark)
         .liveActivity(model)
-        .onAppear { model.extras.history = clipboard; model.start() }
+        .onAppear {
+            model.extras.history = clipboard
+            model.premium = { Premium.shared.unlocked ? true : nil }
+            model.start()
+        }
         .onDisappear { model.stop() }
         .task {
             // Collapse the controls a few seconds after connecting.
@@ -416,6 +423,7 @@ struct SessionView: View {
             .pickerStyle(.segmented)
             .frame(width: 84)
         }
+        if let call = model.call { CallButton(call: call) }
         round("keyboard", keyboardShown ? "Hide keyboard" : "Show keyboard", active: keyboardShown) { toggleKeyboard() }
         if !laptop {
             round("computermouse", showTrackpad ? "Hide trackpad" : "Show trackpad", active: showTrackpad) { toggleTrackpad() }

@@ -74,6 +74,10 @@ final class SessionModel: ObservableObject {
     private var terminalSize = TerminalSize(cols: 80, rows: 24)
     let renderer = VideoRenderer()
     let extras = SessionExtras()
+    /// This session's call, when the Mac takes calls. Ends with the session.
+    @Published private(set) var call: CallModel?
+    /// Whether this device says it has Premium in its invites (the iPhone and iPad).
+    var premium: () -> Bool? = { nil }
     private var session: OpenedSession?
     private var tasks: [Task<Void, Never>] = []
 
@@ -138,6 +142,11 @@ final class SessionModel: ObservableObject {
                 state = .connected
                 if kind == .terminal { watchForOutput() }
                 if kind == .screen { extras.begin(s.channel, s.authOK) }
+                if s.authOK.acceptsCalls == true, kind != .approve {
+                    let c = CallModel(link: CallLink(channel: s.channel, peerAccepts: true), peerName: host.name)
+                    c.premium = premium
+                    call = c
+                }
                 canChangeQuality = kind == .screen && s.authOK.acceptsQuality == true
                 // The answer must come from the Mac the password was saved for.
                 canUnlock = kind == .screen && s.authOK.acceptsUnlock == true && s.authOK.hostID == host.id
@@ -189,6 +198,8 @@ final class SessionModel: ObservableObject {
         tasks.forEach { $0.cancel() }
         tasks.removeAll()
         extras.end()
+        call?.close()
+        call = nil
         if let s = session {
             s.channel.close()
             if let client = s.tailcatClient { Task { await TailcatClients.shared.release(client) } }
@@ -362,6 +373,7 @@ final class SessionModel: ObservableObject {
         let renderer = self.renderer
         let extras = self.extras
         let files = extras.files, player = extras.player
+        let callLink = call?.link
         renderer.onNeedKeyframe = { channel.send(.requestKeyframe) }
 
         // Reader (off the main actor): video + pongs.
@@ -418,7 +430,7 @@ final class SessionModel: ObservableObject {
                         await MainActor.run { self?.state = .ended(reason) }
                         return
                     default:
-                        break
+                        callLink?.handle(frame)
                     }
                 }
             } catch {
@@ -442,6 +454,7 @@ final class SessionModel: ObservableObject {
                     return
                 }
                 self.fps = renderer.takeFrameCount()
+                if let call = self.call, call.isLive { call.media.yield(screenCutting: false) }
                 if self.fps > 0 { self.fpsTotal += Double(self.fps); self.fpsSamples += 1 }
                 self.watchQuality()
             }

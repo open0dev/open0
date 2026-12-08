@@ -80,6 +80,9 @@ final class HostModel: ObservableObject {
         server?.onEvent = { [weak self] event in
             Task { @MainActor in self?.handle(event) }
         }
+        // The app has a person to answer calls; the CLI doesn't say it.
+        server?.hostsCalls = true
+        CallNotifications.shared.install { [weak self] id in self?.callNotificationAction(id) }
         aiHotKey.action = { [weak self] in self?.stopAI() }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         startPermissionPolling()
@@ -199,7 +202,96 @@ final class HostModel: ObservableObject {
     }
 
     private func updateInUseBar() {
-        inUseBar.update(showInUseBar ? snapshot?.session : nil) { [weak self] in self?.disconnect() }
+        // A call always shows: who is calling, or that a call is on, even with the bar turned off.
+        let callShown = call.map { $0.phase != .idle } ?? false
+        inUseBar.update(showInUseBar || callShown ? snapshot?.session : nil, call: call,
+                        answer: { [weak self] video in self?.answerCall(video: video) }) { [weak self] in self?.disconnect() }
+    }
+
+    // MARK: Calls
+
+    /// The current session's call, when the device takes calls (docs/VIDEO-CALL.md).
+    @Published private(set) var call: CallModel?
+    private let callWindow = CallWindowController()
+    private let ringer = CallRinger()
+
+    private func callEvent(_ e: CallLink.Event, _ s: SessionInfo) {
+        if call == nil, let link = server?.currentCall { makeCall(link, s) }
+        guard let call else { return }
+        call.handle(e)
+        switch e {
+        case .ringing(let invite):
+            ringer.ring()
+            notifyCall(from: s.peerName, video: invite.video)
+        case .started:
+            ringer.stop()
+            removeCallNotification()
+            callWindow.show(call)
+        case .declined, .ended:
+            ringer.stop()
+            removeCallNotification()
+            callWindow.hide()
+            server?.setCallBudget(0)
+        case .calling, .peerState:
+            break
+        }
+        updateInUseBar()
+    }
+
+    private func makeCall(_ link: CallLink, _ s: SessionInfo) {
+        let c = CallModel(link: link, peerName: s.peerName, observe: false)
+        let server = self.server
+        c.media.onBudget = { server?.setCallBudget($0) }
+        server?.onScreenSecond = { [weak c] cutting in
+            Task { @MainActor in if let c, c.isLive { c.media.yield(screenCutting: cutting) } }
+        }
+        c.onPhase = { [weak self] _ in self?.updateInUseBar() }
+        call = c
+    }
+
+    private func endCallModel() {
+        ringer.stop()
+        removeCallNotification()
+        callWindow.hide()
+        call?.media.stop()
+        call = nil
+        server?.onScreenSecond = nil
+    }
+
+    /// With the app lock on, answering asks for Touch ID first.
+    func answerCall(video: Bool) {
+        guard let call, case .ringing = call.phase else { return }
+        ringer.stop()
+        Task {
+            guard await AppLock.shared.require(String(localized: "answer a call from \(call.peerName)")) else { return }
+            await call.answer(video: video)
+        }
+    }
+
+    static let callCategory = "call"
+    private static let callNotification = "call.ringing"
+
+    private func notifyCall(from name: String, video: Bool) {
+        let content = UNMutableNotificationContent()
+        content.title = video ? String(localized: "\(name) wants a video call") : String(localized: "\(name) wants a voice call")
+        content.body = String(localized: "Answer from the bar at the top of the screen, or here.")
+        content.categoryIdentifier = Self.callCategory
+        content.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: Self.callNotification, content: content, trigger: nil))
+    }
+
+    private func removeCallNotification() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.callNotification])
+    }
+
+    /// From the notification's buttons.
+    func callNotificationAction(_ id: String) {
+        switch id {
+        case "answer": answerCall(video: true)
+        case "answerVoice": answerCall(video: false)
+        case "decline": call?.decline()
+        default: break
+        }
     }
 
     /// "Ask on this device": the device also gets this Mac's questions. Turning it on asks first, like other access.
@@ -242,11 +334,14 @@ final class HostModel: ObservableObject {
         case .revoked(let name, let reason):
             notify(String(localized: "Removed \(name)"), reason)
         case .sessionStarted(let s):
+            if let link = server?.currentCall, call?.link !== link { endCallModel(); makeCall(link, s) }
             notify(s.kind == .terminal ? String(localized: "\(s.peerName) opened a terminal on this Mac") : String(localized: "\(s.peerName) is controlling this Mac"),
                    String(localized: "Connected via \(s.viaName). Click the Open0 menu to disconnect."))
         case .error(let message):
             startError = message
         case .sessionEnded(let s):
+            // The newest session wins: an older one ending leaves the current call alone.
+            if server?.currentCall !== call?.link { endCallModel() }
             notify(String(localized: "\(s.peerName) disconnected"), String(localized: "It can no longer control this Mac until it connects again."))
         case .refused(let reason):
             // A peer can retry quickly, so show at most one a minute.
@@ -267,6 +362,10 @@ final class HostModel: ObservableObject {
             }
         case .approvalClosed(let id):
             deviceApproval.close(id: id)
+        case .call(let e, let s):
+            callEvent(e, s)
+        case .callAutoAnswered:
+            break
         case .aiAction, .stateChanged:
             break
         }

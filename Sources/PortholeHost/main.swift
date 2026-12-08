@@ -159,6 +159,7 @@ server.onEvent = { event in
     case .approvalAnswered(let r, let by, let allow):
         print("  \(by) answered \(allow ? "yes" : "no") (\(r.kind.rawValue) from \(r.from))")
     case .approvalClosed: break
+    case .call, .callAutoAnswered: break        // the CLI never says acceptsCalls
     case .pairingClosed, .stateChanged: break
     }
 }

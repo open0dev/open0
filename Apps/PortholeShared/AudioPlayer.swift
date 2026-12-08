@@ -21,8 +21,10 @@ final class AudioPlayer: @unchecked Sendable {
             end()
             guard let d = AudioDecoder(format) else { return }
             #if os(iOS)
-            try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
-            try? AVAudioSession.sharedInstance().setActive(true)
+            if !CallAudioRoute.shared.isActive {        // a call keeps its own category
+                try? AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
+                try? AVAudioSession.sharedInstance().setActive(true)
+            }
             #endif
             decoder = d
             observers = [NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] n in
@@ -63,7 +65,10 @@ final class AudioPlayer: @unchecked Sendable {
 
     func play(_ packet: Data) {
         queue.async { [self] in
-            guard let decoder, let pcm = decoder.decode(packet), node != nil, engine?.isRunning == true else { return }
+            guard let decoder, let pcm = decoder.decode(packet) else { return }
+            // During a call the Mac's sound plays through the call's engine, so the echo canceller hears it.
+            if CallAudioRoute.shared.play(pcm) { return }
+            guard node != nil, engine?.isRunning == true else { return }
             // Behind: skip ahead rather than stay late.
             guard queued < Self.most else { return }
             if queued == 0 {
@@ -100,7 +105,7 @@ final class AudioPlayer: @unchecked Sendable {
         held.removeAll()
         queued = 0
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if !CallAudioRoute.shared.isActive { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         #endif
     }
 }
