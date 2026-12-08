@@ -17,26 +17,30 @@ struct ExtrasPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if extras.hasClipboard, let showPremium {
-                    Text("Clipboard and Files").font(.headline).accessibilityAddTraits(.isHeader)
-                    Button { dismiss(); showPremium() } label: { Label("Get Premium", systemImage: "lock.fill") }
-                        .buttonStyle(.bordered)
-                    Text("Copy, paste and sending files are part of Premium.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                } else if extras.hasClipboard {
-                    Text("Clipboard").font(.headline).accessibilityAddTraits(.isHeader)
+                if extras.hasClipboard {
+                    // Without Premium the same buttons show, grayed with a badge, and open the paywall.
+                    let gate = showPremium.map { show in { dismiss(); show() } }
+                    HStack(spacing: 8) {
+                        Text("Clipboard").font(.headline).accessibilityAddTraits(.isHeader)
+                        PremiumTag(unlocked: gate == nil)
+                    }
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { copyButton; pasteButton }
                         VStack(alignment: .leading, spacing: 10) { copyButton; pasteButton }
                     }
+                    .premiumGate(.clipboard, locked: gate != nil, open: gate)
                     Text("Copy gets what is on the Mac's clipboard, files included. Paste puts this device's clipboard into what you are typing in on the Mac.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Divider()
-                    Text("Send to the Mac's Downloads").font(.headline).accessibilityAddTraits(.isHeader)
+                    HStack(spacing: 8) {
+                        Text("Send to the Mac's Downloads").font(.headline).accessibilityAddTraits(.isHeader)
+                        PremiumTag(unlocked: gate == nil)
+                    }
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 10) { fileButton; photoButton }
                         VStack(alignment: .leading, spacing: 10) { fileButton; photoButton }
                     }
+                    .premiumGate(.clipboard, locked: gate != nil, open: gate)
                 }
                 if extras.hasAudio {
                     Divider()
@@ -83,7 +87,15 @@ struct ExtrasPanel: View {
     }
 
     /// The system's own button, so iOS doesn't ask about pasting.
-    private var pasteButton: some View {
+    @ViewBuilder private var pasteButton: some View {
+        if showPremium != nil {     // locked: a look-alike, so it grays with the rest; the system one would paste
+            Button {} label: { Label("Paste", systemImage: "doc.on.clipboard") }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+        } else {
+            systemPasteButton
+        }
+    }
+
+    private var systemPasteButton: some View {
         PasteButton(supportedContentTypes: [.fileURL, .image, .utf8PlainText, .plainText]) { providers in
             Incoming.take(providers, for: extras, paste: true)
             dismiss()
@@ -268,7 +280,11 @@ struct ExtrasButton: View {
     @Binding var pickingPhoto: Bool
     var showPremium: (() -> Void)? = nil
     let done: () -> Void
+    #if DEBUG
+    @State private var open = UserDefaults.standard.bool(forKey: "openExtras")     // `-openExtras YES`, for screenshots
+    #else
     @State private var open = false
+    #endif
 
     var body: some View {
         if extras.hasClipboard || extras.hasAudio || extras.canFit || extras.displays.count > 1 {

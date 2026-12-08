@@ -5034,6 +5034,46 @@
         }
       }
     },
+    "Apple Watch is part of Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple Watch gehört zu Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "El Apple Watch forma parte de Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "L’Apple Watch fait partie de Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple Watch fa parte di Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apple WatchはPremiumの機能です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "O Apple Watch faz parte do Premium."
+          }
+        }
+      }
+    },
     "Apple couldn't verify this purchase. You can try Restore Purchases.": {
       "localizations": {
         "de": {
@@ -12882,46 +12922,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Obter Ajuda"
-          }
-        }
-      }
-    },
-    "Get Premium": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Premium holen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Obtener Premium"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Obtenir Premium"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ottieni Premium"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Premiumを入手"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Obter Premium"
           }
         }
       }
@@ -22172,6 +22172,46 @@
         }
       }
     },
+    "Paste": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Einsetzen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pegar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Coller"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Incolla"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ペースト"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Colar"
+          }
+        }
+      }
+    },
     "Paste a link instead": {
       "localizations": {
         "de": {
@@ -23294,6 +23334,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Premium"
+          }
+        }
+      }
+    },
+    "Premium, included": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium, enthalten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium, incluido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium, inclus"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium, incluso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium、利用中"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Premium, incluído"
           }
         }
       }
@@ -27138,6 +27218,46 @@
         }
       }
     },
+    "Sessions on the Lock Screen are part of Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sitzungen auf dem Sperrbildschirm gehören zu Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las sesiones en la pantalla bloqueada forman parte de Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les sessions sur l’écran verrouillé font partie de Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le sessioni sulla schermata di blocco fanno parte di Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ロック画面のセッションはPremiumの機能です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Sessões na Tela Bloqueada fazem parte do Premium."
+          }
+        }
+      }
+    },
     "Set Up Rules…": {
       "localizations": {
         "de": {
@@ -28334,6 +28454,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Uso único. Dispositivos que você não usar por %@ são removidos automaticamente. Você pode remover um a qualquer momento em Ajustes › Dispositivos."
+          }
+        }
+      }
+    },
+    "Siri, Spotlight, widgets and controls are part of Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Siri, Spotlight, Widgets und Steuerelemente gehören zu Premium."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Siri, Spotlight, los widgets y los controles forman parte de Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Siri, Spotlight, les widgets et les commandes font partie de Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Siri, Spotlight, widget e controlli fanno parte di Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Siri、Spotlight、ウィジェットとコントロールはPremiumの機能です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Siri, Spotlight, widgets e controles fazem parte do Premium."
           }
         }
       }

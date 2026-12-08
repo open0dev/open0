@@ -29,6 +29,14 @@ final class PremiumTests: XCTestCase {
         XCTAssertFalse(open)
     }
 
+    /// Source builds show no badges; the App Store app shows them locked until bought (buying: the tests below).
+    func testBadge() {
+        XCTAssertNil(Premium(required: false).badge)
+        XCTAssertEqual(Premium(required: true).badge, false)
+        XCTAssertEqual(PremiumBadge.spoken(false), "Premium")
+        XCTAssertEqual(PremiumBadge.spoken(true), "Premium, included")
+    }
+
     func testPricesAndTrial() async throws {
         let p = Premium(required: true)
         await p.load()

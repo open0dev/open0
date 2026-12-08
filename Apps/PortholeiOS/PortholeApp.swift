@@ -334,7 +334,10 @@ struct HomeView: View {
         if premium.unlocked {
             groupMenu(host)
         } else {
-            Button { paywall(.groups) } label: { Label("Move to Group", systemImage: "folder") }
+            Button { paywall(.groups) } label: {
+                Label("Move to Group", systemImage: "lock.fill")
+                Text(PremiumBadge.menuLine(false))
+            }
         }
         Button(role: .destructive) { groups.value.forget(host.id); hosts.remove(host) } label: {
             Label(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Mac"), systemImage: "trash")
@@ -347,7 +350,7 @@ struct HomeView: View {
             ForEach(list) { host in
                 MacCard(host: host, status: hosts.status[host.id], layout: layout,
                         locked: FreeTier.isLocked(host, among: hosts.hosts, premium: premium.unlocked),
-                        terminalLocked: !premium.unlocked) { kind in
+                        terminalLocked: !premium.unlocked, badges: premium.required) { kind in
                     if host.needsPairing { add(pairing: host); return }
                     open(host, kind)
                 }
@@ -420,6 +423,7 @@ struct HomeView: View {
             Button { groupName = ""; naming = .new(host.id) } label: { Label("New Group…", systemImage: "folder.badge.plus") }
         } label: {
             Label("Move to Group", systemImage: "folder")
+            if let badge = premium.badge { Text(PremiumBadge.menuLine(badge)) }
         }
     }
 
@@ -451,14 +455,21 @@ struct HomeView: View {
                                      : String(localized: "Paired (Tailcat) Macs still work."))
     }
 
+    private var addLocked: Bool { premium.required && !FreeTier.canAdd(hosts.hosts, premium: premium.unlocked) }
+
     /// Main actions within thumb reach, tab-bar style: icon over a one-word label. Glass on iOS 26 and later.
     private var floatingBar: some View {
         HStack(spacing: 4) {
             Button { add() } label: { Label("Add", systemImage: "plus") }
                 .buttonStyle(BarButtonStyle(primary: true))
+                // One computer is free: past that, adding is Premium. Only shown locked, so the bar stays calm.
+                .overlay(alignment: .topTrailing) {
+                    if addLocked { PremiumBadge(unlocked: false, compact: true).background(.background, in: Capsule()).padding(6).accessibilityHidden(true) }
+                }
                 .keyboardShortcut("n")
                 .disabled(busy)
                 .accessibilityLabel("Add a computer")
+                .accessibilityValue(addLocked ? PremiumBadge.spoken(false) : "")
             Button { askDemo = true } label: { Label("Demo", systemImage: "play.rectangle") }
                 .buttonStyle(BarButtonStyle())
             Button { showTutorial = true } label: { Label("Practice", systemImage: "hand.tap") }
@@ -574,7 +585,7 @@ enum MacLayout: String, CaseIterable, Identifiable {
 struct MacCard: View {
     @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 46
     @ScaledMetric(relativeTo: .body) private var smallIconSide: CGFloat = 32
-    @ScaledMetric(relativeTo: .caption2) private var lockSize: CGFloat = 9
+    @ScaledMetric(relativeTo: .caption2) private var badgeLift: CGFloat = 8
     let host: PairedHost
     var status: MacStatus? = nil
     var layout = MacLayout.cards
@@ -582,6 +593,8 @@ struct MacCard: View {
     var locked = false
     /// The terminal needs Premium.
     var terminalLocked = false
+    /// Premium is sold here, so its options carry a badge (PremiumTag). Builds from source show none.
+    var badges = false
     let action: (SessionKind) -> Void
     @Environment(\.appStyle) private var style
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -590,19 +603,34 @@ struct MacCard: View {
     /// Accent text on a faint accent fill is too dim in the dark: lighter there, for 4.5:1.
     private var lift: Double { scheme == .dark ? 0.3 : 0 }
 
-    /// A small lock on the button's icon when it needs Premium.
+    /// Grayed, and opens the paywall, when it needs Premium.
     private func needsPremium(_ kind: SessionKind) -> Bool { locked || (kind == .terminal && terminalLocked) }
 
-    private func badge(_ image: Image, _ kind: SessionKind) -> some View {
-        image.overlay(alignment: .topTrailing) {
-            if needsPremium(kind) { Image(systemName: "lock.fill").font(.system(size: lockSize, weight: .bold)).offset(x: lockSize * 0.9, y: -lockSize * 0.45) }
-        }
+    /// The terminal button carries the Premium badge: gray and locked, or green when included. A locked computer
+    /// has one badge by its name instead.
+    private func showsBadge(_ kind: SessionKind) -> Bool { badges && kind == .terminal && !locked }
+
+    private func premiumValue(_ kind: SessionKind) -> String {
+        showsBadge(kind) || needsPremium(kind) ? PremiumBadge.spoken(!needsPremium(kind)) : ""
+    }
+
+    private func badged(_ view: some View, _ kind: SessionKind, compact: Bool) -> some View {
+        view
+            .tint(needsPremium(kind) ? Color.gray : nil)
+            .overlay(alignment: .topTrailing) {
+                if showsBadge(kind) {
+                    PremiumBadge(unlocked: !needsPremium(kind), compact: compact)
+                        .background(style.surface, in: Capsule())       // stays readable over the button's edge
+                        .offset(x: compact ? 6 : 4, y: -badgeLift)
+                        .accessibilityHidden(true)                      // the button says it
+                }
+            }
     }
 
     private func openButton(_ title: LocalizedStringKey, _ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
-        Button { action(kind) } label: {
+        badged(Button { action(kind) } label: {
             VStack(spacing: 3) {
-                badge(Image(systemName: symbol), kind).font(.callout.weight(.semibold))
+                Image(systemName: symbol).font(.callout.weight(.semibold))
                 Text(title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .brightness(kind == .screen ? 0 : lift)
@@ -611,8 +639,9 @@ struct MacCard: View {
             .foregroundStyle(kind == .screen ? AnyShapeStyle(.white) : AnyShapeStyle(.tint))
         }
         .buttonStyle(.plain)
-        .hoverEffect()
+        .hoverEffect(), kind, compact: false)
         .accessibilityLabel(name)
+        .accessibilityValue(premiumValue(kind))
         .accessibilityHint(needsPremium(kind) ? String(localized: "Needs Open0 Premium.") : "")
     }
 
@@ -621,7 +650,7 @@ struct MacCard: View {
         let route: String? = host.usesTailscale ? "Tailscale" : (host.usesTailcat ? String(localized: "Paired") : nil)
         let used = host.lastConnected.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
             ?? (host.needsPairing ? String(localized: "From iCloud. Pair to connect") : String(localized: "Not used yet"))
-        if locked { return [String(localized: "Premium"), route].compactMap { $0 }.joined(separator: " · ") }
+        if locked { return route ?? "" }      // the Premium badge says why
         // Grey or red says why first; green needs no words.
         switch status {
         case .off(let why)?, .noAccess(let why)?: return [why, route].compactMap { $0 }.joined(separator: " · ")
@@ -642,8 +671,8 @@ struct MacCard: View {
 
     /// Icon-only Screen and Terminal buttons for compact rows. Names stay for VoiceOver and Large Content Viewer.
     private func smallButton(_ name: LocalizedStringKey, _ symbol: String, _ kind: SessionKind) -> some View {
-        Button { action(kind) } label: {
-            badge(Image(systemName: symbol), kind).font(.callout.weight(.semibold))
+        badged(Button { action(kind) } label: {
+            Image(systemName: symbol).font(.callout.weight(.semibold))
                 .brightness(kind == .screen ? 0 : lift)
                 .frame(width: 44, height: 36)
                 .background(.tint.opacity(kind == .screen ? 1 : 0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -651,8 +680,9 @@ struct MacCard: View {
                 .frame(minHeight: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .hoverEffect()
+        .hoverEffect(), kind, compact: true)
         .accessibilityLabel(name)
+        .accessibilityValue(premiumValue(kind))
         .accessibilityHint(needsPremium(kind) ? String(localized: "Needs Open0 Premium.") : "")
         .accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
     }
@@ -662,7 +692,10 @@ struct MacCard: View {
         HStack(spacing: 10) {
             iconView(smallIconSide)
             VStack(alignment: .leading, spacing: 2) {
-                Text(host.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(host.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
+                    if locked { PremiumBadge(unlocked: false) }
+                }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     StatusLight(status: status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
                     Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
@@ -679,9 +712,21 @@ struct MacCard: View {
         .padding(.trailing, 34)     // room for the options button
     }
 
+    private var lockedName: some View {
+        Text(host.name).font(.headline).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+    }
+
     private var details: some View {
         Group {
-            Text(host.name).font(.headline).foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            if locked {
+                // Saved, waiting for Premium: gray name, and the badge.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { lockedName; PremiumBadge(unlocked: false) }
+                    VStack(alignment: .leading, spacing: 4) { lockedName; PremiumBadge(unlocked: false) }
+                }
+            } else {
+                Text(host.name).font(.headline).foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            }
             if let what = host.device?.summary { Text(verbatim: what).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 StatusLight(status: status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }

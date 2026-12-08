@@ -12,6 +12,20 @@ The first parts of Open0 for Linux (docs/LINUX.md, milestones 0 and 1). No app u
   what you missed when it comes back. Removing a device ends its shell. Screen sharing comes later.
 - Linux: saved devices and keys live in `~/.config/open0`, sealed with a key that only you can read.
 
+## 0.6.5
+
+Premium badges (iPhone and iPad):
+
+- Every Premium option now shows a small Premium badge, wherever it is: the terminal button on each computer, the
+  clipboard and Send buttons in a session, Move to Group, clipboard history, Siri, Spotlight and widgets, the Lock
+  Screen, Apple Watch and iCloud sync. Without Premium the badge is gray with a lock, the option is grayed and
+  tapping it explains what Premium adds. With Premium the badge is green with a check, so you can see what it gives you.
+- Saved computers beyond the free one show the same badge by their name, and the Add button shows a lock once your
+  free computer is added.
+- VoiceOver reads "Premium" for locked options and "Premium, included" for ones you have. The badge follows the text
+  size and gets an outline with Increase Contrast.
+- Builds from source have everything and show no badges.
+
 ## 0.6.4
 
 Accessibility basics (Part 1 of docs/ACCESSIBILITY.md):
