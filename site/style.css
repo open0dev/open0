@@ -61,3 +61,5 @@ footer.wrap{padding:72px 28px 56px;font-size:15px;color:var(--soft)}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 .support{display:grid;gap:18px;max-width:780px}.support h2{font-size:30px;margin-top:28px}.support dl{display:grid;gap:18px;grid-template-columns:1fr}.support dt{font-weight:650;font-size:19px;color:var(--ink)}.support dd{color:var(--soft)}
 .split code{font-size:.9em;overflow-wrap:anywhere}
+.pair{display:grid;gap:18px;max-width:640px;padding-top:40px;padding-bottom:64px}.pair>div{display:grid;gap:18px}.pair [hidden]{display:none}.pair h2{font-size:26px;margin-top:20px}.pair .cta{justify-content:flex-start;margin:0}
+button.link{font:inherit;background:none;border:0;padding:0;color:var(--brand);text-decoration:underline;cursor:pointer}button.link:hover{color:#00583A}

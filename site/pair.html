@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Open in Open0</title>
+<meta name="theme-color" content="#BFEBD3">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="pair.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/"><img src="logo.jpg" alt="" width="32" height="32">Open0</a>
+</header>
+
+<main id="main">
+<section class="wrap pair">
+  <div id="ok" hidden>
+    <h1 id="title">Open this link in Open0</h1>
+    <p class="lead">Open0 asks the other computer for permission, and both screens show the same code. Connect only if you were expecting this.</p>
+    <p class="cta"><a class="btn" id="open" href="#">Open in Open0</a></p>
+    <p><button class="link" id="copy" type="button">Copy the link for Add a Mac</button> <span id="copied" class="fine" role="status"></span></p>
+    <div id="get" hidden>
+      <h2>Don't have Open0?</h2>
+      <p>Get it, then come back to this page and tap Open in Open0.</p>
+      <div class="stores"><a class="badge" href="https://apps.apple.com/app/id6841967633"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"></a><a class="badge" href="https://apps.apple.com/app/id6842048253"><img src="badges/mac-app-store.svg" width="156" height="40" alt="Download on the Mac App Store"></a></div>
+      <p class="fine">Or download Open0 for Mac from <a href="/#get">open0.dev</a>.</p>
+    </div>
+  </div>
+  <div id="bad">
+    <h1>This link isn't complete</h1>
+    <p class="lead">Ask the person who sent it for a new link, and open the whole link. Links work once, for a few minutes.</p>
+    <noscript><p>This page needs JavaScript to open Open0.</p></noscript>
+  </div>
+  <p class="fine">The link's code stays on this device: it's after the # in the address, which browsers don't send to open0.dev. This page keeps nothing.</p>
+</section>
+</main>
+</body>
+</html>
