@@ -59,4 +59,32 @@ final class CallHostTests: XCTestCase {
         client.close()
         await run.value
     }
+
+    // MARK: Auto-answer (docs/VIDEO-CALL.md, "Auto-answer scope")
+
+    func testAutoAnswerNeedsTheSwitchPremiumAPersonAndAnUnlockedMac() {
+        let now = Date()
+        let here = now.addingTimeInterval(-30)
+        func decide(on: Bool = true, camera: Bool = false, premium: Bool = true, identified: Bool = true,
+                    locked: Bool = false, last: Date? = nil) -> CallPolicy.Decision {
+            CallPolicy.decide(switchOn: on, camera: camera, peerPremium: premium, identified: identified,
+                              locked: locked, lastLocalInput: last ?? here, now: now)
+        }
+        XCTAssertEqual(decide(), .answer(camera: false))
+        XCTAssertEqual(decide(camera: true), .answer(camera: true))
+        XCTAssertEqual(decide(on: false), .ring, "off by default: it rings")
+        XCTAssertEqual(decide(premium: false), .ring, "a device without Premium rings")
+        XCTAssertEqual(decide(identified: false), .ring, "a device known only by its name rings")
+        XCTAssertEqual(decide(last: now.addingTimeInterval(-CallPolicy.presence - 1)), .ring, "nobody at the Mac: it rings")
+        XCTAssertEqual(decide(last: .distantPast), .ring)
+        XCTAssertEqual(decide(locked: true), .unavailable, "a locked Mac never answers, and never rings")
+        XCTAssertEqual(decide(on: false, locked: true), .unavailable)
+    }
+
+    func testTheSwitchIsOffByDefaultAndStaysOffForUnidentifiedDevices() throws {
+        let data = #"{"id":"name:Sample iPad","name":"Sample iPad","allowedAt":0}"#.data(using: .utf8)!
+        let named = try JSONDecoder().decode(TailnetDevice.self, from: data)
+        XCTAssertNil(named.autoAnswer)
+        XCTAssertFalse(named.canAutoAnswer)
+    }
 }

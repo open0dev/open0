@@ -12,6 +12,8 @@ struct MacInfoSheet: View {
     @State private var savingPassword = false
     @State private var confirmForget = false
     @State private var passwordSaved = false
+    @State private var autoAnswer = false
+    @ObservedObject private var premium = Premium.shared
     @ScaledMetric(relativeTo: .headline) private var iconSide: CGFloat = 52
 
     var body: some View {
@@ -60,6 +62,19 @@ struct MacInfoSheet: View {
                     }
                 }
 
+                if host.oneTime != true, host.id != DemoMac.id {
+                    Section {
+                        Toggle(isOn: Binding(get: { autoAnswer }, set: setAutoAnswer).premium(premium.unlocked)) {
+                            HStack { Text("Answer Calls Automatically"); PremiumTag() }
+                        }
+                        .premiumGate(.autoAnswer)
+                    } header: {
+                        Text("Calls")
+                    } footer: {
+                        Text("While Open0 is open on this device and connected to this Mac, its calls start without a tap, with your camera off. Kept on this device only.")
+                    }
+                }
+
                 if UnlockStore.available, !host.needsPairing {
                     Section {
                         if passwordSaved {
@@ -97,6 +112,7 @@ struct MacInfoSheet: View {
             .onAppear {
                 name = host.name
                 passwordSaved = UnlockStore.isSaved(host.id)
+                autoAnswer = AutoAnswerStore.isOn(host.id)
             }
             .sheet(isPresented: $savingPassword, onDismiss: { passwordSaved = UnlockStore.isSaved(host.id) }) {
                 SavePasswordSheet(host: host).themed()
@@ -116,6 +132,12 @@ struct MacInfoSheet: View {
     private var used: String {
         host.lastConnected.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
             ?? (host.needsPairing ? String(localized: "From iCloud. Pair to connect") : String(localized: "Not used yet"))
+    }
+
+    private func setAutoAnswer(_ on: Bool) {
+        guard !on || FreeTier.canAutoAnswer(host, premium: premium.unlocked) else { return }
+        AutoAnswerStore.set(on, hostID: host.id)
+        autoAnswer = on
     }
 
     private func rename() {

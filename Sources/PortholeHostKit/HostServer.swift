@@ -121,7 +121,10 @@ public final class HostServer: @unchecked Sendable {
 
     /// Set by the Mac app before `start()`: a person is here to answer calls. The CLI leaves it off, so it never
     /// says `acceptsCalls`.
-    public var hostsCalls = false
+    public var hostsCalls = false {
+        // Auto-answer needs to know someone is at the Mac.
+        didSet { if hostsCalls { Presence.shared.start() } }
+    }
     /// Once a second while a screen session streams: whether the screen is cutting its bitrate (the camera yields).
     public var onScreenSecond: (@Sendable (_ cutting: Bool) -> Void)?
 
@@ -143,13 +146,53 @@ public final class HostServer: @unchecked Sendable {
     }
 
     private func callEvent(_ event: CallLink.Event, link: CallLink, info: SessionInfo) {
-        if case .ringing = event, LockScreen.isLocked {
+        guard case .ringing(let invite) = event else { return emit(.call(event, info)) }
+        let (on, camera, identified) = autoAnswerSwitch(info)
+        let decision = CallPolicy.decide(switchOn: on, camera: camera, peerPremium: invite.premium == true,
+                                         identified: identified, locked: LockScreen.isLocked,
+                                         lastLocalInput: Presence.shared.lastLocalInput)
+        switch decision {
+        case .unavailable:
             // Nobody is there to answer, and a locked Mac never turns its camera on.
             link.answer(accept: false, reason: .unavailable)
             emit(.call(.declined(.unavailable), info))
-            return
+        case .answer(let camera) where CallPolicy.permissionsGranted(camera: camera):
+            // Said before the call starts, so the app and the audit log show it was automatic.
+            emit(.callAutoAnswered(info, video: camera))
+            link.answer(accept: true, video: camera)
+        case .answer, .ring:
+            // An automatic answer never asks for a permission: without it, the call rings.
+            emit(.call(event, info))
         }
-        emit(.call(event, info))
+    }
+
+    /// The device's "Answer calls automatically" switch, and whether Open0 knows for sure which device is calling.
+    private func autoAnswerSwitch(_ info: SessionInfo) -> (on: Bool, camera: Bool, identified: Bool) {
+        let state = store.snapshot
+        if let id = info.deviceID, let d = state.devices.first(where: { $0.id == id }) {
+            return (d.autoAnswer == true, d.autoAnswerCamera == true, true)
+        }
+        if let key = info.tailnetKey, let d = state.tailnetDevices.first(where: { $0.id == key }) {
+            return (d.autoAnswer == true, d.autoAnswerCamera == true, d.canAutoAnswer)
+        }
+        return (false, false, false)
+    }
+
+    /// "Answer calls automatically" for a paired device's ID or a tailnet device's key. Off by default. A tailnet
+    /// device known only by its name can't have it.
+    public func setAutoAnswer(_ on: Bool, camera: Bool, key: String) {
+        store.update { state in
+            if let i = state.devices.firstIndex(where: { $0.id == key }) {
+                state.devices[i].autoAnswer = on ? true : nil
+                state.devices[i].autoAnswerCamera = on && camera ? true : nil
+            }
+            if let i = state.tailnetDevices.firstIndex(where: { $0.id == key }) {
+                let ok = on && state.tailnetDevices[i].canAutoAnswer
+                state.tailnetDevices[i].autoAnswer = ok ? true : nil
+                state.tailnetDevices[i].autoAnswerCamera = ok && camera ? true : nil
+            }
+        }
+        emit(.stateChanged)
     }
     private var sweepTask: Task<Void, Never>?
     /// Open shells by device. They outlive a connection; see TerminalShell.

@@ -146,7 +146,7 @@ final class Premium: ObservableObject {
 
 /// Why the paywall opened: one line under the heading.
 enum PaywallReason: Equatable {
-    case moreComputers, locked(String), terminal, clipboard, groups, sync, widgets, lockScreen, watch
+    case moreComputers, locked(String), terminal, clipboard, groups, sync, widgets, lockScreen, watch, autoAnswer
 
     var text: String {
         switch self {
@@ -159,6 +159,7 @@ enum PaywallReason: Equatable {
         case .widgets: String(localized: "Siri, Spotlight, widgets and controls are part of Premium.")
         case .lockScreen: String(localized: "Sessions on the Lock Screen are part of Premium.")
         case .watch: String(localized: "Apple Watch is part of Premium.")
+        case .autoAnswer: String(localized: "Answering calls automatically is part of Premium. Calls with a tap stay free.")
         }
     }
 }

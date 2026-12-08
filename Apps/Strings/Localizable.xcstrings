@@ -4994,6 +4994,126 @@
         }
       }
     },
+    "Answer Automatically, Camera Off": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatisch annehmen, Kamera aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Responder automáticamente, cámara apagada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondre automatiquement, caméra désactivée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rispondi automaticamente, fotocamera spenta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動で応答、カメラオフ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atender automaticamente, câmera desligada"
+          }
+        }
+      }
+    },
+    "Answer Automatically, Camera On": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatisch annehmen, Kamera an"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Responder automáticamente, cámara encendida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondre automatiquement, caméra activée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rispondi automaticamente, fotocamera accesa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動で応答、カメラオン"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atender automaticamente, câmera ligada"
+          }
+        }
+      }
+    },
+    "Answer Calls Automatically": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe automatisch annehmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Responder llamadas automáticamente"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondre automatiquement aux appels"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rispondi automaticamente alle chiamate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "通話に自動で応答"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atender chamadas automaticamente"
+          }
+        }
+      }
+    },
     "Answer Without Video": {
       "localizations": {
         "de": {
@@ -5194,6 +5314,126 @@
         }
       }
     },
+    "Answered automatically, camera off": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatisch angenommen, Kamera aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Respondida automáticamente, cámara apagada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondu automatiquement, caméra désactivée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Risposta automatica, fotocamera spenta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動で応答しました、カメラオフ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atendida automaticamente, câmera desligada"
+          }
+        }
+      }
+    },
+    "Answered automatically, camera on": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatisch angenommen, Kamera an"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Respondida automáticamente, cámara encendida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondu automatiquement, caméra activée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Risposta automatica, fotocamera accesa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動で応答しました、カメラオン"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atendida automaticamente, câmera ligada"
+          }
+        }
+      }
+    },
+    "Answered automatically. Your camera is off.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Automatisch angenommen. Deine Kamera ist aus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Respondida automáticamente. Tu cámara está apagada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondu automatiquement. Votre caméra est désactivée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Risposta automatica. La tua fotocamera è spenta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "自動で応答しました。カメラはオフです。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atendida automaticamente. Sua câmera está desligada."
+          }
+        }
+      }
+    },
     "Answered on %@.": {
       "localizations": {
         "de": {
@@ -5230,6 +5470,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Respondido em %@."
+          }
+        }
+      }
+    },
+    "Answering calls automatically is part of Premium. Calls with a tap stay free.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe automatisch annehmen ist Teil von Premium. Anrufe mit einem Tippen bleiben kostenlos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Responder llamadas automáticamente es parte de Premium. Las llamadas con un toque siguen siendo gratis."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Répondre automatiquement aux appels fait partie de Premium. Les appels avec un toucher restent gratuits."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Rispondere automaticamente alle chiamate fa parte di Premium. Le chiamate con un tocco restano gratis."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "通話への自動応答はPremiumの機能です。タップでの通話は引き続き無料です。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Atender chamadas automaticamente faz parte do Premium. Chamadas com um toque continuam gratuitas."
           }
         }
       }
@@ -5634,6 +5914,46 @@
         }
       }
     },
+    "Ask Every Time": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Jedes Mal fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preguntar siempre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Toujours demander"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiedi ogni volta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "毎回確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perguntar sempre"
+          }
+        }
+      }
+    },
     "Ask again": {
       "localizations": {
         "de": {
@@ -5710,6 +6030,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Perguntar antes de apertar Enviar, Comprar, Apagar e afins"
+          }
+        }
+      }
+    },
+    "Ask every time": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Jedes Mal fragen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Preguntar siempre"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Toujours demander"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiedi ogni volta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "毎回確認"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Perguntar sempre"
           }
         }
       }
@@ -6630,6 +6990,206 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Ligando para %@…"
+          }
+        }
+      }
+    },
+    "Calls": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Llamadas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Appels"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiamate"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "通話"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chamadas"
+          }
+        }
+      }
+    },
+    "Calls from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe von %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Llamadas de %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Appels de %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chiamate da %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@からの通話"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chamadas de %@"
+          }
+        }
+      }
+    },
+    "Calls from %@ are answered automatically, with the camera off": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe von %@ werden automatisch angenommen, mit Kamera aus"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las llamadas de %@ se responden automáticamente, con la cámara apagada"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les appels de %@ sont répondus automatiquement, caméra désactivée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le chiamate da %@ ricevono risposta automatica, con la fotocamera spenta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@からの通話にカメラオフで自動応答します"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chamadas de %@ são atendidas automaticamente, com a câmera desligada"
+          }
+        }
+      }
+    },
+    "Calls from %@ are answered automatically, with the camera on": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe von %@ werden automatisch angenommen, mit Kamera an"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las llamadas de %@ se responden automáticamente, con la cámara encendida"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les appels de %@ sont répondus automatiquement, caméra activée"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le chiamate da %@ ricevono risposta automatica, con la fotocamera accesa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@からの通話にカメラオンで自動応答します"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chamadas de %@ são atendidas automaticamente, com a câmera ligada"
+          }
+        }
+      }
+    },
+    "Calls from %@ ring and wait for you": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe von %@ klingeln und warten auf dich"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Las llamadas de %@ suenan y te esperan"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les appels de %@ sonnent et vous attendent"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Le chiamate da %@ squillano e ti aspettano"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@からの通話は着信音が鳴り、応答を待ちます"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Chamadas de %@ tocam e esperam por você"
           }
         }
       }
@@ -20688,6 +21248,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Apenas enquanto um dispositivo estiver conectado"
+          }
+        }
+      }
+    },
+    "Only while someone is using this Mac and it's unlocked, and only when %@ has Open0 Premium.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nur wenn jemand diesen Mac benutzt und er entsperrt ist, und nur wenn %@ Open0 Premium hat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solo mientras alguien usa este Mac y está desbloqueado, y solo si %@ tiene Open0 Premium."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Seulement si quelqu'un utilise ce Mac et qu'il est déverrouillé, et seulement si %@ a Open0 Premium."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solo mentre qualcuno usa questo Mac ed è sbloccato, e solo se %@ ha Open0 Premium."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "誰かがこのMacを使っていてロックされていないときだけ、そして%@にOpen0 Premiumがあるときだけです。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Só enquanto alguém usa este Mac e ele está desbloqueado, e só se %@ tiver o Open0 Premium."
           }
         }
       }
@@ -36830,6 +37430,46 @@
         }
       }
     },
+    "While Open0 is open on this device and connected to this Mac, its calls start without a tap, with your camera off. Kept on this device only.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solange Open0 auf diesem Gerät offen und mit diesem Mac verbunden ist, starten seine Anrufe ohne Tippen, mit deiner Kamera aus. Nur auf diesem Gerät gespeichert."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mientras Open0 está abierto en este dispositivo y conectado a este Mac, sus llamadas empiezan sin tocar, con tu cámara apagada. Solo se guarda en este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Tant qu'Open0 est ouvert sur cet appareil et connecté à ce Mac, ses appels démarrent sans toucher, caméra désactivée. Conservé sur cet appareil uniquement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mentre Open0 è aperto su questo dispositivo e connesso a questo Mac, le sue chiamate iniziano senza tocchi, con la fotocamera spenta. Salvato solo su questo dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "このデバイスでOpen0が開いていてこのMacに接続している間、通話はタップなしでカメラオフのまま始まります。このデバイスにのみ保存されます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Enquanto o Open0 está aberto neste dispositivo e conectado a este Mac, as chamadas dele começam sem toque, com sua câmera desligada. Guardado só neste dispositivo."
+          }
+        }
+      }
+    },
     "Who connected, when, for how long, how and how well. Kept only on this Mac, newest first.": {
       "localizations": {
         "de": {
@@ -38232,6 +38872,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "atender uma chamada de %@"
+          }
+        }
+      }
+    },
+    "answer calls from %@ automatically": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Anrufe von %@ automatisch annehmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "responder automáticamente las llamadas de %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "répondre automatiquement aux appels de %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "rispondere automaticamente alle chiamate da %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@からの通話に自動で応答する"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "atender automaticamente as chamadas de %@"
           }
         }
       }

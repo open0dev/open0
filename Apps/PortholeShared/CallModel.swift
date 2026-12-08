@@ -39,6 +39,8 @@ final class CallModel: ObservableObject {
     var onPhase: ((Phase) -> Void)?
     /// Whether this side says it has Premium in its invites (the iPhone and iPad only).
     var premium: () -> Bool? = { nil }
+    /// Answer a ringing call by itself, camera off (Premium, docs/VIDEO-CALL.md). Checked when it rings.
+    var autoAnswer: () -> Bool = { false }
 
     var isLive: Bool { if case .live = phase { return true } else { return false } }
     var canCall: Bool { link.peerAccepts && phase == .idle }
@@ -131,6 +133,13 @@ final class CallModel: ObservableObject {
         case .ringing(let invite):
             peerPremium = invite.premium == true
             phase = .ringing(video: invite.video)
+            // Never asks for a permission: without the microphone already allowed, it rings like any call.
+            if autoAnswer(), AutoAnswerStore.canAnswerWithoutAsking {
+                Task {
+                    await answer(video: false)
+                    if isLive { notice = String(localized: "Answered automatically. Your camera is off.") }
+                }
+            }
         case .started(let send, let peer):
             sendsVideo = send
             cameraOn = send

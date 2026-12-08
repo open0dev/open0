@@ -315,7 +315,8 @@ private struct DevicesPane: View {
                                       inUse: model.snapshot?.session?.deviceID == d.id,
                                       listening: model.snapshot?.listening.contains(d.id) == true,
                                       setTerminal: { model.setTerminal($0, device: d) },
-                                      setAsks: { model.setAsks($0, key: d.id, name: d.name) }) {
+                                      setAsks: { model.setAsks($0, key: d.id, name: d.name) },
+                                      setAutoAnswer: { model.setAutoAnswer($0, camera: $1, key: d.id, name: d.name) }) {
                         Task { await model.revoke(d) }
                     }
                 }
@@ -345,7 +346,8 @@ private struct DevicesPane: View {
                     TailnetDeviceRow(device: d, inUse: model.snapshot?.session?.tailnetKey == d.id,
                                      canAsk: d.canAsk(ownerLogin: model.snapshot?.tailscale.loginName),
                                      listening: model.snapshot?.listening.contains(d.id) == true,
-                                     setAsks: { model.setAsks($0, key: d.id, name: d.name) }) { model.removeTailnet(d) }
+                                     setAsks: { model.setAsks($0, key: d.id, name: d.name) },
+                                     setAutoAnswer: { model.setAutoAnswer($0, camera: $1, key: d.id, name: d.name) }) { model.removeTailnet(d) }
                 }
                 Toggle(isOn: setting(model, \.trustMyTailnetDevices)) {
                     Text("Allow my own devices without asking")
@@ -415,6 +417,7 @@ private struct TailnetDeviceRow: View {
     let canAsk: Bool
     let listening: Bool
     let setAsks: (Bool) -> Void
+    let setAutoAnswer: (Bool, Bool) -> Void
     let remove: () -> Void
     @State private var confirming = false
 
@@ -430,6 +433,9 @@ private struct TailnetDeviceRow: View {
             if inUse { Text("In use").font(.caption.weight(.semibold)).foregroundStyle(.green) }
             if canAsk || device.asks == true {
                 AsksToggle(name: device.name, on: device.asks == true, listening: listening, set: setAsks)
+            }
+            if device.canAutoAnswer {
+                AutoAnswerMenu(name: device.name, on: device.autoAnswer == true, camera: device.autoAnswerCamera == true, set: setAutoAnswer)
             }
             Button(role: .destructive) { confirming = true } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
@@ -494,6 +500,7 @@ private struct SettingsDeviceRow: View {
     let listening: Bool
     let setTerminal: (Bool) -> Void
     let setAsks: (Bool) -> Void
+    let setAutoAnswer: (Bool, Bool) -> Void
     let revoke: () -> Void
     @State private var confirming = false
 
@@ -516,6 +523,7 @@ private struct SettingsDeviceRow: View {
                 .accessibilityLabel("Terminal for \(device.name)")
             }
             AsksToggle(name: device.name, on: device.asks == true, listening: listening, set: setAsks)
+            AutoAnswerMenu(name: device.name, on: device.autoAnswer == true, camera: device.autoAnswerCamera == true, set: setAutoAnswer)
             Button(role: .destructive) { confirming = true } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)
                 .help("Remove \(device.name)").accessibilityLabel("Remove \(device.name)")

@@ -91,8 +91,14 @@ public struct TailnetDevice: Codable, Identifiable, Hashable, Sendable {
     /// The person chose this device to answer the Mac's questions too. Only for devices signed in as the
     /// Mac's own Tailscale user that sent an install ID. Nil = no.
     public var asks: Bool?
+    /// "Answer calls automatically" (docs/VIDEO-CALL.md). Nil = no. Only for devices with a real install ID.
+    public var autoAnswer: Bool?
+    /// With `autoAnswer`: start with this Mac's camera on. Nil = camera off.
+    public var autoAnswerCamera: Bool?
 
     public var lastActivity: Date { lastUsed ?? allowedAt }
+    /// Auto-answer needs to know which device is calling: never for one known only by its name.
+    public var canAutoAnswer: Bool { InstallID.isValid(id) }
     /// Whether "Ask on this device" can be offered: a real install ID, and the Mac's own Tailscale user.
     public func canAsk(ownerLogin: String?) -> Bool {
         guard InstallID.isValid(id), let login, let ownerLogin else { return false }
@@ -186,6 +192,10 @@ public struct PairedDevice: Codable, Identifiable, Hashable, Sendable {
     public var info: DeviceInfo?
     /// The person chose this device to answer the Mac's questions too (`approve` sessions). Nil = no.
     public var asks: Bool?
+    /// "Answer calls automatically" (docs/VIDEO-CALL.md). Nil = no.
+    public var autoAnswer: Bool?
+    /// With `autoAnswer`: start with this Mac's camera on. Nil = camera off.
+    public var autoAnswerCamera: Bool?
 
     public var lastActivity: Date { lastUsed ?? pairedAt }
 

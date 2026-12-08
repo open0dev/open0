@@ -40,4 +40,11 @@ enum FreeTier {
         if kind == .terminal { return false }
         return !isLocked(host, among: hosts, premium: premium)
     }
+
+    /// Answering calls automatically is the one Premium-only call feature (docs/VIDEO-CALL.md). Never for the demo or
+    /// a one-time host (Get Help on a PC). Calls themselves need no rule: if `canOpen` let the session open, a call is
+    /// allowed in it.
+    static func canAutoAnswer(_ host: PairedHost, premium: Bool) -> Bool {
+        premium && host.oneTime != true && host.id != DemoMac.id
+    }
 }

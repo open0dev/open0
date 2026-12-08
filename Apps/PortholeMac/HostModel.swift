@@ -294,6 +294,15 @@ final class HostModel: ObservableObject {
         }
     }
 
+    /// "Answer calls automatically" for a device. Turning it on asks first, like other access; turning it off never does.
+    func setAutoAnswer(_ on: Bool, camera: Bool, key: String, name: String) {
+        Task {
+            if on, !(await AppLock.shared.require(String(localized: "answer calls from \(name) automatically"))) { return }
+            server?.setAutoAnswer(on, camera: camera, key: key)
+            refresh()
+        }
+    }
+
     /// "Ask on this device": the device also gets this Mac's questions. Turning it on asks first, like other access.
     func setAsks(_ on: Bool, key: String, name: String) {
         Task {
