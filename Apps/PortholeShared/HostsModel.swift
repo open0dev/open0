@@ -74,8 +74,15 @@ extension PairedHost {
 
 enum Keychain {
     private static let service = "app.porthole"
+    #if DEBUG
+    /// Screenshot runs (`-sampleMacs`, `-sampleHost`) never read or change the real keychain.
+    private static let off = UserDefaults.standard.bool(forKey: "sampleMacs") || UserDefaults.standard.bool(forKey: "sampleHost")
+    #else
+    private static let off = false
+    #endif
 
     static func set(_ data: Data, for account: String) {
+        guard !off else { return }
         let item: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
         let value: [CFString: Any] = [
             kSecValueData: data,
@@ -92,6 +99,7 @@ enum Keychain {
     /// `missing` means there is no such item (an unsigned build can have none), as opposed to one that
     /// can't be read now.
     static func read(_ account: String) -> (data: Data?, missing: Bool) {
+        guard !off else { return (nil, true) }
         let query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
@@ -105,6 +113,7 @@ enum Keychain {
     }
 
     static func delete(_ account: String) {
+        guard !off else { return }
         let query: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: account]
         SecItemDelete(query as CFDictionary)
     }
@@ -118,6 +127,10 @@ final class HostsModel: ObservableObject {
     var statusTask: Task<Void, Never>?
 
     init() {
+        #if DEBUG
+        // Sample Macs only: never read the real saved Macs into a screenshot.
+        if Self.samples { showSamples(); return }
+        #endif
         if let data = Keychain.get("hosts"), let saved = try? JSONDecoder().decode([PairedHost].self, from: data) {
             hosts = saved
         }

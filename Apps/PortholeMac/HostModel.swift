@@ -49,6 +49,25 @@ final class HostModel: ObservableObject {
     var settings: HostSettings { snapshot?.settings ?? server?.settings ?? HostSettings() }
     var isRunning: Bool { snapshot?.running == true }
 
+    #if DEBUG
+    /// `-sampleHost YES`: made-up devices for screenshots (`SampleScreens`). Starts no server and saves nothing.
+    static let sample = UserDefaults.standard.bool(forKey: "sampleHost")
+
+    init(sample snapshot: HostSnapshot) {
+        server = nil
+        self.snapshot = snapshot
+        screenRecordingOK = true
+        accessibilityOK = true
+    }
+    #endif
+
+    static func make() -> HostModel {
+        #if DEBUG
+        if sample { return HostModel(sample: .sample()) }
+        #endif
+        return HostModel()
+    }
+
     init() {
         do {
             server = try HostServer()

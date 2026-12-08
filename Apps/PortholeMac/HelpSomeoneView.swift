@@ -178,7 +178,14 @@ struct HelpSomeoneView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 64
     @StateObject private var model = HelpViewerModel()
     @State private var link = ""
-    @State private var name = NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
+    @State private var name = HelpSomeoneView.defaultName
+
+    private static var defaultName: String {
+        #if DEBUG
+        if HostModel.sample { return "Sam" }    // screenshots never show the real person's name
+        #endif
+        return NSFullUserName().split(separator: " ").first.map(String.init) ?? ""
+    }
 
     var body: some View {
         content
