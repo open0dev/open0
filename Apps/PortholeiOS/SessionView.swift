@@ -50,7 +50,13 @@ struct SessionView: View {
     private let tip = ExtrasTip()
 
     /// The demo shows everything.
-    private var extrasOpen: Bool { premium.unlocked || model.host.id == DemoMac.id }
+    private var extrasOpen: Bool {
+        #if DEBUG
+        // `-lockedDemo YES`: the demo as it looks without Premium, for screenshots of the locked extras.
+        if UserDefaults.standard.bool(forKey: "lockedDemo") { return premium.unlocked }
+        #endif
+        return premium.unlocked || model.host.id == DemoMac.id
+    }
 
     /// Folded like a small laptop: the hinge runs across the screen.
     private var laptop: Bool { halfFolded && upright && laptopAllowed }

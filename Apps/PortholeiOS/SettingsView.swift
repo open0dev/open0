@@ -18,10 +18,12 @@ struct SettingsView: View {
     @State private var path: [SettingsPage] = Self.startPath
     @Environment(\.dismiss) private var dismiss
 
-    /// `-settings appearance` in Debug builds opens that page, for screenshots.
+    /// `-settings appearance` (or siri, sessions) in Debug builds opens that page, for screenshots.
     private static var startPath: [SettingsPage] {
         #if DEBUG
         if UserDefaults.standard.string(forKey: "settings") == "appearance" { return [.appearance] }
+        if UserDefaults.standard.string(forKey: "settings") == "siri" { return [.siri] }
+        if UserDefaults.standard.string(forKey: "settings") == "sessions" { return [.sessions] }
         #endif
         return []
     }
@@ -42,18 +44,14 @@ struct SettingsView: View {
                     }
                 }
                 Section {
-                    link(.siri, "Siri, Widgets & Lock Screen", "square.grid.2x2.fill", .blue)
+                    link(.siri, "Siri, Widgets & Lock Screen", "square.grid.2x2.fill", .blue, premium: premium.badge)
                     // Turning sync on needs Premium. Once on, it stays on (and can be turned off) without it.
-                    if SyncStore.shared != nil, !premium.unlocked, !hosts.syncOn {
-                        Button { paywallReason = .sync; showPaywall = true } label: {
-                            SettingsLabel(title: "iCloud", symbol: "icloud.fill", color: Color(red: 0.25, green: 0.56, blue: 0.95),
-                                          value: String(localized: "Premium"))
-                        }
-                        .foregroundStyle(.primary)
-                        .accessibilityHint("Needs Open0 Premium.")
-                    } else if SyncStore.shared != nil {
+                    if SyncStore.shared != nil {
+                        let syncLocked = !premium.unlocked && !hosts.syncOn
                         link(.iCloud, "iCloud", "icloud.fill", Color(red: 0.25, green: 0.56, blue: 0.95),
-                             value: hosts.syncOn ? String(localized: "On") : String(localized: "Off"))
+                             value: hosts.syncOn ? String(localized: "On") : String(localized: "Off"),
+                             premium: premium.required ? !syncLocked : nil)
+                            .premiumGate(.sync, locked: syncLocked) { paywallReason = .sync; showPaywall = true }
                     }
                 }
                 Section {
@@ -84,8 +82,9 @@ struct SettingsView: View {
         }
     }
 
-    private func link(_ page: SettingsPage, _ title: LocalizedStringKey, _ symbol: String, _ color: Color, value: String? = nil) -> some View {
-        NavigationLink(value: page) { SettingsLabel(title: title, symbol: symbol, color: color, value: value) }
+    private func link(_ page: SettingsPage, _ title: LocalizedStringKey, _ symbol: String, _ color: Color, value: String? = nil,
+                      premium: Bool? = nil) -> some View {
+        NavigationLink(value: page) { SettingsLabel(title: title, symbol: symbol, color: color, value: value, premium: premium) }
     }
 
     private var premiumCard: some View {
@@ -139,6 +138,7 @@ enum SettingsPage: Hashable {
 
 private struct SessionsPage: View {
     @EnvironmentObject private var clipboard: ClipboardHistory
+    @ObservedObject private var premium = Premium.shared
     @AppStorage(SessionView.defaultPointerKey) private var defaultPointer = ""
     @AppStorage(TrackpadLayout.key) private var trackpad = false
     @AppStorage(SessionView.autoKeyboardKey) private var autoKeyboard = true
@@ -183,7 +183,10 @@ private struct SessionsPage: View {
             }
             Section {
                 Toggle("Keep controls open", isOn: $pinControls)
-                Toggle("Keep a clipboard history", isOn: $clipboard.enabled)
+                Toggle(isOn: $clipboard.enabled.premium(premium.unlocked)) {
+                    HStack { Text("Keep a clipboard history"); PremiumTag() }
+                }
+                .premiumGate(.clipboard)
             } header: {
                 Text("Controls")
             } footer: {
@@ -263,21 +266,31 @@ private struct SiriPage: View {
     @AppStorage(SessionActivity.key) private var liveActivity = true
     @AppStorage(WatchBridge.answersKey) private var watchAnswers = true
     @ObservedObject private var watch = WatchBridge.shared
+    @ObservedObject private var premium = Premium.shared
 
     var body: some View {
         Form {
             if watch.paired {
                 Section {
-                    Toggle("Answer from Apple Watch", isOn: $watchAnswers)
-                        .onChange(of: watchAnswers) { watch.settingChanged() }
+                    Toggle(isOn: $watchAnswers.premium(premium.keepsExtras)) {
+                        HStack { Text("Answer from Apple Watch"); PremiumTag(unlocked: premium.keepsExtras) }
+                    }
+                    .onChange(of: watchAnswers) { watch.settingChanged() }
+                    .premiumGate(.watch, locked: !premium.keepsExtras)
                 } footer: {
                     Text("Your Watch shows your Macs and who is connected, and can end sessions. With this on, it can also answer when a Mac asks. Allow needs your Watch unlocked and on your wrist.")
                 }
             }
             Section {
-                Toggle("Show my Macs in Siri, Spotlight and widgets", isOn: $systemLinks)
-                    .onChange(of: systemLinks) { hosts.publish() }
-                Toggle("Show sessions on the Lock Screen", isOn: $liveActivity)
+                Toggle(isOn: $systemLinks.premium(premium.keepsExtras)) {
+                    HStack { Text("Show my Macs in Siri, Spotlight and widgets"); PremiumTag(unlocked: premium.keepsExtras) }
+                }
+                .onChange(of: systemLinks) { hosts.publish() }
+                .premiumGate(.widgets, locked: !premium.keepsExtras)
+                Toggle(isOn: $liveActivity.premium(premium.unlocked)) {
+                    HStack { Text("Show sessions on the Lock Screen"); PremiumTag() }
+                }
+                .premiumGate(.lockScreen)
             } footer: {
                 Text("Only the names of your Macs and when you used them, kept on this device. Opening one still asks for your lock. The Lock Screen leaves out the name while the lock is on.")
             }

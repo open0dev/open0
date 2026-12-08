@@ -34,11 +34,14 @@ struct SettingsLabel: View {
     let symbol: String
     let color: Color
     var value: String?
+    /// A Premium badge after the title: false locked, true included, nil none.
+    var premium: Bool? = nil
 
     var body: some View {
         HStack(spacing: 12) {
             SettingsTile(symbol: symbol, color: color)
             Text(title)
+            if let premium { PremiumBadge(unlocked: premium) }
             if let value {
                 Spacer(minLength: 8)
                 Text(verbatim: value).foregroundStyle(.secondary).lineLimit(1)

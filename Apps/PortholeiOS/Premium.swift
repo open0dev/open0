@@ -29,11 +29,24 @@ final class Premium: ObservableObject {
 
     init(required: Bool) {
         self.required = required
+        #if DEBUG
+        if required, let fake = Self.debugPlan { plan = fake; refreshed = true; return }
+        #endif
         // Asking the App Store can show a sign-in box, so free Get Help never causes one.
         if required, UserDefaults.standard.bool(forKey: Self.boughtKey) { listen() }
     }
 
     private static let boughtKey = "premium.bought"
+
+    #if DEBUG
+    private static var debugPlan: Plan? {
+        switch UserDefaults.standard.string(forKey: "premiumPlan") {
+        case "lifetime": .lifetime
+        case "yearly": .yearly
+        default: nil
+        }
+    }
+    #endif
 
     private func listen() {
         guard required, updates == nil else { return }
@@ -62,6 +75,10 @@ final class Premium: ObservableObject {
 
     func refresh() async {
         guard required else { return }
+        #if DEBUG
+        // `-premiumPlan lifetime` (or yearly) in Debug builds: Premium without a purchase, for screenshots.
+        if let fake = Self.debugPlan { plan = fake; refreshed = true; return }
+        #endif
         var found = Plan.none
         for await result in Transaction.currentEntitlements {
             guard case .verified(let t) = result, t.revocationDate == nil else { continue }
@@ -129,7 +146,7 @@ final class Premium: ObservableObject {
 
 /// Why the paywall opened: one line under the heading.
 enum PaywallReason: Equatable {
-    case moreComputers, locked(String), terminal, clipboard, groups, sync
+    case moreComputers, locked(String), terminal, clipboard, groups, sync, widgets, lockScreen, watch
 
     var text: String {
         switch self {
@@ -139,6 +156,9 @@ enum PaywallReason: Equatable {
         case .clipboard: String(localized: "Copy, paste and sending files are part of Premium.")
         case .groups: String(localized: "Groups are part of Premium.")
         case .sync: String(localized: "iCloud sync is part of Premium.")
+        case .widgets: String(localized: "Siri, Spotlight, widgets and controls are part of Premium.")
+        case .lockScreen: String(localized: "Sessions on the Lock Screen are part of Premium.")
+        case .watch: String(localized: "Apple Watch is part of Premium.")
         }
     }
 }
