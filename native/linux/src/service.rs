@@ -272,7 +272,8 @@ impl Service {
         }
         if said.is_empty() {
             let s = self.status();
-            said.push(format!("name: {}\nauto-revoke: {} days (0: never)", s.host_name, s.auto_revoke_days));
+            let message = format!("name: {}\nauto-revoke: {} days (0: never)", s.host_name, s.auto_revoke_days);
+            return Reply::Done { message };
         }
         for line in &said {
             self.log(&format!("Config: {line}"));

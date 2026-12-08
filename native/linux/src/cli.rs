@@ -214,8 +214,13 @@ pub fn dialog(mut conn: Conn, help: bool, terminal: bool, mut yes: bool, user: &
         };
         match reply {
             Reply::Link { url, seconds } => {
-                let who = if help { "the person helping you" } else { "your iPhone, iPad or Mac" };
-                println!("Scan this with Open0 on {who}, or send the link (it's secret until used):");
+                if help {
+                    println!("Send this link to the person helping you, or have them scan it with Open0 (it's secret until used):");
+                } else {
+                    println!(
+                        "Scan this with Open0 on your iPhone, iPad or Mac, or send the link (it's secret until used):"
+                    );
+                }
                 if let Some(art) = qr::draw(&url, std::io::stdout().is_terminal()) {
                     print!("{art}");
                 }
