@@ -220,6 +220,7 @@ struct ClientSessionView: View {
     @StateObject var model: SessionModel
     @EnvironmentObject private var clipboard: ClipboardHistory
     @Environment(\.dismissWindow) private var dismissWindow
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(TrackpadLayout.key) private var showTrackpad = false
     /// In full screen, keep the toolbar showing instead of hiding it with the menu bar.
     @AppStorage("pinSessionToolbar") private var pinToolbar = false
@@ -244,7 +245,7 @@ struct ClientSessionView: View {
             overlay
             VStack { UnlockBanner(model: model); QualitySuggestion(model: model); ExtrasBanner(extras: model.extras); Spacer() }.padding(.top, 10)
         }
-        .animation(.snappy, value: model.suggestion)
+        .animation(reduceMotion ? nil : .snappy, value: model.suggestion)
         .frame(minWidth: 480, minHeight: 300)
         .navigationTitle("\(model.host.name) \(model.kind == .screen ? "Screen" : "Terminal")")
         .navigationSubtitle(model.state == .connected ? model.summary : "")

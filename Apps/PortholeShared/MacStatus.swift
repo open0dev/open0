@@ -32,25 +32,36 @@ enum MacStatus: Equatable {
 }
 
 /// A small mark in the status color, with a shape of its own so color isn't the only cue:
-/// a dot when ready, a ring when off, a diamond when it answers but can't be used. VoiceOver reads the status instead.
+/// a dot when ready (a check with Differentiate Without Color), a ring when off, a diamond when it answers but can't be used.
+/// VoiceOver reads the status instead.
 struct StatusLight: View {
     let status: MacStatus?
     @Environment(\.appStyle) private var style
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var noColor
+    /// Grows with the text next to it.
+    @ScaledMetric(relativeTo: .caption) private var side: CGFloat = 9
+
+    /// Increase Contrast: a thicker ring, and an outline round the dot.
+    private var strong: Bool { contrast == .increased }
 
     var body: some View {
         let s = status ?? .checking
         Group {
             switch s {
+            case .ready where noColor:
+                // A check says "ready" without the green.
+                Image(systemName: "checkmark.circle.fill").font(.system(size: side * 1.2, weight: .semibold)).foregroundStyle(style.ready)
             case .ready:
-                Circle().fill(style.ready).frame(width: 9, height: 9)
-                    .overlay(Circle().strokeBorder(.background.opacity(0.6), lineWidth: 1))
+                Circle().fill(style.ready).frame(width: side, height: side)
+                    .overlay(Circle().strokeBorder(strong ? AnyShapeStyle(.primary) : AnyShapeStyle(.background.opacity(0.6)), lineWidth: strong ? 1.5 : 1))
             case .noAccess:
-                RoundedRectangle(cornerRadius: 1.5).fill(style.noAccess).frame(width: 7.5, height: 7.5)
+                RoundedRectangle(cornerRadius: side / 6).fill(style.noAccess).frame(width: side * 0.83, height: side * 0.83)
                     .rotationEffect(.degrees(45))
-                    .frame(width: 10, height: 10)
+                    .frame(width: side * 1.1, height: side * 1.1)
             case .off, .checking:
-                Circle().strokeBorder(style.off, lineWidth: 2).frame(width: 9, height: 9)
-                    .opacity(s == .checking ? 0.5 : 1)
+                Circle().strokeBorder(style.off, lineWidth: side * (strong ? 0.33 : 0.22)).frame(width: side, height: side)
+                    .opacity(s == .checking ? (strong ? 0.7 : 0.5) : 1)
             }
         }
         .accessibilityElement()

@@ -97,19 +97,31 @@ extension View {
     }
 }
 
+/// A colored dot. With Differentiate Without Color it shows `symbol` instead, so the color isn't the only cue.
+/// It pulses while in use, unless Reduce Motion is on.
 struct StatusDot: View {
     var color: Color
     var pulsing = false
+    var symbol = "circle.fill"
     @State private var on = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityDifferentiateWithoutColor) private var noColor
+    @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
-        Circle()
-            .fill(color)
-            .frame(width: 8, height: 8)
-            .overlay(Circle().stroke(color.opacity(0.5), lineWidth: 4).scaleEffect(on ? 1.8 : 1).opacity(pulsing ? (on ? 0 : 1) : 0))
-            .onAppear {
-                guard pulsing else { return }
-                withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true }
-            }
+        if noColor {
+            Image(systemName: symbol).font(.caption.weight(.semibold)).foregroundStyle(color).accessibilityHidden(true)
+        } else {
+            Circle()
+                .fill(color)
+                .frame(width: 8, height: 8)
+                .overlay { if contrast == .increased { Circle().strokeBorder(.primary.opacity(0.6), lineWidth: 1) } }
+                .overlay(Circle().stroke(color.opacity(0.5), lineWidth: 4).scaleEffect(on ? 1.8 : 1).opacity(pulsing && !still ? (on ? 0 : 1) : 0))
+                .onAppear {
+                    guard pulsing, !still else { return }
+                    withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { on = true }
+                }
+                .accessibilityHidden(true)
+        }
     }
 }
 

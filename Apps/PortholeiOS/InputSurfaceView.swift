@@ -545,11 +545,17 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
 
     // MARK: Accessibility
 
+    /// Actions from the session around this view (keyboard, trackpad, close). They follow the clicks and scrolling.
+    var sessionActions: [UIAccessibilityCustomAction] = [] {
+        didSet { setUpAccessibility() }
+    }
+
     /// With VoiceOver on, gestures here still reach the Mac; the rotor has the clicks.
+    /// Switch Control and Voice Control use the same actions, by name ("Tap Right Click").
     private func setUpAccessibility() {
         isAccessibilityElement = true
         accessibilityTraits = .allowsDirectInteraction
-        accessibilityHint = String(localized: "Gestures here control the Mac. Actions has clicking and scrolling.")
+        accessibilityHint = String(localized: "Gestures here control the Mac. Actions has clicks, scrolling, the keyboard and more.")
         func action(_ name: String, _ run: @escaping (InputSurfaceView) -> Void) -> UIAccessibilityCustomAction {
             UIAccessibilityCustomAction(name: name) { [weak self] _ in
                 guard let self else { return false }
@@ -559,11 +565,11 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         }
         accessibilityCustomActions = [
             action(String(localized: "Click")) { $0.buttonClick(.left) },
-            action(String(localized: "Double-click")) { $0.buttonClick(.left, count: 2) },
-            action(String(localized: "Right-click")) { $0.buttonClick(.right) },
-            action(String(localized: "Scroll up")) { $0.scrollStep(120) },
-            action(String(localized: "Scroll down")) { $0.scrollStep(-120) },
-        ]
+            action(String(localized: "Right Click")) { $0.buttonClick(.right) },
+            action(String(localized: "Double Click")) { $0.buttonClick(.left, count: 2) },
+            action(String(localized: "Scroll Up")) { $0.scrollStep(120) },
+            action(String(localized: "Scroll Down")) { $0.scrollStep(-120) },
+        ] + sessionActions
     }
 
     private func scrollStep(_ dy: Double) {

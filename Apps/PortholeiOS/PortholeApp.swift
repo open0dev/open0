@@ -125,12 +125,17 @@ struct HomeView: View {
     @AppStorage(MacLayout.key) private var layout = MacLayout.saved
     @Environment(\.appStyle) private var style
     @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .footnote) private var chipDot: CGFloat = 7
     @State private var onTailnet = TailscaleInterface.tailnetIPv4() != nil
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var hSize
     @Environment(\.verticalSizeClass) private var vSize
 
-    private var columns: [GridItem] { [GridItem(.adaptive(minimum: vSize == .regular && hSize == .regular ? 220 : 160, maximum: 320), spacing: 14, alignment: .top)] }
+    /// One column at the accessibility text sizes: two cards side by side cut every name short.
+    private var columns: [GridItem] {
+        if typeSize.isAccessibilitySize { return [GridItem(.flexible(), alignment: .top)] }
+        return [GridItem(.adaptive(minimum: vSize == .regular && hSize == .regular ? 220 : 160, maximum: 320), spacing: 14, alignment: .top)]
+    }
 
     var body: some View {
         NavigationStack {
@@ -362,7 +367,7 @@ struct HomeView: View {
     private func groupSection(_ group: MacGroup, _ list: [PairedHost]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Button {
-                withAnimation(.snappy) { groups.value.toggle(group.id) }
+                withAnimation(calm(.snappy)) { groups.value.toggle(group.id) }
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "chevron.right")
@@ -381,7 +386,7 @@ struct HomeView: View {
             .accessibilityAddTraits(.isHeader)
             .contextMenu {
                 Button { groupName = group.name; naming = .rename(group) } label: { Label("Rename Group", systemImage: "pencil") }
-                Button(role: .destructive) { withAnimation { groups.value.delete(group.id) } } label: {
+                Button(role: .destructive) { withAnimation(calm()) { groups.value.delete(group.id) } } label: {
                     Label("Delete Group", systemImage: "folder.badge.minus")
                 }
             }
@@ -404,12 +409,12 @@ struct HomeView: View {
         let current = groups.value.group(of: host.id)
         return Menu {
             ForEach(groups.value.groups) { g in
-                Button { withAnimation { groups.value.move(host.id, to: g.id) } } label: {
+                Button { withAnimation(calm()) { groups.value.move(host.id, to: g.id) } } label: {
                     if g.id == current?.id { Label(g.name, systemImage: "checkmark") } else { Text(g.name) }
                 }
             }
             if current != nil {
-                Button { withAnimation { groups.value.move(host.id, to: nil) } } label: { Label("Remove from Group", systemImage: "folder.badge.minus") }
+                Button { withAnimation(calm()) { groups.value.move(host.id, to: nil) } } label: { Label("Remove from Group", systemImage: "folder.badge.minus") }
             }
             Divider()
             Button { groupName = ""; naming = .new(host.id) } label: { Label("New Group…", systemImage: "folder.badge.plus") }
@@ -419,7 +424,7 @@ struct HomeView: View {
     }
 
     private func nameGroup(_ what: GroupNaming) {
-        withAnimation {
+        withAnimation(calm()) {
             switch what {
             case .new(let hostID):
                 if let g = groups.value.create(groupName) { groups.value.move(hostID, to: g.id) }
@@ -434,7 +439,7 @@ struct HomeView: View {
         let needed = hosts.hosts.contains { $0.usesTailscale && !$0.usesTailcat }
         let color: Color = onTailnet ? style.ready : (needed ? .orange : .secondary)
         return HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 7, height: 7)
+            Circle().fill(color).frame(width: chipDot, height: chipDot).accessibilityHidden(true)
             Text(onTailnet ? String(localized: "Tailscale on") : String(localized: "Tailscale off"))
                 .font(.footnote.weight(.semibold))
         }
@@ -567,6 +572,9 @@ enum MacLayout: String, CaseIterable, Identifiable {
 }
 
 struct MacCard: View {
+    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 46
+    @ScaledMetric(relativeTo: .body) private var smallIconSide: CGFloat = 32
+    @ScaledMetric(relativeTo: .caption2) private var lockSize: CGFloat = 9
     let host: PairedHost
     var status: MacStatus? = nil
     var layout = MacLayout.cards
@@ -587,7 +595,7 @@ struct MacCard: View {
 
     private func badge(_ image: Image, _ kind: SessionKind) -> some View {
         image.overlay(alignment: .topTrailing) {
-            if needsPremium(kind) { Image(systemName: "lock.fill").font(.system(size: 9, weight: .bold)).offset(x: 8, y: -4) }
+            if needsPremium(kind) { Image(systemName: "lock.fill").font(.system(size: lockSize, weight: .bold)).offset(x: lockSize * 0.9, y: -lockSize * 0.45) }
         }
     }
 
@@ -621,7 +629,7 @@ struct MacCard: View {
         }
     }
 
-    private var icon: some View { iconView(46) }
+    private var icon: some View { iconView(iconSide) }
 
     private func iconView(_ side: CGFloat) -> some View {
         Image(systemName: host.symbol)
@@ -652,7 +660,7 @@ struct MacCard: View {
     /// One line per Mac: icon, name, light, and icon buttons. Falls back to the list row at large text sizes.
     private var compactRow: some View {
         HStack(spacing: 10) {
-            iconView(32)
+            iconView(smallIconSide)
             VStack(alignment: .leading, spacing: 2) {
                 Text(host.name).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -673,11 +681,11 @@ struct MacCard: View {
 
     private var details: some View {
         Group {
-            Text(host.name).font(.headline).foregroundStyle(.primary).lineLimit(1)
-            if let what = host.device?.summary { Text(verbatim: what).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8) }
+            Text(host.name).font(.headline).foregroundStyle(.primary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            if let what = host.device?.summary { Text(verbatim: what).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8) }
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 StatusLight(status: status).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 1 }
-                Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
             }
         }
     }
@@ -714,6 +722,13 @@ struct MacCard: View {
         Group {
             if compact {
                 compactRow
+            } else if typeSize.isAccessibilitySize {
+                // Largest text: everything in one column, so names and status wrap instead of being cut.
+                VStack(alignment: .leading, spacing: 10) {
+                    icon.padding(.trailing, 34)
+                    details
+                    buttons
+                }
             } else if layout != .cards {
                 listRow
             } else {
@@ -736,6 +751,7 @@ struct MacCard: View {
 // MARK: - Add a Mac
 
 struct AddMacView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 64
     @EnvironmentObject var hosts: HostsModel
     @Environment(\.dismiss) private var dismiss
     let initial: PairingInvite?
@@ -765,7 +781,8 @@ struct AddMacView: View {
                     }
 
                     if let pairingCode, busy {
-                        Text(pairingCode).font(.system(size: 64, weight: .bold, design: .monospaced))
+                        Text(pairingCode).font(.system(size: codeSize, weight: .bold, design: .monospaced))
+                            .lineLimit(1).minimumScaleFactor(0.4)
                             .frame(maxWidth: .infinity)
                             .accessibilityLabel(pairingCode.map(String.init).joined(separator: " "))
                     }

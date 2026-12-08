@@ -24,7 +24,7 @@ struct RequestView: View {
                     Spacer()
                 }
                 if let code = request.code {
-                    Text(code).font(.system(.title, design: .monospaced).weight(.bold)).frame(maxWidth: .infinity)
+                    Text(code).font(.system(.title, design: .monospaced).weight(.bold)).lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
                         .accessibilityLabel(Text(code.map(String.init).joined(separator: " ")))
                     Text("Allow only if your device shows the same code.").font(.footnote).foregroundStyle(.secondary)
                 }
@@ -186,6 +186,8 @@ struct KillSwitchView: View {
 struct SleepyMacView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var still
+    /// Grows with the text, like everything else here.
+    @ScaledMetric(relativeTo: .headline) private var unit: CGFloat = 1
     @State private var start = Date()
 
     var body: some View {
@@ -194,20 +196,20 @@ struct SleepyMacView: View {
             VStack(spacing: 8) {
                 ZStack {
                     Image(systemName: "laptopcomputer")
-                        .font(.system(size: 54))
+                        .font(.system(size: 54 * unit))
                         .foregroundStyle(.tint)
                         // A slow breath, and one big yawn near the start.
                         .scaleEffect(still ? 1 : 1 + 0.03 * sin(s * 2) + yawn(s))
                     ForEach(0..<3, id: \.self) { i in
                         let phase = (s * 0.5 + Double(i) / 3).truncatingRemainder(dividingBy: 1)
                         Text(verbatim: "z")
-                            .font(.system(size: 12 + 8 * phase, weight: .semibold, design: .rounded))
+                            .font(.system(size: (12 + 8 * phase) * unit, weight: .semibold, design: .rounded))
                             .foregroundStyle(.secondary)
                             .opacity(still ? (i == 0 ? 1 : 0) : 1 - phase)
-                            .offset(x: 30 + 12 * phase, y: -24 - 40 * phase)
+                            .offset(x: (30 + 12 * phase) * unit, y: (-24 - 40 * phase) * unit)
                     }
                 }
-                .frame(height: 100)
+                .frame(height: 100 * unit)
                 Text("All quiet.").font(.headline)
                 Text("No one is connected, so your Macs are having a nap.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)

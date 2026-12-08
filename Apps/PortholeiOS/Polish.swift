@@ -36,11 +36,44 @@ private struct CalmAnimation<V: Equatable>: ViewModifier {
     func body(content: Content) -> some View { content.animation(reduce ? .easeInOut(duration: 0.15) : .snappy, value: value) }
 }
 
+/// The animation, or none when Reduce Motion is on: things change in place instead of sliding or growing.
+@MainActor
+func calm(_ animation: Animation? = .default) -> Animation? {
+    UIAccessibility.isReduceMotionEnabled ? nil : animation
+}
+
 /// Announced by VoiceOver.
 @MainActor
 func announce(_ text: String) {
     guard UIAccessibility.isVoiceOverRunning else { return }
     AccessibilityNotification.Announcement(text).post()
+}
+
+extension View {
+    /// VoiceOver says when a session connects, reconnects, waits for the Mac to allow it, or ends (and why).
+    func spokenStatus(_ model: SessionModel) -> some View { modifier(SpokenStatus(model: model)) }
+}
+
+private struct SpokenStatus: ViewModifier {
+    @ObservedObject var model: SessionModel
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: model.state) { old, state in
+                switch state {
+                case .connected: announce(String(localized: "Connected to \(model.host.name)"))
+                case .ended(let reason): announce(String(localized: "Disconnected. \(reason)"))
+                case .connecting:
+                    if case .ended = old { announce(String(localized: "Reconnecting to \(model.host.name)")) }
+                }
+            }
+            .onChange(of: model.waitingForApproval) { _, waiting in
+                if waiting { announce(String(localized: "Waiting for \(model.host.name) to allow this device…")) }
+            }
+            .onChange(of: model.terminalQuiet) { _, quiet in
+                if quiet { announce(String(localized: "The Mac may be asking for permission. Answer on the Mac.")) }
+            }
+    }
 }
 
 // MARK: - Tips

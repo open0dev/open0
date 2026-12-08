@@ -63,7 +63,7 @@ struct MenuPanel: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Open0").font(.headline)
                 HStack(spacing: 6) {
-                    StatusDot(color: statusColor, pulsing: model.snapshot?.session != nil)
+                    StatusDot(color: statusColor, pulsing: model.snapshot?.session != nil, symbol: statusSymbol)
                     Text(statusLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
             }
@@ -86,6 +86,12 @@ struct MenuPanel: View {
         if model.startError != nil || !model.permissionsOK { return .orange }
         if model.snapshot?.session != nil { return .green }
         return model.isRunning ? .accentColor : .secondary
+    }
+
+    private var statusSymbol: String {
+        if model.startError != nil || !model.permissionsOK { return "exclamationmark.triangle.fill" }
+        if model.snapshot?.session != nil { return "dot.radiowaves.left.and.right" }
+        return model.isRunning ? "checkmark.circle.fill" : "pause.circle"
     }
 
     private var statusText: String {
@@ -276,7 +282,7 @@ private struct WayIn: View {
     let on: Bool
     var body: some View {
         HStack(spacing: 5) {
-            StatusDot(color: on ? .green : Color.secondary.opacity(0.4))
+            StatusDot(color: on ? .green : Color.secondary.opacity(0.4), symbol: on ? "checkmark.circle.fill" : "minus.circle")
             Text(verbatim: title).font(.caption).foregroundStyle(on ? .primary : .secondary)
         }
         .accessibilityElement(children: .combine)

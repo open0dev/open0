@@ -51,10 +51,11 @@ struct SwipeCode {
 // MARK: - Comet trail
 
 /// Sparks that follow a finger. Drawn here only; the Mac never sees them.
+/// With Reduce Motion the sparks stay where they are born and fade, instead of flying off and shrinking.
 final class CometTrail {
     let layer = CAEmitterLayer()
 
-    init(color: UIColor) {
+    init(color: UIColor, still: Bool = UIAccessibility.isReduceMotionEnabled) {
         layer.emitterShape = .point
         layer.renderMode = .additive
         layer.birthRate = 0
@@ -70,6 +71,13 @@ final class CometTrail {
         spark.scaleSpeed = -0.6
         spark.alphaSpeed = -1.4
         spark.color = color.cgColor
+        if still {
+            spark.birthRate = 60
+            spark.velocity = 0
+            spark.velocityRange = 0
+            spark.scaleRange = 0
+            spark.scaleSpeed = 0
+        }
         layer.emitterCells = [spark]
     }
 

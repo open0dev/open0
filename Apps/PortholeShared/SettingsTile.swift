@@ -7,10 +7,15 @@ struct SettingsTile: View {
     let symbol: String
     let color: Color
 
+    // Grow with the text next to them.
     #if os(macOS)
-    private let size: CGFloat = 22, radius: CGFloat = 6, glyph: CGFloat = 12
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 22
+    @ScaledMetric(relativeTo: .body) private var radius: CGFloat = 6
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 12
     #else
-    private let size: CGFloat = 29, radius: CGFloat = 7, glyph: CGFloat = 15
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 29
+    @ScaledMetric(relativeTo: .body) private var radius: CGFloat = 7
+    @ScaledMetric(relativeTo: .body) private var glyph: CGFloat = 15
     #endif
 
     var body: some View {

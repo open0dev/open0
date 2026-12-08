@@ -44,6 +44,9 @@ struct SessionView: View {
     @AppStorage(defaultPointerKey) private var defaultPointer = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityDifferentiateWithoutColor) private var noColor
+    @Environment(\.colorSchemeContrast) private var contrast
+    @ScaledMetric(relativeTo: .largeTitle) private var endedIcon: CGFloat = 44
+    @ScaledMetric(relativeTo: .caption) private var dot: CGFloat = 7
     private let tip = ExtrasTip()
 
     /// The demo shows everything.
@@ -64,7 +67,10 @@ struct SessionView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
-            SurfaceRepresentable(model: model, mode: pointerMode, laptop: laptop, trackpad: padRect, onZoom: { zoom = $0 }, onKeyboardHeight: { softKeyboardHeight = $0 }) { surface = $0 }
+            SurfaceRepresentable(model: model, mode: pointerMode, laptop: laptop, trackpad: padRect, onZoom: { zoom = $0 }, onKeyboardHeight: { softKeyboardHeight = $0 }) {
+                surface = $0
+                $0.sessionActions = sessionActions
+            }
                 .ignoresSafeArea()
                 .onDrop(of: [.item], isTargeted: nil) { providers in
                     guard model.state == .connected, model.extras.hasClipboard else { return false }
@@ -99,14 +105,9 @@ struct SessionView: View {
         }
         .onChange(of: model.state) { _, state in
             if state == .connected, !TutorialStep.seen(pointerMode) { showTutorial = true }
-            switch state {
-            case .connected:
-                announce(String(localized: "Connected to \(model.host.name)"))
-                Task { await ExtrasTip.connected.donate() }
-            case .ended(let reason): announce(reason)
-            case .connecting: break
-            }
+            if state == .connected { Task { await ExtrasTip.connected.donate() } }
         }
+        .spokenStatus(model)
         .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { upright = $0 }
         .background {
             GeometryReader { g in
@@ -139,6 +140,22 @@ struct SessionView: View {
         }
     }
 
+    /// For Switch Control, Voice Control and the VoiceOver rotor, after the surface's own clicks and scrolling.
+    private var sessionActions: [UIAccessibilityCustomAction] {
+        [
+            UIAccessibilityCustomAction(name: String(localized: "Keyboard")) { _ in toggleKeyboard(); return true },
+            UIAccessibilityCustomAction(name: String(localized: "Trackpad")) { _ in
+                guard !laptop else { return false }
+                toggleTrackpad()
+                return true
+            },
+            UIAccessibilityCustomAction(name: String(localized: "Close Session")) { _ in close(); return true },
+        ]
+    }
+
+    /// Increase Contrast: thicker, brighter outlines.
+    private var strongEdges: Bool { contrast == .increased }
+
     private var trackpadOpen: Bool {
         showTrackpad && !laptop && !keyboardShown && !showTutorial && model.state == .connected
     }
@@ -158,7 +175,7 @@ struct SessionView: View {
             // Only drawn: touches pass through to the session surface.
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(Color.white.opacity(0.1))
-                .strokeBorder(Color.white.opacity(0.3))
+                .strokeBorder(Color.white.opacity(strongEdges ? 0.7 : 0.3), lineWidth: strongEdges ? 2 : 1)
                 .frame(height: max(panel.height - TrackpadLayout.buttons, 0))
                 .allowsHitTesting(false)
             HStack(spacing: 6) {
@@ -194,7 +211,7 @@ struct SessionView: View {
                     // Only drawn: touches pass through to the session surface.
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .fill(Color.white.opacity(0.05))
-                        .strokeBorder(Color.white.opacity(0.14))
+                        .strokeBorder(Color.white.opacity(strongEdges ? 0.6 : 0.14), lineWidth: strongEdges ? 2 : 1)
                         .frame(maxWidth: 360)
                         .padding(.vertical, 8)
                         .padding(.bottom, g.safeAreaInsets.bottom)
@@ -249,7 +266,7 @@ struct SessionView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         case .ended(let reason):
             VStack(spacing: 14) {
-                Image(systemName: "bolt.horizontal.circle").font(.system(size: 44)).accessibilityHidden(true).foregroundStyle(.white.opacity(0.7))
+                Image(systemName: "bolt.horizontal.circle").font(.system(size: endedIcon)).accessibilityHidden(true).foregroundStyle(.white.opacity(0.7))
                 Text(reason).foregroundStyle(.white).multilineTextAlignment(.center).frame(maxWidth: 320)
                 HStack(spacing: 12) {
                     if model.canRetry { Button("Reconnect") { model.start() }.buttonStyle(.borderedProminent) }
@@ -395,9 +412,7 @@ struct SessionView: View {
         }
         round("keyboard", keyboardShown ? "Hide keyboard" : "Show keyboard", active: keyboardShown) { toggleKeyboard() }
         if !laptop {
-            round("computermouse", showTrackpad ? "Hide trackpad" : "Show trackpad", active: showTrackpad) {
-                if keyboardShown { keyboardWasAutomatic = false; setKeyboard(false); showTrackpad = true } else { showTrackpad.toggle() }
-            }
+            round("computermouse", showTrackpad ? "Hide trackpad" : "Show trackpad", active: showTrackpad) { toggleTrackpad() }
         }
     }
 
@@ -485,7 +500,7 @@ struct SessionView: View {
             Image(systemName: model.state == .connected ? "checkmark" : model.state == .connecting ? "ellipsis" : "xmark")
                 .font(.caption2.weight(.bold)).foregroundStyle(statusColor).accessibilityLabel(statusName)
         } else {
-            Circle().fill(statusColor).frame(width: 7, height: 7).accessibilityElement().accessibilityLabel(statusName)
+            Circle().fill(statusColor).frame(width: dot, height: dot).accessibilityElement().accessibilityLabel(statusName)
         }
     }
 
@@ -567,6 +582,10 @@ struct SessionView: View {
         surface?.releaseModifiers()
         held.removeAll()
         model.send(shortcut)
+    }
+
+    private func toggleTrackpad() {
+        if keyboardShown { keyboardWasAutomatic = false; setKeyboard(false); showTrackpad = true } else { showTrackpad.toggle() }
     }
 
     private func toggleKeyboard() {

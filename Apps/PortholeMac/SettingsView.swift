@@ -282,7 +282,7 @@ private struct ConnectionsPane: View {
                 Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             Spacer()
-            StatusDot(color: on ? .green : Color.secondary.opacity(0.4))
+            StatusDot(color: on ? .green : Color.secondary.opacity(0.4), symbol: on ? "checkmark.circle.fill" : "minus.circle")
         }
     }
 

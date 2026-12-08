@@ -9,6 +9,8 @@ struct PairingView: View {
     @EnvironmentObject var model: HostModel
     @Environment(\.dismissWindow) private var dismissWindow
     @State private var copied = false
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 30
+    @ScaledMetric(relativeTo: .largeTitle) private var digitSize: CGFloat = 34
 
     var body: some View {
         VStack(spacing: 18) {
@@ -48,13 +50,13 @@ struct PairingView: View {
 
     private func approval(_ request: HostServer.PairingRequest) -> some View {
         VStack(spacing: 14) {
-            Image(systemName: "lock.shield").font(.system(size: 30)).foregroundStyle(Color.accentColor)
+            Image(systemName: "lock.shield").font(.system(size: hero)).foregroundStyle(Color.accentColor).accessibilityHidden(true)
             Text("\(request.name) wants to control this Mac").font(.headline).multilineTextAlignment(.center)
             HStack(spacing: 8) {
                 ForEach(Array(request.code.enumerated()), id: \.offset) { _, digit in
                     Text(String(digit))
-                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                        .frame(width: 48, height: 58)
+                        .font(.system(size: digitSize, weight: .bold, design: .rounded).monospacedDigit())
+                        .frame(width: digitSize * 1.4, height: digitSize * 1.7)
                         .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
             }
@@ -189,14 +191,18 @@ struct PairingView: View {
 private struct CountdownRing: View {
     let left: Int
     let total: Int
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.colorSchemeContrast) private var contrast
+    /// Increase Contrast: a thicker ring on a darker track.
+    private var width: CGFloat { contrast == .increased ? 6 : 4 }
     var body: some View {
         ZStack {
-            Circle().stroke(.quaternary, lineWidth: 4)
+            Circle().stroke(contrast == .increased ? AnyShapeStyle(.secondary) : AnyShapeStyle(.quaternary), lineWidth: width)
             Circle()
                 .trim(from: 0, to: CGFloat(left) / CGFloat(max(total, left, 1)))
-                .stroke(left < 60 ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .stroke(left < 60 ? Color.orange : Color.accentColor, style: StrokeStyle(lineWidth: width, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 1), value: left)
+                .animation(still ? nil : .linear(duration: 1), value: left)
             Text(Duration.seconds(left).formatted(.time(pattern: .minuteSecond)))
                 .font(.caption2.weight(.semibold).monospacedDigit())
         }

@@ -8,10 +8,11 @@ import SwiftUI
 struct DeviceApprovalView: View {
     let request: HostServer.PairingRequest
     let answer: (Bool) -> Void
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 30
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "lock.shield").font(.system(size: 30)).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+            Image(systemName: "lock.shield").font(.system(size: hero)).foregroundStyle(Color.accentColor).accessibilityHidden(true)
             Text("\(request.name) wants to use this Mac").font(.headline).multilineTextAlignment(.center)
             Text("It's on your tailnet but hasn't connected to this Mac before. If you allow it, it can see and control this Mac until you remove it in Settings › Devices.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)

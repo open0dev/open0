@@ -48,6 +48,7 @@ struct TerminalSessionView: View {
         .background(Color.black.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .liveActivity(model)
+        .spokenStatus(model)
         .onAppear { model.start() }
         .onDisappear { model.stop() }
     }

@@ -159,6 +159,8 @@ final class HelpModel: ObservableObject, ScreenSourceDelegate {
 
 @available(iOS 27, *)
 struct HelpView: View {
+    @ScaledMetric(relativeTo: .largeTitle) private var hero: CGFloat = 56
+    @ScaledMetric(relativeTo: .largeTitle) private var codeSize: CGFloat = 64
     @ObservedObject private var model = HelpModel.shared
     @Environment(\.dismiss) private var dismiss
 
@@ -196,7 +198,7 @@ struct HelpView: View {
         if !model.message.isEmpty { Text(model.message).foregroundStyle(.secondary) }
         switch model.phase {
         case .idle:
-            Image(systemName: "person.2.wave.2").font(.system(size: 56)).foregroundStyle(.tint).padding(.top)
+            Image(systemName: "person.2.wave.2").font(.system(size: hero)).accessibilityHidden(true).foregroundStyle(.tint).padding(.top)
             Text("Show your screen to someone you trust").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
             Text("They see your screen in Open0 on their Mac. They can look, but not touch. Nothing stays connected afterwards.")
                 .foregroundStyle(.secondary).multilineTextAlignment(.center)
@@ -213,7 +215,8 @@ struct HelpView: View {
             Text("Expires in \(until, style: .relative)").font(.footnote).foregroundStyle(.secondary)
         case .asking(let name, let code):
             Text("\(name) wants to see your screen").font(.title2).multilineTextAlignment(.center)
-            Text(code).font(.system(size: 64, weight: .bold, design: .monospaced))
+            Text(code).font(.system(size: codeSize, weight: .bold, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.4)
                 .accessibilityLabel(code.map(String.init).joined(separator: " "))
             Text("Ask them to read you their code. Allow only if it is the same. They will see everything on your screen, including messages and passwords you show.")
                 .multilineTextAlignment(.center)
@@ -222,7 +225,7 @@ struct HelpView: View {
         case .picking:
             ProgressView("Choose your whole screen")
         case .viewing:
-            Image(systemName: "eye.fill").font(.system(size: 48)).foregroundStyle(.red).padding(.top)
+            Image(systemName: "eye.fill").font(.system(size: hero * 0.86)).accessibilityHidden(true).foregroundStyle(.red).padding(.top)
             Text("Open the app you need help with. Come back here to stop, or use the sharing sign at the top of the screen.")
                 .multilineTextAlignment(.center)
         }
