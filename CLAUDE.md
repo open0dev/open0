@@ -69,6 +69,7 @@ Apps/PortholeWatchShared  WatchMessage: what the iPhone and Watch say to each ot
 Apps/project.yml          XcodeGen spec for both apps → Apps/Porthole.xcodeproj
 vendor/tailcat            (gitignored) pinned github.com/tailscale/tailcat; TailcatKit
                           Swift package at vendor/tailcat/swift
+native/                   Rust workspace: protocol port, engine, Tailcat wrapper; Windows app (windows/), Linux (linux/); docs/WINDOWS.md, docs/LINUX.md
 site/                     open0.dev (Vercel project open0-site, root site/, builds on site/ changes)
 Fuzz/                     libFuzzer target for the wire decoder (scripts/fuzz.sh, Linux)
 docs/PROTOCOL.md          wire protocol v1;  docs/SPIKE.md  test matrix + pass/fail gate

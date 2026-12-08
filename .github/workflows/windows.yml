@@ -1,0 +1,82 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', 'scripts/bootstrap.sh', '.github/workflows/windows.yml']
+  pull_request:
+    paths: ['native/**', 'scripts/bootstrap.sh', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+jobs:
+  helper:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          go version
+          gcc --version | Select-Object -First 1
+          rustup show active-toolchain
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Format and lint
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Protocol, engine and wrapper tests
+        run: cargo test --workspace
+      - name: Build libtailcat.dll
+        run: ./scripts/build-dll.ps1
+      - name: Build the app
+        run: cargo build --release -p open0-helper
+      # The real DLL over real relays: a server starts, and Get Help pairs, connects and ends.
+      - name: Tailcat end to end
+        run: |
+          $env:TAILCAT_LIB = (Resolve-Path target/release/libtailcat.dll).Path
+          cargo test -p open0-tailcat --test real -- --ignored
+          cargo test -p open0-host --test real_tailcat -- --ignored --nocapture
+      # SendInput on the runner's desktop: pointer, keys, Command as Ctrl, releaseAll.
+      # SendInput, and screen video: Desktop Duplication → NV12 → Media Foundation H.264.
+      - name: Input and video on the desktop
+        run: |
+          $env:OPEN0_VIDEO_DUMP = "$PWD\target\screen.h264"
+          cargo test --release -p open0-helper -- --ignored --nocapture --test-threads 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screen-h264
+          path: native/target/screen.h264
+          if-no-files-found: ignore
+          retention-days: 7
+      # Every screen drawn with sample data, to check the design.
+      - name: Render screens
+        run: |
+          $p = Start-Process -FilePath target\release\open0-helper.exe -ArgumentList '--render-screens', "$PWD\target\screens" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "render failed" }
+          Get-ChildItem target\screens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: native/target/screens/*.png
+          retention-days: 14
+      - name: Installer
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          $version = ((cargo pkgid -p open0-helper) -split '[#@]')[-1]
+          & $iscc /DAppVersion=$version /DBuildDir=..\target\release installer\open0.iss
+          if ($LASTEXITCODE -ne 0) { throw "iscc failed" }
+      # Unsigned until code signing is set up (docs/WINDOWS.md).
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Open0-Setup-unsigned
+          path: native/installer/Output/*.exe
+          retention-days: 14

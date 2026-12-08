@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "open0-linux"
+description = "Open0 for Linux: a terminal (later the screen) for the Open0 apps on iPhone, iPad and Mac"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "open0"
+path = "src/main.rs"
+
+[dependencies]
+open0-proto = { path = "../proto" }
+open0-host = { path = "../host" }
+open0-tailcat = { path = "../tailcat" }
+chacha20poly1305 = "0.10"
+
+[target.'cfg(unix)'.dependencies]
+qrcode = { version = "0.14", default-features = false }
+open0-pty = { path = "../pty" }
+libc = "0.2"

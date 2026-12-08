@@ -1,0 +1,45 @@
+name: Linux
+on:
+  push:
+    branches: [main]
+    paths: ['native/**', 'scripts/bootstrap.sh', '.github/workflows/linux.yml']
+  pull_request:
+    paths: ['native/**', 'scripts/bootstrap.sh', '.github/workflows/linux.yml']
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          go version
+          cc --version | head -1
+          rustup show active-toolchain
+      - name: Format and lint
+        run: |
+          cargo fmt --check
+          cargo clippy --workspace --all-targets -- -D warnings
+      - name: Protocol, engine, wrapper, shells (real PTYs) and Linux tests
+        run: cargo test --workspace
+      - name: Build libtailcat.so
+        run: ./scripts/build-lib.sh
+      - name: Build open0
+        run: |
+          cargo build --release -p open0-linux
+          ./target/release/open0 info
+      # The real library over real relays: Get Help pairs, connects and ends; then a terminal with
+      # a real shell pairs, runs a command, re-attaches with replay, exits, and ends on removal.
+      - name: Tailcat end to end
+        run: |
+          export TAILCAT_LIB="$PWD/target/release/libtailcat.so"
+          cargo test -p open0-tailcat --test real -- --ignored
+          cargo test -p open0-host --test real_tailcat -- --ignored --nocapture
+          cargo test -p open0-linux --test terminal_tailcat -- --ignored --nocapture

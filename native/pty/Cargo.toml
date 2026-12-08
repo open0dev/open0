@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "open0-pty"
+description = "Open0: login shells on a pseudo-terminal, kept per device, for the Linux host"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+# Unix only: on other systems the crate is empty (a ConPTY twin could live next to it).
+[target.'cfg(unix)'.dependencies]
+open0-proto = { path = "../proto" }
+open0-host = { path = "../host" }
+libc = "0.2"
+serde_json.workspace = true
+
+[dev-dependencies]
+libc = "0.2"
+serde_json.workspace = true
