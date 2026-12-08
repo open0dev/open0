@@ -115,7 +115,8 @@ native/
   antivirus vendors' false-positive forms (free). Until SignPath accepts the project, builds are
   unsigned, and the download page says how to get past SmartScreen ("More info" › "Run anyway").
   Later, free: a Microsoft Store listing (the individual developer account is free, and the Store
-  signs the package), and a `winget` manifest.
+  signs the package). winget: `Open0.Open0`; `.github/workflows/winget.yml` sends each `windows-v*` release
+  there as a pull request (needs the `WINGET_TOKEN` secret).
 
 ## iOS/Mac app changes
 
