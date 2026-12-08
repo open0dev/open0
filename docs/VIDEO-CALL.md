@@ -275,14 +275,17 @@ Nothing here is submitted by the code; whoever uploads 0.6.6 uses it.
   developers. So no new data type in App Store Connect; the privacy policy (PRIVACY.md) says it in words.
 - **Review note, iPhone and iPad:** "Open0 can make video and voice calls inside a remote session, between this device and
   the user's own Mac, or with the person helping them in Get Help. The camera and microphone are used only during a call
-  the user starts or answers. Calls go directly between the two devices, encrypted; they are never recorded and never
-  reach our servers. Answering automatically is an optional Premium setting, off by default, per computer. To try it,
+  the user starts or answers. Calls are encrypted end to end between the two devices (they may pass through a relay,
+  which can't read them); they are never recorded and never reach our servers. Answering automatically is an optional Premium setting, off by default, per computer. To try it,
   open the demo Mac and tap the phone button."
 - **Review note, Mac:** "The menu bar app can take a video or voice call from the user's own iPhone, iPad or Mac while
-  that device is connected, so the two people can talk while one helps on the other's screen. A call starts only after the
+  that device is connected, so the two people can talk while one helps on the other's screen. It can also start a call
+  as a client, while it shows another Mac's screen, and call the person it helps in Get Help (their iPhone or iPad,
+  which they answer with a tap). A call starts only after the
   person at the Mac answers (a notification and the in-use bar ask). A per-device auto-answer setting is off by default
   and works only while someone is using the unlocked Mac. The call window is always visible and the system's camera
-  indicator always shows. Calls are never recorded and never reach our servers."
+  indicator always shows. Calls are encrypted end to end between the two devices (they may pass through a relay, which
+  can't read them), are never recorded and never reach our servers."
 - `PrivacyInfo.xcprivacy`: no change; the camera and microphone aren't required-reason APIs.
 
 ## Effort and milestones

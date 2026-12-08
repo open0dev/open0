@@ -195,7 +195,8 @@ check, so they get exactly its protection and its gaps above. In Get Help, only 
   on the iPhone and iPad is a protected layer that screen recording doesn't see, and the Mac's call window is left out of
   Open0's own screen capture.
 - Answering automatically is off by default and per device. The Mac answers by itself only for a device it can identify
-  that has Premium, only while its screen is unlocked and someone used its keyboard or mouse in the last 2 minutes (input
+  (a paired device, or a tailnet device whose Tailscale login whois confirms on this connection; an install ID alone is
+  only what the device says, so where whois can't run, as in the App Store build, such a device rings) that has Premium, only while its screen is unlocked and someone used its keyboard or mouse in the last 2 minutes (input
   the remote sends doesn't count), and only if the camera and microphone were already allowed. Its camera starts off
   unless that device's "camera on" choice is set. Never in Get Help. Removing a device drops its setting.
 - The Mac's audit log records who called, which kind, whether it was answered (and whether automatically), who ended it

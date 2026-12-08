@@ -142,11 +142,11 @@ Separate from pairing, always over a throwaway Tailcat server on the phone. The 
 `porthole://help?i=…` holds its address and a 192-bit token: valid 10 minutes, single use.
 
 ```
-helper → phone  pairRequest {token, name, commitment = SHA-256(nonce)}
+helper → phone  pairRequest {token, name, commitment = SHA-256(nonce), acceptsFragments?, acceptsCalls?}
 phone  → helper challenge   {hostName, nonce}
 helper → phone  auth        {nonce}
                 both show the same 4 digits, from HMAC(token, both nonces)
-phone  → helper authOK      {minutes}   after Allow and Apple's screen picker
+phone  → helper authOK      {minutes, acceptsFragments?, acceptsCalls?}   after Allow and Apple's screen picker
 phone  → helper videoLayout {turns, x, y, width, height}, videoFormat, videoFrame
 ```
 
@@ -181,9 +181,14 @@ Rules:
 
 - One call per session. An invite while one is open is answered `busy`. Nobody answering for 30 seconds is `timeout`; the
   inviter gives up after 35. A locked Mac answers `unavailable` and never rings.
+- Both sides inviting at once: the invite whose `id` is lower (byte by byte) wins. The side whose invite lost drops it
+  and rings for the other one; the winner ignores the losing invite. Neither answers `busy`.
 - Media flows only while the call is live; anything that arrives otherwise is ignored. Ending the session ends the call.
-- **Two lanes.** The writer sends `ping`, `pong`, `input`, `requestKeyframe`, `quality`, the call control messages and call
-  audio before anything else queued, keeping order within each lane. A frame already being written still finishes first,
+  A side ending a call drops that call's media still queued, so none of it reaches a later call. Call messages from a
+  side that didn't say `acceptsCalls` are ignored.
+- **Two lanes.** The writer sends `ping`, `pong`, the call control messages and call audio before anything else queued,
+  keeping order within each lane. Everything else, `input` included, keeps its order: Command-V never passes the
+  `clipboard` sent before it. A frame already being written still finishes first,
   so with a peer that says `acceptsFragments` large frames go in 16 KiB pieces (see Fragments) and voice waits for one
   piece at most; during a call the host also keeps screen keyframes small (docs/SPIKE.md).
 - Encoded call video is never dropped, like screen video: the sender skips encoding instead. Queued call audio is dropped
