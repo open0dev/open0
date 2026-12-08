@@ -36,6 +36,13 @@ private func handle(_ frame: Frame) {
     case .videoFormat: _ = try? VideoFormat(decoding: frame.payload)
     case .videoFrame: _ = try? VideoFrame(decoding: frame.payload)
     case .clipboard: _ = try? ClipboardContent(decoding: frame.payload)
+    case .callInvite: _ = try? frame.decodeJSON(CallInvite.self)
+    case .callAnswer: _ = try? frame.decodeJSON(CallAnswer.self)
+    case .callEnd: _ = try? frame.decodeJSON(CallEnd.self)
+    case .callState: _ = try? frame.decodeJSON(CallState.self)
+    case .callVideoFormat: _ = try? VideoFormat(decoding: frame.payload)
+    case .callVideoFrame: _ = try? VideoFrame(decoding: frame.payload)
+    case .callAudioFormat: _ = try? CallAudioFormat(decoding: frame.payload)
     default: break
     }
     // Encoding what was decoded must give the same bytes back.

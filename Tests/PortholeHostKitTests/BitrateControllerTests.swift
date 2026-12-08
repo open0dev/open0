@@ -37,4 +37,17 @@ final class BitrateControllerTests: XCTestCase {
         XCTAssertNil(c.second(encoded: 0, skipped: 60))
         XCTAssertEqual(c.current, 400_000)
     }
+
+    func testACallLowersTheCeilingAndSaysWhenCutting() {
+        var c = BitrateController(ceiling: 10_000_000)
+        XCTAssertEqual(c.setCallBudget(800_000), 9_200_000)
+        for _ in 0..<30 { _ = c.second(encoded: 60, skipped: 0) }
+        XCTAssertEqual(c.current, 9_200_000, "never climbs into the camera's share")
+        XCTAssertFalse(c.cutting)
+        _ = c.second(encoded: 10, skipped: 50)
+        XCTAssertTrue(c.cutting)
+        XCTAssertNil(c.setCallBudget(0))
+        for _ in 0..<30 { _ = c.second(encoded: 60, skipped: 0) }
+        XCTAssertEqual(c.current, 10_000_000)
+    }
 }

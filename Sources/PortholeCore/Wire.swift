@@ -65,6 +65,31 @@ public enum MessageType: UInt8, Sendable {
     case approvalPending = 80 // host -> client, JSON ApprovalRequest
     case approvalAnswer = 81  // client -> host, JSON ApprovalAnswer
     case approvalClosed = 82  // host -> client, JSON ApprovalClosed
+
+    // Calls during a session, either way, if both sides said acceptsCalls (see Call.swift)
+    case callInvite = 88      // JSON CallInvite
+    case callAnswer = 89      // JSON CallAnswer
+    case callEnd = 90         // JSON CallEnd
+    case callState = 91       // JSON CallState
+    case callVideoFormat = 92 // binary VideoFormat
+    case callVideoFrame = 93  // binary VideoFrame
+    case callKeyframe = 94    // empty
+    case callAudioFormat = 95 // binary CallAudioFormat
+    case callAudioPacket = 96 // one compressed packet; may be dropped
+}
+
+extension MessageType {
+    /// Written before anything waiting in the normal lane (see `MessageChannel`). Only small messages whose order
+    /// against bulk data doesn't matter: a terminal's exit, for example, must not pass the output before it.
+    public var isUrgent: Bool {
+        switch self {
+        case .ping, .pong, .input, .requestKeyframe, .quality,
+             .callInvite, .callAnswer, .callEnd, .callState, .callKeyframe, .callAudioFormat, .callAudioPacket:
+            return true
+        default:
+            return false
+        }
+    }
 }
 
 public struct Frame: Sendable {

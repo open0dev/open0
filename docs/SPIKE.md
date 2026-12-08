@@ -91,3 +91,35 @@ Still open:
 
 `AccessibilityTests` (iOS unit tests) checks that the Mac's screen in a session has the actions Click, Right Click,
 Double Click, Scroll Up, Scroll Down, Keyboard, Trackpad and Close Session, in that order.
+
+## Video calls (milestone 0, Dec 8, 2026)
+
+The spike for `docs/VIDEO-CALL.md`. Run on a Mac (macOS 27.2, Apple silicon) with Xcode 27.2. Items that need a camera,
+a microphone or a real iPhone are listed under "Still to run on devices".
+
+| # | Question | Result |
+| --- | --- | --- |
+| 1 | H.264 for the camera through VideoToolbox | Pass. 640×480, 24 fps, 600 kbit/s target, Constrained Baseline, real time, no reordering: hardware encoder, median 1.1 ms per frame (worst 16 ms), 589 to 603 kbit/s, keyframes 9 to 10 KB. Every frame decoded again by `VTDecompressionSession`. `FrameEncoder` now takes `codec: .h264`; `VideoRenderer` already decodes codec 2. The low-latency rate control spec gives no gain at this size (and no hardware flag), so it isn't used. |
+| 2 | Opus in AudioToolbox | Pass on macOS 27. `AVAudioConverter` encodes Opus at 48 kHz (960 frames, 20 ms) and 16 kHz: 24 kbit/s asked, 23 to 28 kbit/s out, 10 ms to encode one second. It decodes again **only without the encoder's magic cookie** (with it the decoder fails with -1), so `callAudioFormat` sends Opus with an empty cookie. AAC-ELD at 48 kHz, 480 frames: 35 kbit/s. Not checked on iOS 17 or macOS 14 (no such device here), so the sender falls back to AAC-ELD when the Opus encoder can't be made, and every receiver decodes both. Decision 6: **Opus, with AAC-ELD as the fallback**. |
+| 3 | Voice delay with a screen keyframe in flight, one lane vs two | Measured in `TwoLaneChannelTests.testVoiceDelayBehindAKeyframe`: a 2 Mbit/s link that holds nothing, a 250 KB keyframe being written and two 20 KB P-frames waiting. One lane: **1068 ms**. Two lanes: **896 ms**. The urgent lane skips what waits in Open0's queue, but not the frame already being written, and on a slow link the keyframe *is* that frame. See the finding below. |
+| 4 | The tile hidden from the iPhone's screen recording | `AVSampleBufferDisplayLayer.preventsCapture` (iOS 13, macOS 10.15) is public API, so the call picture's layer can be left out of screenshots, recordings and AirPlay mirroring. To confirm on a device. |
+| 5 | System picture-in-picture for the incoming picture | `AVPictureInPictureController.ContentSource(activeVideoCallSourceView:contentViewController:)` with an `AVPictureInPictureVideoCallViewController` is in the iOS 27 SDK and needs no entitlement to show the other side. The camera in the background still needs the multitasking camera entitlement (decision 4). To confirm on a device. |
+| 6 | Echo canceller with the Mac's sound | `AVAudioInputNode.setVoiceProcessingEnabled` (macOS 10.15, iOS 13) and the ducking setting for other sound (macOS 14, iOS 17) exist on both. The Mac's sound must play through the same engine's output for the canceller to hear it. To measure on a device. |
+
+### Finding: the two lanes don't cover the frame in flight
+
+The plan expected the urgent lane to stop voice waiting behind a screen keyframe. It only helps with what is still
+queued. A frame already being written finishes (the framing can't interleave), and on a slow link that frame is the
+keyframe: about a second at 2 Mbit/s. TCP's own send buffer adds to it on a real link, which the test leaves out. The
+lane still helps everywhere a queue builds: P-frames behind a keyframe, file chunks (64 KB each, many queued) and
+terminal output, and it makes the latency readout honest.
+
+What would close the gap (a decision, not part of the plan yet): split big frames into pieces of about 16 KB on the wire
+(a new `fragment` message, only when both sides say so), so voice can go between the pieces; and during a call, cap the
+screen's keyframe size with the lower ceiling the plan already has.
+
+### Still to run on devices
+
+Camera to `VideoRenderer` between two Macs and an iPhone over Tailcat, glass to glass; the echo canceller with the Mac's
+sound playing; system PiP; `preventsCapture` against a screen recording; battery and heat (screen decode, camera encode
+and decode together for 20 minutes).

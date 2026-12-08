@@ -149,28 +149,59 @@ public final class OnceFlag: @unchecked Sendable {
 ///
 /// * Sends are queued and written by one writer task, so callers on any thread
 ///   can send without overlapping writes (TailcatKit forbids overlapping sends).
+/// * The writer has two lanes. Pings, input, call signalling and call audio go in the urgent lane and are written
+///   before anything waiting in the normal lane, so a voice packet doesn't wait behind a screen keyframe. A frame
+///   already being written always finishes; order is kept within each lane (`MessageType.isUrgent`).
 /// * Video frames are sent as "droppable": if the network falls behind, new
 ///   frames are dropped instead of building latency.
+/// * Call media has its own pending counts, so it never changes `pendingDroppable` (which the screen's
+///   back-pressure reads), and the Mac's sound has its own too.
 /// * `nextFrame()` must be called from a single reader at a time.
 public final class MessageChannel: @unchecked Sendable {
     public let stream: ByteStream
     private var decoder = FrameDecoder()
 
+    private enum Kind { case plain, droppable, sound, callAudio, callVideo }
+
     private struct Outgoing {
         let data: Data
-        let droppable: Bool
-        var sound = false
+        let kind: Kind
+    }
+
+    /// A FIFO that doesn't shift on every pop.
+    private struct Lane {
+        private var items: [Outgoing] = []
+        private var head = 0
+        var isEmpty: Bool { head == items.count }
+        mutating func push(_ item: Outgoing) { items.append(item) }
+        mutating func pop() -> Outgoing? {
+            guard head < items.count else { return nil }
+            let item = items[head]
+            head += 1
+            if head > 64, head * 2 > items.count { items.removeFirst(head); head = 0 }
+            return item
+        }
+        /// Removes the oldest item of `kind`, returning it.
+        mutating func removeOldest(_ kind: Kind) -> Outgoing? {
+            guard let i = items[head...].firstIndex(where: { $0.kind == kind }) else { return nil }
+            return items.remove(at: i)
+        }
     }
 
     private let lock = NSLock()
+    private var urgent = Lane()
+    private var normal = Lane()
     private var pending = 0
     private var pendingSound = 0
+    private var pendingCallAudioCount = 0
+    private var pendingCallVideoCount = 0
     private var queuedBytes = 0
     /// A peer that stops reading must not fill this device's memory.
     private static let maxQueuedBytes = 64 * 1024 * 1024
     private var closed = false
     private var finalized = false
-    private var continuation: AsyncStream<Outgoing>.Continuation?
+    /// Wakes the writer; it then drains both lanes.
+    private var wake: AsyncStream<Void>.Continuation?
     private var writer: Task<Void, Never>?
 
     /// Called once when the channel is torn down (write error, EOF handling, or `close()`).
@@ -180,21 +211,27 @@ public final class MessageChannel: @unchecked Sendable {
     public init(_ stream: ByteStream, maxFrame: Int = Wire.maxFrameLength) {
         self.stream = stream
         decoder.limit = maxFrame
-        var cont: AsyncStream<Outgoing>.Continuation!
-        let queue = AsyncStream<Outgoing>(bufferingPolicy: .unbounded) { cont = $0 }
-        self.continuation = cont
+        var cont: AsyncStream<Void>.Continuation!
+        let signals = AsyncStream<Void>(bufferingPolicy: .bufferingNewest(1)) { cont = $0 }
+        self.wake = cont
         self.writer = Task { [stream] in
-            for await item in queue {
-                do {
-                    try await stream.send(item.data)
-                    self.didSend(item.data.count)
-                } catch {
-                    if item.droppable { self.didSendDroppable() }
-                    break
+            var failed = false
+            func drain() async {
+                while !failed, let item = self.next() {
+                    do {
+                        try await stream.send(item.data)
+                    } catch {
+                        failed = true
+                    }
+                    self.didSend(item)
                 }
-                if item.sound { self.didSendSound() }
-                if item.droppable { self.didSendDroppable() }
             }
+            for await _ in signals {
+                await drain()
+                if failed { break }
+            }
+            // `close()` flushes what was queued before it.
+            await drain()
             await self.finalize()
         }
     }
@@ -207,16 +244,29 @@ public final class MessageChannel: @unchecked Sendable {
         if ping.payload.count <= Wire.maxPing { send(.pong, ping.payload) }
     }
 
-    private func didSend(_ bytes: Int) {
-        lock.lock(); queuedBytes -= bytes; lock.unlock()
+    private func next() -> Outgoing? {
+        lock.lock(); defer { lock.unlock() }
+        return urgent.pop() ?? normal.pop()
     }
 
-    private func didSendDroppable() {
-        lock.lock(); pending -= 1; lock.unlock()
+    private func didSend(_ item: Outgoing) {
+        lock.lock()
+        queuedBytes -= item.data.count
+        switch item.kind {
+        case .plain: break
+        case .droppable: pending -= 1
+        case .sound: pendingSound -= 1
+        case .callAudio: pendingCallAudioCount -= 1
+        case .callVideo: pendingCallVideoCount -= 1
+        }
+        lock.unlock()
     }
 
-    private func didSendSound() {
-        lock.lock(); pendingSound -= 1; lock.unlock()
+    /// Call with `lock` held. Returns the wake-up to call once unlocked.
+    private func enqueue(_ type: MessageType, _ item: Outgoing) -> AsyncStream<Void>.Continuation? {
+        queuedBytes += item.data.count
+        if type.isUrgent { urgent.push(item) } else { normal.push(item) }
+        return wake
     }
 
     /// Sound that would arrive late isn't sent. Counted apart from video, so neither starves the other.
@@ -226,18 +276,62 @@ public final class MessageChannel: @unchecked Sendable {
         let data = Wire.encode(.audioPacket, payload)
         guard !closed, pendingSound < maxPending, queuedBytes + data.count <= Self.maxQueuedBytes else { lock.unlock(); return false }
         pendingSound += 1
-        queuedBytes += data.count
-        let cont = continuation
+        let w = enqueue(.audioPacket, Outgoing(data: data, kind: .sound))
         lock.unlock()
-        cont?.yield(Outgoing(data: data, droppable: false, sound: true))
+        w?.yield()
+        return true
+    }
+
+    /// One call audio packet, in the urgent lane. When `maxPending` are already waiting, the oldest is dropped:
+    /// late voice is worse than a gap, which the receiver's jitter buffer covers.
+    @discardableResult
+    public func sendCallAudio(_ payload: Data, maxPending: Int = 6) -> Bool {
+        lock.lock()
+        let data = Wire.encode(.callAudioPacket, payload)
+        guard !closed, queuedBytes + data.count <= Self.maxQueuedBytes else { lock.unlock(); return false }
+        if pendingCallAudioCount >= max(maxPending, 1), let old = urgent.removeOldest(.callAudio) {
+            pendingCallAudioCount -= 1
+            queuedBytes -= old.data.count
+        }
+        pendingCallAudioCount += 1
+        let w = enqueue(.callAudioPacket, Outgoing(data: data, kind: .callAudio))
+        lock.unlock()
+        w?.yield()
+        return true
+    }
+
+    /// One encoded camera frame (`callVideoFrame`). Never refused for being behind: an encoded frame is never dropped.
+    /// The camera encoder checks `pendingCallVideo` and skips *encoding* instead.
+    @discardableResult
+    public func sendCallVideo(_ payload: Data) -> Bool {
+        lock.lock()
+        let data = Wire.encode(.callVideoFrame, payload)
+        guard !closed, queuedBytes + data.count <= Self.maxQueuedBytes else { lock.unlock(); return false }
+        pendingCallVideoCount += 1
+        let w = enqueue(.callVideoFrame, Outgoing(data: data, kind: .callVideo))
+        lock.unlock()
+        w?.yield()
         return true
     }
 
     /// Number of droppable (media) frames queued but not yet written. The host
     /// uses this to skip encoding new video frames when the network is behind.
+    /// Call media is not counted here.
     public var pendingDroppable: Int {
         lock.lock(); defer { lock.unlock() }
         return pending
+    }
+
+    /// Camera frames queued but not yet written.
+    public var pendingCallVideo: Int {
+        lock.lock(); defer { lock.unlock() }
+        return pendingCallVideoCount
+    }
+
+    /// Call audio packets queued but not yet written.
+    public var pendingCallAudio: Int {
+        lock.lock(); defer { lock.unlock() }
+        return pendingCallAudioCount
     }
 
     /// Queues a frame. Returns false if the channel is closed, or if `droppable`
@@ -257,10 +351,9 @@ public final class MessageChannel: @unchecked Sendable {
             close()
             return false
         }
-        queuedBytes += data.count
-        let cont = continuation
+        let w = enqueue(type, Outgoing(data: data, kind: droppable ? .droppable : .plain))
         lock.unlock()
-        cont?.yield(Outgoing(data: data, droppable: droppable))
+        w?.yield()
         return true
     }
 
@@ -297,10 +390,10 @@ public final class MessageChannel: @unchecked Sendable {
     public func close() {
         lock.lock()
         closed = true
-        let cont = continuation
-        continuation = nil
+        let w = wake
+        wake = nil
         lock.unlock()
-        cont?.finish()
+        w?.finish()
         Task {
             try? await Task.sleep(for: .seconds(2))
             await self.finalize()
@@ -312,10 +405,10 @@ public final class MessageChannel: @unchecked Sendable {
         if finalized { lock.unlock(); return }
         finalized = true
         closed = true
-        let cont = continuation
-        continuation = nil
+        let w = wake
+        wake = nil
         lock.unlock()
-        cont?.finish()
+        w?.finish()
         await stream.close()
         onClose?()
     }
