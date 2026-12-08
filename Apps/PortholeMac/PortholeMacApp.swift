@@ -7,9 +7,15 @@ import SwiftUI
 
 @main
 struct PortholeMacApp: App {
-    @StateObject private var model = HostModel()
+    @StateObject private var model = HostModel.make()
     @StateObject private var hosts = HostsModel()
     @StateObject private var clipboard = ClipboardHistory()
+
+    init() {
+        #if DEBUG
+        SampleScreens.renderIfAsked()
+        #endif
+    }
 
     var body: some Scene {
         MenuBarExtra {
