@@ -139,8 +139,14 @@ final class CallWindowController {
         if let f = NSScreen.main?.visibleFrame {
             p.setFrameOrigin(NSPoint(x: f.maxX - 320, y: f.minY + 20))
         }
-        p.orderFrontRegardless()
-        CaptureExclusions.shared.exclude(UInt32(p.windowNumber))
+        // Shown only once every running capture leaves it out, so the phone never gets a frame with it.
+        let id = UInt32(p.windowNumber)
+        Task { @MainActor [weak self] in
+            await CaptureExclusions.shared.exclude(id)
+            guard self?.panel === p else { return }
+            p.orderFrontRegardless()
+            await CaptureExclusions.shared.reapply()
+        }
         // Closing the window ends the call: it must never keep going unseen.
         closeToken = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: p, queue: .main) { [weak call] _ in
             Task { @MainActor in call?.end() }

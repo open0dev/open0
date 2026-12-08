@@ -47,9 +47,20 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     private var held: [AVAudioPCMBuffer] = []
     private var run = 0
     private var micOn = true
+    /// `queue`-confined: the camera may run only between `start` and `stop`.
     private var cameraOn = true
+    private var videoActive = false
+    /// `audioQueue`-confined: the engine is built only between `start` and `stop`.
+    private var audioActive = false
     private var front = true
-    private var observers: [NSObjectProtocol] = []
+    /// Each list is touched only on its own queue.
+    private var cameraObservers: [NSObjectProtocol] = []
+    private var audioObservers: [NSObjectProtocol] = []
+    /// Read by the encoder's queue, written on `queue`.
+    private let paused = LockedFlag()
+    /// How many times the camera was asked to start, inside a call (`queue`-confined; tests read `cameraStartCount`).
+    private var cameraStarts = 0
+    var cameraStartCount: Int { queue.sync { cameraStarts } }
     /// Camera frames encoded and skipped this second: many skips mean the link carries less than the camera sends.
     private let counts = SkipCounter()
 
@@ -68,23 +79,26 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     // MARK: Start and stop
 
     func start(sendVideo: Bool) {
-        cameraOn = sendVideo
-        audioQueue.async { self.startAudio() }
-        if sendVideo { queue.async { self.startCamera() } }
+        audioQueue.async { self.audioActive = true; self.startAudio() }
+        queue.async {
+            self.videoActive = true
+            self.cameraOn = sendVideo
+            // A capture left from before (a camera turned on in a voice call) never outlives what this call sends.
+            if sendVideo { self.startCamera() } else { self.stopCamera() }
+        }
     }
 
     func stop() {
-        CallAudioRoute.shared.set(nil)
         queue.async {
-            self.capture?.stopRunning()
-            self.capture = nil
-            self.encoder?.stop()
-            self.encoder = nil
-            self.onBudget?(0)
+            self.videoActive = false
+            self.stopCamera()
         }
         audioQueue.async {
-            self.observers.forEach(NotificationCenter.default.removeObserver)
-            self.observers = []
+            // On this queue, after any `startAudio` already queued, so the Mac's sound always comes back.
+            CallAudioRoute.shared.set(nil)
+            self.audioActive = false
+            self.audioObservers.forEach(NotificationCenter.default.removeObserver)
+            self.audioObservers = []
             self.run += 1
             self.engine?.stop()
             self.engine = nil
@@ -105,8 +119,10 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
 
     func setMic(_ on: Bool) { audioQueue.async { self.micOn = on } }
 
+    /// Does nothing outside a call (between `stop` and the next `start`).
     func setCamera(_ on: Bool) {
         queue.async {
+            guard self.videoActive else { return }
             self.cameraOn = on
             if on { if self.capture == nil { self.startCamera() } else { self.capture?.startRunning() } } else { self.capture?.stopRunning() }
             self.onBudget?(on ? self.budget.currentBitrate : 0)
@@ -135,6 +151,7 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
             let behind = screenCutting || (encoded + skipped >= 5 && Double(skipped) > Double(encoded + skipped) * 0.2)
             let wasPaused = self.budget.isPaused
             guard self.budget.update(screenCutting: behind) else { return }
+            self.paused.set(self.budget.isPaused)
             self.encoder?.setRate(fps: self.budget.currentFPS, bitrate: self.budget.currentBitrate)
             if self.cameraOn { self.onBudget?(self.budget.isPaused ? 0 : self.budget.currentBitrate) }
             if self.budget.isPaused != wasPaused { self.onCameraPause?(self.budget.isPaused ? .slowConnection : nil) }
@@ -161,7 +178,19 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         }
     }
 
+    private func stopCamera() {
+        capture?.stopRunning()
+        capture = nil
+        encoder?.stop()
+        encoder = nil
+        cameraObservers.forEach(NotificationCenter.default.removeObserver)
+        cameraObservers = []
+        onBudget?(0)
+    }
+
     private func startCamera() {
+        guard videoActive else { return }
+        cameraStarts += 1
         guard capture == nil, let device = Self.camera(front: front), let input = try? AVCaptureDeviceInput(device: device) else { return }
         let s = AVCaptureSession()
         s.beginConfiguration()
@@ -186,8 +215,9 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         s.commitConfiguration()
         let link = self.link
         let counts = self.counts
-        enc.shouldEncode = { [weak self] in
-            guard self?.budget.isPaused != true else { return false }
+        let paused = self.paused
+        enc.shouldEncode = {
+            guard !paused.value else { return false }
             let ok = link.canSendVideo
             counts.add(ok)
             return ok
@@ -201,12 +231,12 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         preview.videoGravity = .resizeAspectFill
         DispatchQueue.main.async { self.previewLayer = preview; self.mirror(s) }
         #if os(iOS)
-        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: s, queue: nil) { [weak self] _ in
+        cameraObservers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.wasInterruptedNotification, object: s, queue: nil) { [weak self] _ in
             self?.onCameraPause?(.background)
         })
-        observers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: s, queue: nil) { [weak self] _ in
+        cameraObservers.append(NotificationCenter.default.addObserver(forName: AVCaptureSession.interruptionEndedNotification, object: s, queue: nil) { [weak self] _ in
             self?.onCameraPause?(nil)
-            self?.encoder?.requestKeyframe()
+            self?.keyframeRequested()
         })
         #endif
         s.startRunning()
@@ -219,7 +249,7 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     }
 
     /// The other side asked for a keyframe.
-    func keyframeRequested() { encoder?.requestKeyframe() }
+    func keyframeRequested() { queue.async { self.encoder?.requestKeyframe() } }
 
     // MARK: Audio
 
@@ -228,12 +258,16 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playAndRecord, mode: .videoChat, options: [.defaultToSpeaker, .allowBluetoothHFP, .allowBluetoothA2DP])
         try? session.setActive(true)
-        observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] n in
+        audioObservers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: nil) { [weak self] n in
             guard (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue else { return }
-            self?.audioQueue.async { try? AVAudioSession.sharedInstance().setActive(true); self?.buildEngine() }
+            self?.audioQueue.async {
+                guard let self, self.audioActive else { return }
+                try? AVAudioSession.sharedInstance().setActive(true)
+                self.buildEngine()
+            }
         })
         #endif
-        observers.append(NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] n in
+        audioObservers.append(NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] n in
             guard let self else { return }
             let changed = n.object as? AVAudioEngine
             self.audioQueue.async { if changed === self.engine { self.buildEngine() } }
@@ -246,6 +280,8 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
 
     /// Again after a route change (headphones, Bluetooth).
     private func buildEngine() {
+        // A route change or an interruption queued just before `stop` must not build an engine (and a mic) after it.
+        guard audioActive else { return }
         engine?.stop()
         run += 1
         held.removeAll()
@@ -345,6 +381,13 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         }
         node.scheduleBuffer(b)
     }
+}
+
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on = false
+    var value: Bool { lock.withLock { on } }
+    func set(_ v: Bool) { lock.withLock { on = v } }
 }
 
 final class SkipCounter: @unchecked Sendable {

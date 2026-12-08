@@ -50,8 +50,8 @@ final class CallModel: ObservableObject {
         self.peerName = peerName
         media = CallMedia(link: link)
         if observe { link.onEvent = { [weak self] e in Task { @MainActor in self?.handle(e) } } }
-        let media = self.media
-        link.onMedia = { media.receive($0) }
+        // Weak: the media holds the link, so a strong capture would keep both (and the renderer) alive forever.
+        link.onMedia = { [weak media] in media?.receive($0) }
         media.onCameraPause = { [weak self] p in Task { @MainActor in self?.cameraPaused(p) } }
     }
 
@@ -95,6 +95,8 @@ final class CallModel: ObservableObject {
             // A voice call: the camera can still be turned on later.
             Task {
                 guard await Self.askPermissions(video: true)?.camera == true else { return }
+                // The call may have ended while the person was answering the permission prompt.
+                guard isLive, !sendsVideo else { return }
                 sendsVideo = true
                 cameraOn = true
                 media.setCamera(true)

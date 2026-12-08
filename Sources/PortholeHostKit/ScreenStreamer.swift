@@ -121,7 +121,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         timer.resume()
         retryTimer = timer
         exclusionsToken = CaptureExclusions.shared.observe { [weak self] in
-            Task { await self?.updateFilter() }
+            await self?.updateFilter().value
         }
         hostLog("Capturing display \(display.displayID) at \(width)x\(height) @\(config.fps)fps, \(codec), \(config.bitrate / 1_000_000) Mbps")
     }
@@ -137,9 +137,22 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
 
     private var exclusionsToken: CaptureExclusions.Token?
 
-    private func updateFilter() async {
-        guard let stream else { return }
-        try? await stream.updateContentFilter(await Self.filter(display))
+    private let filterLock = NSLock()
+    private var filterChain: Task<Void, Never>?
+
+    /// Filter updates run one after another, each reading the list when it starts, so the latest list always lands
+    /// last (two at once could otherwise finish in either order).
+    private func updateFilter() -> Task<Void, Never> {
+        filterLock.withLock {
+            let previous = filterChain
+            let t = Task { [weak self] in
+                await previous?.value
+                guard let self, let stream = self.stream else { return }
+                try? await stream.updateContentFilter(await Self.filter(self.display))
+            }
+            filterChain = t
+            return t
+        }
     }
 
     /// During a call the camera's bitrate comes off the top of the screen's.
