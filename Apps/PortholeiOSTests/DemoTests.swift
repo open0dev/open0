@@ -92,6 +92,15 @@ final class DemoTests: XCTestCase {
         try await until("again") { self.model.state == .connected && e.hasClipboard }
     }
 
+    /// However the session ends (here: the reader saw the connection drop), its call ends too.
+    func testTheCallEndsWithTheSession() async throws {
+        let call = try XCTUnwrap(model.call, "the demo Mac takes calls")
+        model.state = .ended(String(localized: "Disconnected"))
+        XCTAssertNil(model.call)
+        XCTAssertEqual(call.phase, .idle)
+        XCTAssertFalse(call.link.isLive)
+    }
+
     func testTerminal() async throws {
         let t = SessionModel(host: DemoMac.host, kind: .terminal)
         var text = ""

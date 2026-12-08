@@ -28,7 +28,14 @@ final class SessionModel: ObservableObject {
     }
 
     @Published var state: State = .connecting {
-        didSet { if case .ended = state { recordHistory() } }
+        didSet {
+            guard case .ended = state else { return }
+            recordHistory()
+            // However the session ended (the Mac refused, the shell exited, the connection dropped), its call ends
+            // with it: the camera and microphone never outlive the session.
+            call?.close()
+            call = nil
+        }
     }
     /// The Mac is asking its person whether this device may use it.
     @Published private(set) var waitingForApproval = false
