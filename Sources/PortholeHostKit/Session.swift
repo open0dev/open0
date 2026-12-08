@@ -125,6 +125,7 @@ final class Session: @unchecked Sendable {
         ok.device = .current
         ok.hostKey = proof?.key
         ok.hostProof = proof?.signature
+        ok.acceptsFragments = true
         guard info.kind == .screen else { return ok }
         let p = permissions()
         ok.acceptsClipboard = p.shareClipboard

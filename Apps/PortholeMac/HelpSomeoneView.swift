@@ -46,7 +46,9 @@ final class HelpViewerModel: ObservableObject {
                     let channel = c.channel
                     let f = try await withTimeout(.seconds(20)) { try await channel.nextFrame() }
                     switch f.type {
-                    case .authOK: phase = .viewing(c.phoneName)
+                    case .authOK:
+                        phase = .viewing(c.phoneName)
+                        if (try? f.decodeJSON(HelpStarted.self))?.acceptsFragments == true { c.channel.enableFragments() }
                     case .videoFormat:
                         renderer.setFormat(try VideoFormat(decoding: f.payload))
                         videoSize = renderer.videoSize

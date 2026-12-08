@@ -50,4 +50,11 @@ final class BitrateControllerTests: XCTestCase {
         for _ in 0..<30 { _ = c.second(encoded: 60, skipped: 0) }
         XCTAssertEqual(c.current, 10_000_000)
     }
+
+    /// During a call the encoder also gets a quarter-second cap, so a keyframe stays small (docs/PROTOCOL.md, Fragments).
+    func testACallCapsKeyframes() {
+        XCTAssertEqual(ScreenStreamer.rateLimits(bitrate: 8_000_000, keyframeCap: nil).count, 2)
+        let capped = ScreenStreamer.rateLimits(bitrate: 8_000_000, keyframeCap: ScreenStreamer.callKeyframeCap)
+        XCTAssertEqual(capped.map(\.doubleValue), [1_500_000, 1, Double(ScreenStreamer.callKeyframeCap), 0.25])
+    }
 }

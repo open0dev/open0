@@ -57,6 +57,8 @@ public struct Hello: Codable, Sendable {
     public var canWait: Bool?
     /// The client can take part in calls (docs/VIDEO-CALL.md). A host sends no invite to a client that didn't say so.
     public var acceptsCalls: Bool?
+    /// The client puts large messages back together from `fragment` pieces, so the host may split them.
+    public var acceptsFragments: Bool?
     public init(protocolVersion: Int = portholeProtocolVersion, deviceID: String?, deviceName: String, probe: Bool? = nil,
                 kind: SessionKind? = nil, terminalSize: TerminalSize? = nil, findMacs: Bool? = nil,
                 device: DeviceInfo? = nil, hostNonce: Data? = nil, installID: String? = nil, canWait: Bool? = nil) {
@@ -137,6 +139,8 @@ public struct AuthOK: Codable, Sendable {
     public var hostProof: Data?
     /// The host can take part in calls: a person is there to answer (the app, not the CLI).
     public var acceptsCalls: Bool?
+    /// The host puts large messages back together from `fragment` pieces, so the client may split them.
+    public var acceptsFragments: Bool?
     public init(hostID: String, hostName: String, via: ConnectionMode, peerDescription: String?, displays: [DisplayInfo],
                 autoRevokeDays: Int? = nil, acceptsPush: Bool? = nil, kind: SessionKind? = nil, acceptsQuality: Bool? = nil,
                 hostsTerminal: Bool? = nil, macs: [TailnetMac]? = nil, acceptsUnlock: Bool? = nil) {

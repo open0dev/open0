@@ -12,6 +12,7 @@ public func fuzz(_ start: UnsafePointer<UInt8>, _ count: Int) -> CInt {
 
     // Feed the stream in chunks of a size taken from the input, as the network would.
     var decoder = FrameDecoder()
+    var assembler = FragmentAssembler()
     decoder.limit = first & 1 == 0 ? Wire.maxUnknownPeerFrame : Wire.maxFrameLength
     let chunk = Int(first >> 1) + 1
     var offset = 1
@@ -20,7 +21,14 @@ public func fuzz(_ start: UnsafePointer<UInt8>, _ count: Int) -> CInt {
         decoder.append(bytes.subdata(in: offset..<end))
         offset = end
         do {
-            while let frame = try decoder.next() { handle(frame) }
+            while let frame = try decoder.next() {
+                handle(frame)
+                // Pieces of a large message, put back together as MessageChannel does.
+                if frame.type == .fragment, let whole = try assembler.add(frame.payload, limit: decoder.limit) {
+                    precondition(whole.payload.count + 1 <= decoder.limit, "a reassembled message passed the limit")
+                    handle(whole)
+                }
+            }
         } catch {
             return 0       // the host closes the connection here
         }

@@ -562,10 +562,12 @@ enum Connector {
         do {
             let name = await deviceName()
             let nonce = SessionAuth.randomBytes(HostProof.nonceLength)
-            channel.send(.hello, json: Hello(deviceID: host.deviceID, deviceName: name, probe: probeOnly ? true : nil,
-                                           kind: kind, terminalSize: size, findMacs: findMacs ? true : nil, device: .current,
-                                           hostNonce: nonce, installID: InstallID.from(publicKey: identity.publicKey.rawValue),
-                                           canWait: probeOnly ? nil : true))
+            var hello = Hello(deviceID: host.deviceID, deviceName: name, probe: probeOnly ? true : nil,
+                              kind: kind, terminalSize: size, findMacs: findMacs ? true : nil, device: .current,
+                              hostNonce: nonce, installID: InstallID.from(publicKey: identity.publicKey.rawValue),
+                              canWait: probeOnly ? nil : true)
+            hello.acceptsFragments = probeOnly ? nil : true
+            channel.send(.hello, json: hello)
             // Over Tailscale the host answers authOK right away (the ACL already
             // let us in). Over Tailcat it challenges for the paired secret.
             var frame = try await withTimeout(timeout) { try await channel.nextFrame() }
@@ -595,6 +597,7 @@ enum Connector {
             }
             guard frame.type == .authOK else { throw WireError.unexpected("unexpected \(frame.type)") }
             let ok = try frame.decodeJSON(AuthOK.self)
+            if ok.acceptsFragments == true { channel.enableFragments() }
             let proven = provenKey(ok, nonce: nonce)
             // Nothing more is sent to a Mac that can't prove the pinned key: no input, no password.
             if let pinned = host.hostKey, !(proven.map { SessionAuth.constantTimeEqual($0, pinned) } ?? false) {

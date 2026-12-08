@@ -154,12 +154,18 @@ public final class OnceFlag: @unchecked Sendable {
 ///   already being written always finishes; order is kept within each lane (`MessageType.isUrgent`).
 /// * Video frames are sent as "droppable": if the network falls behind, new
 ///   frames are dropped instead of building latency.
+/// * Once the peer said `acceptsFragments` (`enableFragments`), a normal-lane frame bigger than `Fragment.size` is
+///   written in pieces, and urgent messages go between them: voice no longer waits for a whole keyframe. A frame,
+///   once started, is always written to its end (an encoded frame is never dropped).
 /// * Call media has its own pending counts, so it never changes `pendingDroppable` (which the screen's
 ///   back-pressure reads), and the Mac's sound has its own too.
 /// * `nextFrame()` must be called from a single reader at a time.
 public final class MessageChannel: @unchecked Sendable {
     public let stream: ByteStream
     private var decoder = FrameDecoder()
+    private var assembler = FragmentAssembler()
+    /// Piece size for large normal-lane frames, once the peer reassembles them. Nil = whole frames.
+    private var fragmentSize: Int?
 
     private enum Kind { case plain, droppable, sound, callAudio, callVideo }
 
@@ -216,12 +222,22 @@ public final class MessageChannel: @unchecked Sendable {
         self.wake = cont
         self.writer = Task { [stream] in
             var failed = false
+            func write(_ data: Data) async {
+                guard !failed else { return }
+                do { try await stream.send(data) } catch { failed = true }
+            }
             func drain() async {
-                while !failed, let item = self.next() {
-                    do {
-                        try await stream.send(item.data)
-                    } catch {
-                        failed = true
+                while !failed, let (item, fromUrgent) = self.next() {
+                    let pieces = fromUrgent ? [item.data] : self.pieces(item.data)
+                    for (i, piece) in pieces.enumerated() {
+                        // Between pieces, everything urgent that is waiting.
+                        if i > 0 {
+                            while !failed, let u = self.nextUrgent() {
+                                await write(u.data)
+                                self.didSend(u)
+                            }
+                        }
+                        await write(piece)
                     }
                     self.didSend(item)
                 }
@@ -244,9 +260,25 @@ public final class MessageChannel: @unchecked Sendable {
         if ping.payload.count <= Wire.maxPing { send(.pong, ping.payload) }
     }
 
-    private func next() -> Outgoing? {
+    private func next() -> (Outgoing, urgent: Bool)? {
         lock.lock(); defer { lock.unlock() }
-        return urgent.pop() ?? normal.pop()
+        if let u = urgent.pop() { return (u, true) }
+        return normal.pop().map { ($0, false) }
+    }
+
+    private func nextUrgent() -> Outgoing? {
+        lock.lock(); defer { lock.unlock() }
+        return urgent.pop()
+    }
+
+    private func pieces(_ data: Data) -> [Data] {
+        guard let size = lock.withLock({ fragmentSize }), data.count > 5 + size else { return [data] }
+        return Fragment.split(data, size: size)
+    }
+
+    /// The peer said `acceptsFragments`: from now on, large frames go in pieces of `size` bytes.
+    public func enableFragments(size: Int = Fragment.size) {
+        lock.withLock { fragmentSize = max(size, 1024) }
     }
 
     private func didSend(_ item: Outgoing) {
@@ -366,7 +398,11 @@ public final class MessageChannel: @unchecked Sendable {
     /// Reads the next frame. Throws `WireError.closed` at EOF.
     public func nextFrame() async throws -> Frame {
         while true {
-            if let frame = try decoder.next() { return frame }
+            if let frame = try decoder.next() {
+                guard frame.type == .fragment else { return frame }
+                if let whole = try assembler.add(frame.payload, limit: decoder.limit) { return whole }
+                continue
+            }
             let chunk = try await stream.receive()
             if chunk.isEmpty { throw WireError.closed }
             decoder.append(chunk)

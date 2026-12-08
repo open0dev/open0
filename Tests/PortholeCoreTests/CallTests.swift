@@ -238,9 +238,10 @@ final class TwoLaneChannelTests: XCTestCase {
         // 2 Mbit/s; a 250 KB keyframe is being written, two 20 KB P-frames wait behind it.
         let rate = 250_000.0
         var delays: [TimeInterval] = []
-        for (name, urgent) in [("one lane", false), ("two lanes", true)] {
+        for (name, urgent, pieces) in [("one lane", false, false), ("two lanes", true, false), ("two lanes, fragments", true, true)] {
             let s = SlowStream(bytesPerSecond: rate)
             let ch = MessageChannel(s)
+            if pieces { ch.enableFragments() }
             ch.send(.videoFrame, Data(count: 250_000), droppable: true, maxPending: .max)
             try? await Task.sleep(for: .milliseconds(100))       // the keyframe is now in flight
             ch.send(.videoFrame, Data(count: 20_000), droppable: true, maxPending: .max)
@@ -255,6 +256,9 @@ final class TwoLaneChannelTests: XCTestCase {
         }
         // The two P-frames (160 ms at this rate) are skipped; the keyframe in flight is not.
         XCTAssertLessThan(delays[1], delays[0] - 0.1)
+        // With fragments, voice waits at most for the 16 KB piece in flight (65 ms at this rate), not the keyframe.
+        XCTAssertLessThan(delays[2], 0.2)
+        XCTAssertLessThan(delays[2], delays[1] / 3)
     }
 }
 

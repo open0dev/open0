@@ -76,6 +76,7 @@ public enum MessageType: UInt8, Sendable {
     case callKeyframe = 94    // empty
     case callAudioFormat = 95 // binary CallAudioFormat
     case callAudioPacket = 96 // one compressed packet; may be dropped
+    case fragment = 97        // a piece of a large message, if `acceptsFragments` (Fragment.swift)
 }
 
 extension MessageType {

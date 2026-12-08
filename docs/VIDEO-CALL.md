@@ -168,6 +168,11 @@ broken voice is not.
   (hundreds of KB, close to a second on a slow link). The writer gets two lanes: control messages, pings and call audio
   first, everything else after. A frame already being written finishes; the next one comes from the urgent lane if it
   has anything. Pings in the urgent lane also make the latency readout honest.
+- **Big frames go in pieces.** The spike showed the lanes don't help with the keyframe already being written (about a
+  second at 2 Mbit/s). When the other side says `acceptsFragments`, a frame over 16 KB is written as `fragment` pieces
+  and urgent messages go between them: voice waits about 30 ms instead of 900 (`docs/SPIKE.md`). A frame once started
+  is always finished, so no encoded frame is ever dropped. During a call the screen's encoder also caps any quarter
+  second at 96 KB, so a keyframe stays small and the picture sharpens over the next frames.
 - **Late audio isn't sent.** Like `sendSound`: at most about 6 packets (120 ms) waiting; older ones are dropped, and the
   receiver's jitter buffer (40 to 120 ms, adaptive) covers the gaps.
 - **Terminal sessions** carry no screen video, so the call gets the whole link, but terminal output (`TerminalShell`
@@ -266,9 +271,9 @@ both builds behave the same. Floating windows and leaving a window out of our ow
    over Tailcat. Measure voice delay with a big screen keyframe in flight, with and without the two-lane writer. Check
    Opus encoding in AudioToolbox, the echo canceller with the Mac's sound playing, system PiP for the incoming picture,
    and whether screen recording sees the tile. Results go in `docs/SPIKE.md`.
-1. **Protocol and channel (1 week).** Message types, `acceptsCalls`, the two-lane writer, call pending counts, the
-   camera-yields-to-screen rule, tests in `PortholeCoreTests` (framing, the never-drop rule, queue priority) and the
-   fuzz target.
+1. **Protocol and channel (1 week).** Message types, `acceptsCalls`, the two-lane writer, `fragment` pieces
+   (`acceptsFragments`) and the screen's keyframe cap during a call, call pending counts, the camera-yields-to-screen
+   rule, tests in `PortholeCoreTests` (framing, the never-drop rule, queue priority, reassembly) and the fuzz target.
 2. **iPhone and iPad as caller and answerer, Mac host (2 weeks).** The tile, banner, controls, background audio and
    system PiP; on the Mac, the in-use bar row, the floating window left out of the capture, entitlements, usage
    strings, audit log events. Ask-and-approve only.
@@ -285,8 +290,10 @@ About 6 weeks for the Apple apps, plus the Windows helper later.
 
 ## Risks
 
-- **One TCP stream.** A lost packet stalls everything behind it, voice included. The two lanes help with our own queue,
-  not with TCP's. Real fix: QUIC datagrams in v2.
+- **One TCP stream.** A lost packet stalls everything behind it, voice included. The two lanes and the fragments help
+  with our own queue (voice waits for at most one 16 KB piece), not with TCP's send buffer or retransmits. Real fix: QUIC
+  datagrams in v2. Older hosts and clients don't say `acceptsFragments`, so with them voice can still wait for a whole
+  keyframe.
 - **Echo.** The Mac's sound, the helper's voice and the phone's speaker all meet in one room. Everything played must go
   through the voice-processing engine, or the other side hears itself.
 - **Battery and heat.** Screen decode, camera encode and decode at once on an iPhone. The spike measures it; the camera

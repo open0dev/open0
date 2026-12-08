@@ -31,9 +31,17 @@ public struct HelpInvite: Codable, Equatable, Sendable {
 
 /// The helper commits to a nonce before seeing the phone's, so neither side can
 /// choose the 4-digit code both people compare.
-public struct HelpRequest: Codable, Sendable { var token: Data; var name: String; var commitment: Data }
+public struct HelpRequest: Codable, Sendable {
+    var token: Data; var name: String; var commitment: Data
+    /// The helper puts `fragment` pieces back together, so the phone may split its keyframes.
+    var acceptsFragments: Bool?
+}
 public struct HelpReveal: Codable, Sendable { var nonce: Data }
-public struct HelpStarted: Codable, Sendable { var minutes: Int }
+public struct HelpStarted: Codable, Sendable {
+    public var minutes: Int
+    /// The phone puts `fragment` pieces back together.
+    public var acceptsFragments: Bool?
+}
 
 /// Where the screen is inside the video, and how to turn it. The helper applies both,
 /// so the phone does no extra work (and needs no GPU in the background).
@@ -125,6 +133,7 @@ public final class HelpHost: @unchecked Sendable {
     private var viewer: MessageChannel?
     private var viewerName = ""
     private var layout: VideoLayout?
+    private var helperAcceptsFragments = false
     private var expiry: Task<Void, Never>?
 
     public init(deviceName: String, lifetime: TimeInterval = HelpInvite.lifetime) {
@@ -201,6 +210,7 @@ public final class HelpHost: @unchecked Sendable {
                     return ended
                 }
                 if stopped { channel.close(); return }
+                locked { helperAcceptsFragments = request.acceptsFragments == true }
                 // Nobody answered: don't leave the request open.
                 schedule(after: 120, "No answer in time.") { [weak self] in self?.locked { self?.viewer == nil } ?? false }
                 onEvent?(.asking(name: name, code: code))
@@ -236,7 +246,8 @@ public final class HelpHost: @unchecked Sendable {
         guard let name, let channel = locked({ viewer }) else { return }
         let seconds = TimeInterval(Self.sessionMinutes * 60)
         schedule(after: seconds, "Sharing stops after \(Self.sessionMinutes) minutes.") { true }
-        channel.send(.authOK, json: HelpStarted(minutes: Self.sessionMinutes))
+        if locked({ helperAcceptsFragments }) { channel.enableFragments() }
+        channel.send(.authOK, json: HelpStarted(minutes: Self.sessionMinutes, acceptsFragments: true))
         if let layout = locked({ layout }) { channel.send(.videoLayout, json: layout) }
         onEvent?(.viewing(name: name, until: Date().addingTimeInterval(seconds)))
     }
@@ -290,7 +301,8 @@ public final class HelpClient: @unchecked Sendable {
             let conn = try await client.connect(port: HelpInvite.port, timeout: .seconds(20))
             let channel = MessageChannel(TailcatStream(conn, owner: client))
             let nonce = SessionAuth.randomBytes(32)
-            channel.send(.pairRequest, json: HelpRequest(token: invite.token, name: name, commitment: HelpCode.commitment(nonce)))
+            channel.send(.pairRequest, json: HelpRequest(token: invite.token, name: name, commitment: HelpCode.commitment(nonce),
+                                                       acceptsFragments: true))
             let challenge = try await channel.expect(.challenge, as: Challenge.self)
             channel.send(.auth, json: HelpReveal(nonce: nonce))
             return HelpClient(client: client, channel: channel, phoneName: HelpCode.safeName(challenge.hostName),

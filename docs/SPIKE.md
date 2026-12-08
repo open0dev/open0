@@ -114,9 +114,20 @@ keyframe: about a second at 2 Mbit/s. TCP's own send buffer adds to it on a real
 lane still helps everywhere a queue builds: P-frames behind a keyframe, file chunks (64 KB each, many queued) and
 terminal output, and it makes the latency readout honest.
 
-What would close the gap (a decision, not part of the plan yet): split big frames into pieces of about 16 KB on the wire
-(a new `fragment` message, only when both sides say so), so voice can go between the pieces; and during a call, cap the
-screen's keyframe size with the lower ceiling the plan already has.
+Decided (Dec 8, 2026) and built in milestone 1: big frames go on the wire in pieces of 16 KB (`fragment`, only when the
+other side says `acceptsFragments`), and urgent messages go between the pieces. During a call the screen's encoder also
+gets a quarter-second cap of 96 KB, so a keyframe stays small.
+
+Same test, third run (`testVoiceDelayBehindAKeyframe`, 2 Mbit/s, 250 KB keyframe in flight, two P-frames waiting):
+
+| Writer | Voice waits |
+| --- | --- |
+| One lane (before) | 1063 ms |
+| Two lanes | 899 ms |
+| Two lanes, fragments | **32 ms** |
+
+At most one piece is ahead of the voice: 16 KB is 65 ms at 2 Mbit/s and 130 ms at 1 Mbit/s. The pieces cost 14 bytes
+each (under 0.1%). TCP's own send buffer still sits under all of this on a real link; only QUIC datagrams (v2) remove it.
 
 ### Still to run on devices
 
