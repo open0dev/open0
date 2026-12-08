@@ -72,6 +72,13 @@ pub struct TrustedDevice {
     pub last_used: u64,
     #[serde(default)]
     pub info: Option<DeviceInfo>,
+    /// Whether this device may open a terminal. On unless switched off; older files have no field.
+    #[serde(default = "on")]
+    pub terminal: bool,
+}
+
+fn on() -> bool {
+    true
 }
 
 impl TrustedDevice {
@@ -224,6 +231,7 @@ mod tests {
             paired_at: 1,
             last_used: 2,
             info: None,
+            terminal: false,
         });
         s.state.settings.open_at_sign_in = Some(true);
         s.save().unwrap();
@@ -259,6 +267,7 @@ mod tests {
             paired_at: 0,
             last_used: 1_000,
             info: None,
+            terminal: true,
         };
         assert!(!d.expired(30, 1_000 + 30 * 86_400));
         assert!(d.expired(30, 1_001 + 30 * 86_400));

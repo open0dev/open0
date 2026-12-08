@@ -7,17 +7,30 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
+[lib]
+name = "open0_linux"
+path = "src/lib.rs"
+
 [[bin]]
 name = "open0"
 path = "src/main.rs"
+
+[[bin]]
+name = "open0d"
+path = "src/bin/open0d.rs"
 
 [dependencies]
 open0-proto = { path = "../proto" }
 open0-host = { path = "../host" }
 open0-tailcat = { path = "../tailcat" }
 chacha20poly1305 = "0.10"
+serde.workspace = true
+serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 qrcode = { version = "0.14", default-features = false }
 open0-pty = { path = "../pty" }
 libc = "0.2"
+
+[dev-dependencies]
+open0-host = { path = "../host", features = ["fake-net"] }

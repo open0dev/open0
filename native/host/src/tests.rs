@@ -121,7 +121,11 @@ struct Paired {
 }
 
 fn pair(r: &Rig, access: Access, key: &str) -> Result<Paired, Refused> {
-    let url = r.host.open_pairing(access).unwrap();
+    pair_with(r, access, key, true)
+}
+
+fn pair_with(r: &Rig, access: Access, key: &str, terminal: bool) -> Result<Paired, Refused> {
+    let url = r.host.open_pairing_with(access, terminal).unwrap();
     let invite = PairingInvite::parse(&url).expect("link parses");
     let mut c = Client::dial(&r.net, invite.pairing_tailcat_address.as_ref().unwrap(), "anyone").unwrap();
     c.tx.send_json(
@@ -565,4 +569,80 @@ fn a_pc_with_a_screen_says_pc() {
     let refused = connect_as(&r, &p, None, Some(SessionKind::Terminal), false).err().expect("refused");
     assert_eq!(refused.reason, "This PC doesn't offer a terminal.");
     assert_eq!(refused.no_terminal, Some(true));
+}
+
+// MARK: Policy and the terminal switch
+
+fn terminal(r: &Rig, p: &Paired) -> Result<(Client, AuthOk), Refused> {
+    connect_as(r, p, None, Some(SessionKind::Terminal), false)
+}
+
+#[test]
+fn a_device_with_its_terminal_off_is_refused_and_its_shell_ends() {
+    let (r, terminals) = server_rig();
+    let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    assert!(r.host.snapshot().trusted[0].terminal, "on by default");
+    let (mut c, _) = terminal(&r, &p).unwrap();
+    let key = terminal_key(&p.response.device_id);
+    wait_until("attach", || logged(&terminals).iter().any(|l| l.starts_with(&format!("attach {key}"))));
+
+    r.host.set_device_terminal(&p.response.device_id, false);
+    wait_until("shell ended", || logged(&terminals).contains(&format!("end {key}")));
+    assert_eq!(c.rx.next_frame().ok().flatten().map(|f| f.kind), None, "session closed");
+    assert!(!r.host.snapshot().trusted[0].terminal);
+    let refused = terminal(&r, &p).err().expect("refused");
+    assert_eq!(refused.reason, "Terminal is off for this device. Turn it on on the computer.");
+    // A probe still checks the way in.
+    connect_as(&r, &p, None, None, true).unwrap();
+
+    r.host.set_device_terminal(&p.response.device_id, true);
+    terminal(&r, &p).unwrap();
+}
+
+#[test]
+fn a_device_can_be_paired_without_a_terminal() {
+    let (r, _) = server_rig();
+    let p = pair_with(&r, Access::Trusted, "nodekey:phone", false).unwrap();
+    assert!(!r.host.snapshot().trusted[0].terminal);
+    assert!(terminal(&r, &p).is_err());
+    // A helper always gets one: it's what Get Help is for here.
+    let h = pair_with(&r, Access::Help, "nodekey:helper", false).unwrap();
+    terminal(&r, &h).unwrap();
+}
+
+#[test]
+fn the_policy_turns_terminals_and_help_off() {
+    let (r, terminals) = server_rig();
+    let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    let h = pair(&r, Access::Help, "nodekey:helper").unwrap();
+    let (mut c, _) = terminal(&r, &p).unwrap();
+    let (_hc, _) = terminal(&r, &h).unwrap();
+    wait_until("two sessions", || r.host.snapshot().sessions.len() == 2);
+
+    r.host.set_policy(Policy { terminal: false, ..Policy::default() });
+    wait_until("shells ended", || logged(&terminals).contains(&"end all".to_string()));
+    assert_eq!(c.rx.next_frame().ok().flatten().map(|f| f.kind), None, "session closed");
+    let refused = terminal(&r, &p).err().expect("refused");
+    assert_eq!(refused.reason, "Terminal is turned off on this computer by its administrator.");
+
+    r.host.set_policy(Policy { help: false, ..Policy::default() });
+    wait_until("help ended", || r.host.snapshot().helper.is_none());
+    let e = r.host.open_pairing(Access::Help).expect_err("no help");
+    assert_eq!(e.to_string(), "Get Help is turned off on this computer by its administrator.");
+    // Connect still works, and terminals are back.
+    r.host.open_pairing(Access::Trusted).unwrap();
+    terminal(&r, &p).unwrap();
+}
+
+#[test]
+fn the_policy_caps_auto_revoke() {
+    let p = Policy { max_auto_revoke_days: Some(7), ..Policy::default() };
+    assert_eq!((p.auto_revoke_days(30), p.auto_revoke_days(3), p.auto_revoke_days(0)), (7, 3, 7));
+    assert_eq!(Policy::default().auto_revoke_days(0), 0);
+
+    let (r, _) = server_rig();
+    let d = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    r.host.set_policy(p);
+    let (_, ok) = terminal(&r, &d).unwrap();
+    assert_eq!(ok.auto_revoke_days, Some(7));
 }

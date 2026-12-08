@@ -2,8 +2,20 @@
 
 ## Linux (early, build from source)
 
-The first parts of Open0 for Linux (docs/LINUX.md, milestones 0 and 1). No app update is needed.
+The first parts of Open0 for Linux (docs/LINUX.md, milestones 0 to 2). No app update is needed.
 
+- Linux: Open0 runs as a background service (`open0d`), and the `open0` command talks to it: `open0 pair` adds a
+  device, `open0 devices` lists them, `open0 remove` removes one, and `open0 status` shows what's running.
+  `open0 install-service` sets it up with systemd, so it starts at boot.
+- Linux: Get Help. `open0 help` gives someone helping you a shell as you, after a clear warning, until you press
+  Ctrl-C. Their access and shell end with it.
+- Linux: `open0 terminal DEVICE off` stops a device from opening a terminal and ends its shell; `open0 pair
+  --no-terminal` adds a device with it off.
+- Linux: devices unused for 30 days are removed, now also while the computer stays on (`open0 config auto-revoke`
+  changes the days). Windows checks every hour too.
+- Linux: a log line for each device added or removed, each session, and each help, in the systemd journal.
+- Linux: administrators can turn off the terminal or Get Help, cap the days, or forbid running as root in
+  `/etc/open0/policy.json`.
 - `native/`: the Windows app's Rust code is now one workspace shared by Windows and Linux. The engine can offer a
   screen, terminals, or both. Windows 0.2.0 builds and installs as before.
 - Linux: `open0 serve` gives the Open0 apps on iPhone, iPad and Mac a terminal on a Linux computer over Tailcat. It
