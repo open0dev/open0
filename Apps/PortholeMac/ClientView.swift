@@ -243,7 +243,11 @@ struct ClientSessionView: View {
             }
             if model.kind == .screen, showTrackpad, model.state == .connected { trackpad }
             overlay
-            VStack { UnlockBanner(model: model); QualitySuggestion(model: model); ExtrasBanner(extras: model.extras); Spacer() }.padding(.top, 10)
+            VStack {
+                UnlockBanner(model: model); QualitySuggestion(model: model); ExtrasBanner(extras: model.extras)
+                if let call = model.call { CallBanner(call: call) }
+                Spacer()
+            }.padding(.top, 10)
         }
         .animation(reduceMotion ? nil : .snappy, value: model.suggestion)
         .frame(minWidth: 480, minHeight: 300)
@@ -269,6 +273,7 @@ struct ClientSessionView: View {
                     .help("Show the front app's windows on \(model.host.name)")
                     .disabled(model.state != .connected)
             }
+            if let call = model.call, model.state == .connected { CallToolbarButton(call: call) }
             if #available(macOS 15, *) {
                 Toggle(isOn: $pinToolbar) { Label(pinToolbar ? "Unpin Toolbar" : "Pin Toolbar", systemImage: pinToolbar ? "pin.fill" : "pin") }
                     .help("Keep the toolbar showing in full screen")

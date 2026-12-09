@@ -188,7 +188,7 @@ struct InUseCallRow: View {
             }
         case .ringing(let video):
             HStack(spacing: 6) {
-                Text(video ? "Wants a video call" : "Wants a voice call").font(.caption.weight(.semibold))
+                Text(video ? LocalizedStringKey("Wants a video call") : LocalizedStringKey("Wants a voice call")).font(.caption.weight(.semibold))
                 Button("Decline", role: .destructive) { call.decline() }
                 if video { Button("Voice Only") { answer(false) } }
                 Button("Answer") { answer(video) }.buttonStyle(.borderedProminent).tint(.green)
@@ -252,5 +252,84 @@ final class CallNotifications: NSObject, UNUserNotificationCenterDelegate, @unch
     /// Other notifications still show while Open0 is in front (the menu bar panel open).
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .sound]
+    }
+}
+
+// MARK: - The Mac as a client (docs/VIDEO-CALL.md, milestone 5)
+
+/// The session window's toolbar: Call (video, or voice only) while idle, End while calling or live.
+struct CallToolbarButton: View {
+    @ObservedObject var call: CallModel
+
+    var body: some View {
+        switch call.phase {
+        case .idle, .ringing:
+            Menu {
+                Button("Video Call") { Task { await call.call(video: true) } }
+                Button("Voice Only") { Task { await call.call(video: false) } }
+            } label: {
+                Label("Call", systemImage: "video")
+            } primaryAction: {
+                Task { await call.call(video: true) }
+            }
+            .help("Call \(call.peerName)")
+            .disabled(!call.canCall)
+        case .calling, .live:
+            Button(role: .destructive) { call.end() } label: { Label("End Call", systemImage: "phone.down.fill") }
+                .help("End the call with \(call.peerName)")
+        }
+    }
+}
+
+/// Over the session window: calling, ringing (Answer, Voice Only, Decline) and one-time notices. The live call has its
+/// own floating window.
+struct CallBanner: View {
+    @ObservedObject var call: CallModel
+    @State private var ringer = CallRinger()
+    @State private var window = CallWindowController()
+
+    var body: some View {
+        Group {
+            switch call.phase {
+            case .calling(let video):
+                bar {
+                    ProgressView().controlSize(.small)
+                    Text(video ? LocalizedStringKey("Calling \(call.peerName)…") : LocalizedStringKey("Calling \(call.peerName) (voice only)…"))
+                    Button("Cancel Call") { call.end() }
+                }
+            case .ringing(let video):
+                bar {
+                    Image(systemName: video ? "video.fill" : "phone.fill").foregroundStyle(.green)
+                    Text(video ? LocalizedStringKey("\(call.peerName) wants a video call") : LocalizedStringKey("\(call.peerName) wants a voice call")).font(.headline)
+                    Button("Decline", role: .destructive) { call.decline() }
+                    if video { Button("Voice Only") { Task { await call.answer(video: false) } } }
+                    Button("Answer") { Task { await call.answer(video: video) } }.buttonStyle(.borderedProminent).tint(.green)
+                }
+            case .idle, .live:
+                if let notice = call.notice {
+                    bar {
+                        Text(notice)
+                        if call.needsSettings {
+                            Button("Open Settings") {
+                                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
+                            }
+                        }
+                        Button("OK") { call.notice = nil }
+                    }
+                }
+            }
+        }
+        .onChange(of: call.phase, initial: true) { _, phase in
+            if case .ringing = phase { ringer.ring() } else { ringer.stop() }
+            if case .live = phase { window.show(call) } else { window.hide() }
+        }
+        .onDisappear { ringer.stop(); window.hide() }
+    }
+
+    private func bar<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 10) { content() }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .panelGlass(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .foregroundStyle(.white)
     }
 }
