@@ -10,6 +10,7 @@ Status (Dec 8, 2026): plan agreed (decisions at the end). Milestones 0 and 1 are
 `native/` workspace (PR #26) and a terminal over Tailcat with `open0 serve` (PR #28). Milestone 2
 adds the service `open0d`, the `open0` CLI over a control socket, systemd units, Get Help, the
 terminal switch, the audit log and the policy file. Tailscale mode (milestone 3) is next.
+Dec 9: a screen sharing plan (Wayland and X11) is proposed in "Screen and input", not yet agreed.
 
 ## What works today (milestones 0 to 2)
 
@@ -101,7 +102,7 @@ On the phone the server shows up as a card with **Terminal**. Tapping it opens a
 network drops, like a Mac's terminal today.
 
 **A desktop.** The same service, plus (later) a small window and tray icon with **Get Help**,
-**Connect** and **Trusted devices**, as on Windows. Screen sharing arrives with milestone 6.
+**Connect** and **Trusted devices**, as on Windows. Screen sharing comes from a desktop agent, `open0-desktop` (milestones 6 and 7).
 
 ## Reuse: one Rust workspace
 
@@ -245,26 +246,83 @@ New in the shared engine (the Windows plan lists it as a follow-up):
   shows one, and a small GTK4 window for Get Help / Connect / Allow, since stock GNOME has no tray.
   Autostart via `~/.config/autostart`. The window is only a client of `open0d`.
 
-## Screen and input (later)
+## Screen and input (plan, Dec 9, 2026)
 
-Much harder than on Windows, because Linux has two display systems and Wayland deliberately makes
-capture and injection ask the user.
+Proposed, not yet agreed (open questions at the end of this section). The screen plugs into the engine's
+existing `Desktop` trait, reuses the Windows video path (`pixels.rs`, `h264.rs`) and needs no protocol
+or client change. About 9.5 weeks to GNOME, KDE, wlroots and X11 with hardware encoding.
 
-| | X11 | Wayland (GNOME, KDE) | Wayland (wlroots: Sway, Hyprland) |
-| --- | --- | --- | --- |
-| Capture | XShm / XDamage via `x11rb` (MIT/Apache). No prompt | xdg-desktop-portal **ScreenCast** → PipeWire stream (`ashpd`, `pipewire` crates, MIT). Prompt on first use; restore token afterwards | `ext-image-copy-capture` / wlr-screencopy. No prompt |
-| Input | XTest | Portal **RemoteDesktop** (+ `ConnectToEIS` → libei via `reis`, GNOME 46+/KDE 6.1+) | virtual-pointer / virtual-keyboard protocols |
-| Unattended | Works | Hard: someone must click the portal dialog once; GNOME/KDE private APIs (Mutter ScreenCast D-Bus, KWin) avoid it but are per-desktop | Works |
-| Fallback input | — | `uinput` (needs a udev rule / group: a root install step) | `uinput` |
+### A desktop agent, not the service
 
-- **Encoder:** H.264 (`codec 2`), as on Windows, Annex-B → 4-byte length-prefixed. Hardware via
-  VA-API (Intel/AMD) and NVENC; software via OpenH264 (BSD, Cisco binary for patents). The likely
-  route is GStreamer (LGPL, dynamically linked): `pipewiresrc`/`ximagesrc` → `vah264enc` |
-  `nvh264enc` | `openh264enc` → appsink, which also gives zero-copy dmabuf. **Never x264** (GPL).
-- **Keys:** HID usage → evdev key codes (new table in `open0-proto`), Command → Ctrl as on Windows.
-- **Out of scope:** the login screen (GDM/SDDM), screens of other users, Xwayland-only tricks.
-- **Cost:** X11 + GNOME/KDE portals ≈ 5–7 weeks, then a long tail of distro/driver testing
-  (`docs/SPIKE.md` rows per desktop). wlroots ≈ +1–2 weeks.
+Capture and input need the graphical session (Wayland socket, session bus, portal), which comes and goes
+as people log in and out, while `open0d` runs from boot. So the screen lives in **`open0-desktop`**:
+
+- Started by the session: user unit `app-dev.open0.Open0.service` (`WantedBy=graphical-session.target`),
+  XDG autostart as fallback. The unit name gives the portal a stable app ID, `dev.open0.Open0`; the agent
+  also registers through the portal's host `Registry` before any other portal call.
+- Connects to `open0d` over the control socket and registers as the engine's `Desktop`; video goes back
+  over the socket. Only `open0d` listens on the network, so auth, Tailcat and Tailscale mode are unchanged.
+- No agent, no screen: Screen sessions get "Nobody is signed in to this computer's desktop. Use
+  Terminal." `hostsScreen` is advertised only while an agent is attached.
+- Packaged separately (`open0-desktop` depends on `open0`), so servers don't pull PipeWire or GUI libraries.
+
+### Capture and input per desktop
+
+| Desktop | Capture | Input | Get Help | Connect, nobody there |
+| --- | --- | --- | --- | --- |
+| GNOME 46+ (Wayland) | RemoteDesktop portal session with ScreenCast sources → PipeWire | Same session: `NotifyPointerMotionAbsolute`, `NotifyKeyboardKeycode`…; libei (`ConnectToEIS`, `reis`) later | One portal dialog | After one click at the computer: `persist_mode = 2` restore token, kept in the vault |
+| KDE Plasma 6.3+ (Wayland) | Same portal | Same | No dialog once pre-granted | Pre-grant: `flatpak permission-set kde-authorized remote-desktop dev.open0.Open0 yes`, plus the restore token |
+| wlroots, COSMIC | `ext-image-copy-capture-v1` (or `wlr-screencopy`) | `zwlr_virtual_pointer_v1`, `zwp_virtual_keyboard_v1` | No dialog | Works |
+| X11 (XFCE, MATE, Cinnamon, older LTS) | XShm + XDamage, cursor from XFixes (`x11rb`) | XTest | No dialog | Works |
+
+- One portal session for capture and input: one dialog, one token, pointer coordinates on the stream.
+  `cursor_mode` embedded where offered, else metadata drawn in by `pixels.rs`.
+- GNOME 50 removed the X11 session, so Wayland is the release gate; X11 is the first backend in code
+  only because it has no consent step and runs under Xvfb in CI.
+- Keys: a HID usage → evdev table in `open0-proto` next to the scan code table; Command → Ctrl as on
+  Windows; release all keys and buttons when the session ends.
+- A token that stops working (portal reset, monitor change) refuses the session with "Someone needs to
+  allow screen sharing at the computer once more", and the agent shows a notification with the button.
+  `open0 pair` on a desktop ends with "Allow screen sharing now" while the person is at the computer.
+- Out of reach: the login screen (GDM, SDDM), other users' sessions, and protected dialogs. After a reboot
+  without auto-login there is no session to share. Later option: a virtual display mode that starts a
+  headless session (`gnome-shell --headless`, `kwin_wayland --virtual`). Rejected: a root helper that reads
+  the framebuffer from DRM/KMS and injects with `uinput`, which bypasses the desktop's consent.
+- Policy: `/etc/open0/policy.json` gains `"screen": false` and `"unattendedScreen": false`.
+- Tailscale mode: screen is off for tailnet peers until `open0 config tailnet-screen on`, like the terminal.
+
+### Encoding
+
+H.264 Constrained Baseline (`codec 2`), as on Windows.
+
+- **v1: OpenH264, Cisco's binary**, loaded with `dlopen` (Fedora ships it from Cisco's repository;
+  Debian and Ubuntu have `libopenh264`). Cisco covers the H.264 royalties only for its own binary, so Open0
+  never builds its own. Missing: the agent says so and offers to fetch Cisco's build, checked against its
+  published hash. Pipeline: PipeWire shared-memory BGRx → `pixels.rs` (scale, pointer, NV12) → OpenH264 →
+  `h264.rs`, CPU-sized levels as on Windows.
+- **Later: VA-API and NVENC** with DMA-BUF frames (`cros-codecs`, or GStreamer `vah264enc`/`nvh264enc`,
+  LGPL, loaded at run time). Fedora's Mesa ships without H.264 encode, so software stays the fallback.
+- **Never** x264 or a GPL FFmpeg. Signal BT.709 in the SPS.
+
+### Phases
+
+| # | Phase | Weeks |
+| --- | --- | --- |
+| S0 | Spike on GNOME 50, Plasma 6.5 and Sway: restore tokens across reboots and portal upgrades, lock screen, OpenH264 latency, KDE pre-grant by unit name. Rows in `docs/SPIKE.md` | 1 |
+| S1 | `open0-desktop`, registration and video over the control socket, `hostsScreen`, HID → evdev, X11 capture + XTest, OpenH264. First sessions from the iPhone and Mac apps | 2.5 |
+| S2 | Wayland portals on GNOME and KDE: one session, tokens in the vault, KDE pre-grant, "Allow screen sharing now", expired-token path, sharing notification, policy keys. **Release gate** | 3 |
+| S3 | wlroots and COSMIC; CI end to end on headless Sway | 1 |
+| S4 | VA-API and NVENC with DMA-BUF, OpenH264 fallback | 2 |
+
+Later, each its own decision: libei, several displays, clipboard (the portal's Clipboard on the same
+session), the virtual display mode, and Flatpak for the desktop agent.
+
+### Open questions
+
+1. Separate agent and package (recommended) or the screen inside `open0d`.
+2. Linux app ID `dev.open0.Open0` (new; Apple ids stay `app.porthole.*`).
+3. Release gate: GNOME and KDE on Wayland, with X11 and wlroots not blocking.
+4. Timing: spike now, build after milestone 4 (packaging).
 
 ## Packaging, signing and updates
 
@@ -343,8 +401,8 @@ Terminal MVP ≈ **7 weeks**; the screen is a separate, larger project. ✓ = do
 | 3 | Tailscale mode in the shared engine (LocalAPI whois, tailnet bind, allowed logins, quick-add QR) | 1 |
 | 4 | Packaging: tarball + install.sh, .deb/.rpm + repos, attestations and signatures, `open0 update`, site page; client PR (`hostsScreen`, kinds) | 1.5 |
 | 5 | Desktop: GTK4 window + tray, autostart | 2 |
-| 6 | Screen + input on X11 (capture, GStreamer H.264, XTest, evdev keys) | 2–3 |
-| 7 | Wayland: portals on GNOME and KDE (ScreenCast + RemoteDesktop/libei), restore tokens; wlroots | 3–4 |
+| 6 | Screen: spike, the `open0-desktop` agent, X11, OpenH264 (S0, S1 in Screen and input) | 3.5 |
+| 7 | Screen: Wayland portals on GNOME and KDE, wlroots, hardware encoding (S2 to S4) | 6 |
 
 Windows can pick up terminals (ConPTY behind the same trait) and Tailscale mode after milestones 1 and 3
 for roughly a week.
