@@ -2,6 +2,7 @@
 // Past sessions from this device: when, how long, how good, and which way. Kept on this device only.
 
 import Foundation
+import PortholeCore
 import SwiftUI
 
 struct ConnectionEntry: Codable, Identifiable, Hashable {
@@ -73,7 +74,7 @@ struct HistoryRow: View {
     }
 
     private var detail: String {
-        var parts = [entry.kind == "terminal" ? String(localized: "Terminal") : String(localized: "Screen"), entry.route]
+        var parts = [entry.kind == "terminal" ? String(localized: "Terminal") : String(localized: "Screen"), ConnectionMode.label(stored: entry.route)]
         if let fps = entry.averageFPS { parts.append(String(localized: "\(Int(fps.rounded())) fps")) }
         if let ms = entry.averageLatencyMs { parts.append(String(localized: "\(Int(ms.rounded())) ms")) }
         if let q = quality { parts.append(q) }

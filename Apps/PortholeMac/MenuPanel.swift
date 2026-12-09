@@ -101,9 +101,9 @@ struct MenuPanel: View {
         if model.busy { return String(localized: "Starting…") }
         guard model.isRunning else { return String(localized: "Stopped") }
         switch (model.snapshot?.tailscaleActive == true, model.snapshot?.tailcatActive == true) {
-        case (true, true): return String(localized: "Ready on Tailscale and Tailcat")
+        case (true, true): return String(localized: "Ready on Tailscale and Direct")
         case (true, false): return String(localized: "Ready on Tailscale")
-        case (false, true): return String(localized: "Ready on Tailcat")
+        case (false, true): return String(localized: "Ready on Direct")
         case (false, false): return String(localized: "Ready")
         }
     }
@@ -227,7 +227,7 @@ struct MenuPanel: View {
                 Button { showSettings(.connections) } label: {
                     HStack(spacing: 10) {
                         WayIn(title: "Tailscale", on: snap.tailscaleActive)
-                        WayIn(title: "Tailcat", on: snap.tailcatActive)
+                        WayIn(title: ConnectionMode.tailcat.label, on: snap.tailcatActive)
                     }
                 }
                 .buttonStyle(.plain)

@@ -207,7 +207,7 @@ private struct ConnectionsPane: View {
                            detail: snap.tailscaleActive
                             ? String(localized: "\(snap.tailscale.shortName ?? snap.tailscale.ipv4 ?? "") · access set by your tailnet ACL")
                             : snap.tailscale.summary)
-                    status("Tailcat", "bolt.horizontal.circle", on: snap.tailcatActive,
+                    status(ConnectionMode.tailcat.label, "bolt.horizontal.circle", on: snap.tailcatActive,
                            detail: snap.tailcatActive ? String(localized: "Built in · pair once with a QR code") : String(localized: "Off"))
                 }
             }
@@ -216,7 +216,7 @@ private struct ConnectionsPane: View {
                 Picker("Connect using", selection: setting(model, \.mode)) {
                     Text("Automatic").tag(HostSettings.Mode.auto)
                     Text("Tailscale only").tag(HostSettings.Mode.tailscale)
-                    Text("Tailcat only").tag(HostSettings.Mode.tailcat)
+                    Text("Direct only").tag(HostSettings.Mode.tailcat)
                     Text("Both").tag(HostSettings.Mode.both)
                 }
                 .pickerStyle(.radioGroup)
@@ -288,10 +288,10 @@ private struct ConnectionsPane: View {
 
     private var modeHelp: String {
         switch model.settings.mode {
-        case .auto: return String(localized: "Uses Tailscale when it's running on this Mac. Otherwise uses the built-in Tailcat. To use Tailcat as well, choose Both.")
+        case .auto: return String(localized: "Uses Tailscale when it's running on this Mac. Otherwise uses Direct, which is built in. To use Direct as well, choose Both.")
         case .tailscale: return String(localized: "Only devices on your tailnet that your ACL allows.")
         case .tailcat: return String(localized: "Only devices paired with a QR code. No Tailscale account needed.")
-        case .both: return String(localized: "Tailnet devices (ACL) and paired Tailcat devices.")
+        case .both: return String(localized: "Tailnet devices (ACL) and devices paired for Direct.")
         }
     }
 }
@@ -334,7 +334,7 @@ private struct DevicesPane: View {
                     .disabled(!model.isRunning)
                 }
             } footer: {
-                Caption("Paired over Tailcat with a code. The bell lets a device answer this Mac's questions too, such as an AI app asking for access or a new device asking to connect; the first answer, here or there, wins.")
+                Caption("Paired for Direct with a code. The bell lets a device answer this Mac's questions too, such as an AI app asking for access or a new device asking to connect; the first answer, here or there, wins.")
             }
 
             Section {
@@ -486,7 +486,7 @@ private struct HostHistoryRow: View {
     private var detail: String {
         var parts = [Duration.seconds(record.seconds).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: 2)),
                      record.kind == .terminal ? String(localized: "Terminal") : String(localized: "Screen"),
-                     record.via == .tailscale ? "Tailscale" : "Tailcat"]
+                     record.via.label]
         if let fps = record.averageFPS { parts.append(String(localized: "\(Int(fps.rounded())) fps")) }
         if let mbps = record.averageMbps { parts.append(String(format: "%.1f Mbps", mbps)) }
         return parts.joined(separator: " · ")

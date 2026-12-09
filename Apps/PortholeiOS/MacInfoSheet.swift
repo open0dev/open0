@@ -52,10 +52,10 @@ struct MacInfoSheet: View {
                                                                    set: { hosts.setPreferredRoute($0, for: host) })) {
                             Text("Automatic").tag(ConnectionMode?.none)
                             Text(verbatim: "Tailscale").tag(ConnectionMode?.some(.tailscale))
-                            Text(verbatim: "Tailcat").tag(ConnectionMode?.some(.tailcat))
+                            Text(ConnectionMode.tailcat.label).tag(ConnectionMode?.some(.tailcat))
                         }
                     } else {
-                        LabeledContent("Connects with", value: host.usesTailscale ? "Tailscale" : (host.usesTailcat ? String(localized: "Tailcat (paired)") : String(localized: "Not paired yet")))
+                        LabeledContent("Connects with", value: host.shownRoute?.label ?? String(localized: "Not paired yet"))
                     }
                     if host.noTerminal == true {
                         LabeledContent("Terminal", value: String(localized: "Not allowed by this Mac"))
