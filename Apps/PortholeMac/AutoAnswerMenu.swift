@@ -36,3 +36,22 @@ struct AutoAnswerMenu: View {
         .accessibilityValue(on ? (camera ? "Answered automatically, camera on" : "Answered automatically, camera off") : "Ask every time")
     }
 }
+
+/// The same place in a tailnet device's row when this Mac can't know for sure which device is calling: shown grayed,
+/// with the reason, so the setting isn't simply missing.
+struct AutoAnswerUnavailable: View {
+    let name: String
+    /// The device sent no install ID (an old version), as opposed to this Mac being unable to run `tailscale whois`.
+    let unidentified: Bool
+
+    var body: some View {
+        Image(systemName: "phone")
+            .foregroundStyle(.tertiary)
+            .frame(width: 22)
+            .help(unidentified
+                  ? String(localized: "Calls from \(name) always ring: update Open0 on it so this Mac can tell which device is calling.")
+                  : String(localized: "Calls from \(name) always ring: this version of Open0 can't confirm which tailnet device is calling. To answer automatically, pair it with a code instead, or use the version from open0.dev."))
+            .accessibilityLabel("Calls from \(name)")
+            .accessibilityValue("Ask every time")
+    }
+}
