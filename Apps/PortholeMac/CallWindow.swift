@@ -21,6 +21,7 @@ struct CallPictureMac: NSViewRepresentable {
         v.picture = call.media.renderer.layer
         call.media.renderer.layer.videoGravity = .resizeAspectFill
         v.layer?.addSublayer(call.media.renderer.layer)
+        call.media.renderer.layer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
         return v
     }
 
@@ -36,7 +37,7 @@ struct CallPictureMac: NSViewRepresentable {
                 v.layer?.addSublayer(inset)
             }
         }
-        v.needsLayout = true
+        v.placeLayers()
     }
 
     static func dismantleNSView(_ v: NSView, coordinator: ()) {
@@ -47,8 +48,21 @@ struct CallPictureMac: NSViewRepresentable {
     final class PictureView: NSView {
         var picture: CALayer?
         var inset: CALayer?
+        // `layout()` alone isn't called when SwiftUI or a window resize changes the frame of a view without
+        // constraints, which left the picture at 0x0: decoded, "displayed", and invisible. Lay out on every size change.
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            placeLayers()
+        }
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            placeLayers()
+        }
         override func layout() {
             super.layout()
+            placeLayers()
+        }
+        func placeLayers() {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             picture?.frame = bounds

@@ -50,6 +50,8 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     private var jitter = JitterBuffer()
     private var held: [AVAudioPCMBuffer] = []
     private var run = 0
+    /// `audioQueue`-confined: each problem is logged once per call, not 50 times a second.
+    private var loggedMicError = false, loggedFirstSent = false, loggedVoiceDropped = false, loggedFirstPlayed = false
     private var micOn = true
     /// `queue`-confined: the camera may run only between `start` and `stop`.
     private var cameraOn = true
@@ -83,7 +85,11 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     // MARK: Start and stop
 
     func start(sendVideo: Bool) {
-        audioQueue.async { self.audioActive = true; self.startAudio() }
+        audioQueue.async {
+            self.audioActive = true
+            (self.loggedMicError, self.loggedFirstSent, self.loggedVoiceDropped, self.loggedFirstPlayed) = (false, false, false, false)
+            self.startAudio()
+        }
         queue.async {
             self.videoActive = true
             self.cameraOn = sendVideo
@@ -347,6 +353,25 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         macSound = mac
     }
 
+    /// The first channel of a float buffer as a mono buffer; the buffer itself when it is already mono.
+    static func firstChannel(_ b: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        let f = b.format
+        guard f.channelCount > 1 else { return b }
+        guard f.commonFormat == .pcmFormatFloat32, let src = b.floatChannelData,
+              let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: f.sampleRate, channels: 1, interleaved: false),
+              let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: max(b.frameLength, 1)),
+              let dst = out.floatChannelData?[0] else { return nil }
+        let n = Int(b.frameLength)
+        if f.isInterleaved {
+            let stride = Int(f.channelCount)
+            for i in 0..<n { dst[i] = src[0][i * stride] }
+        } else {
+            dst.update(from: src[0], count: n)
+        }
+        out.frameLength = b.frameLength
+        return out
+    }
+
     /// Whether this device has a microphone to send. iPhones and iPads always do; a Mac mini may not.
     static var hasMicrophone: Bool {
         #if os(iOS)
@@ -356,8 +381,12 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         #endif
     }
 
-    private func sendMic(_ buffer: AVAudioPCMBuffer) {
+    private func sendMic(_ tapped: AVAudioPCMBuffer) {
         guard let enc = audioEncoder, link.isLive else { return }
+        // A Mac's voice-processed microphone can come as 3 or more channels (the MacBook Air's: 3), which have no
+        // standard layout for AVAudioConverter to fold into one, and the iPhone heard nothing from such a Mac. The
+        // voice processor puts the cleaned-up voice in the first channel: send that one.
+        guard let buffer = Self.firstChannel(tapped) else { return }
         // The tap's buffers can change format with the device (a headset plugged in): convert from what came.
         if micConverter?.inputFormat != buffer.format { micConverter = AVAudioConverter(from: buffer.format, to: enc.input) }
         guard let conv = micConverter else { return }
@@ -372,8 +401,11 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
             return buffer
         }
         // Muted: send silence-free nothing; the other side shows "muted".
+        if let error, !loggedMicError { loggedMicError = true; callLog.error("call audio: microphone conversion failed: \(error.localizedDescription, privacy: .public)") }
         guard micOn, out.frameLength > 0 else { return }
-        for p in enc.encode(out) { link.sendAudioPacket(p) }
+        let packets = enc.encode(out)
+        if !packets.isEmpty, !loggedFirstSent { loggedFirstSent = true; callLog.notice("call audio: first microphone packet sent") }
+        for p in packets { link.sendAudioPacket(p) }
     }
 
     /// From the link's reader.
@@ -403,7 +435,15 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     }
 
     private func playVoice(_ packet: Data) {
-        guard let decoder, let voice, engine?.isRunning == true, let pcm = decoder.decode(packet) else { return }
+        guard let decoder, let voice, engine?.isRunning == true else {
+            if !loggedVoiceDropped { loggedVoiceDropped = true; callLog.notice("call audio: voice arrived before the player was ready") }
+            return
+        }
+        guard let pcm = decoder.decode(packet) else {
+            if !loggedVoiceDropped { loggedVoiceDropped = true; callLog.error("call audio: a voice packet didn't decode") }
+            return
+        }
+        if !loggedFirstPlayed { loggedFirstPlayed = true; callLog.notice("call audio: first voice packet decoded") }
         held.append(pcm)
         switch jitter.arrived(held: held.count) {
         case .hold: return
