@@ -423,7 +423,7 @@ struct HomeView: View {
             Button { groupName = ""; naming = .new(host.id) } label: { Label("New Group…", systemImage: "folder.badge.plus") }
         } label: {
             Label("Move to Group", systemImage: "folder")
-            if let badge = premium.badge { Text(PremiumBadge.menuLine(badge)) }
+            if premium.badge == false { Text(PremiumBadge.menuLine(false)) }
         }
     }
 
