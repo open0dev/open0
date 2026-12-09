@@ -41,6 +41,8 @@ struct PairedHost: Codable, Identifiable, Hashable {
     /// The Mac last said this device may use it (over Tailscale its person allowed it). Keeps the Mac here
     /// when another of your devices was removed from it.
     var allowed: Bool?
+    /// The way this device last reached the Mac, in a check or a session. Stays on this device.
+    var lastRoute: ConnectionMode?
     var symbol: String { device?.symbol ?? "desktopcomputer" }
 
     /// Synced from a device that pairs with it: this device has no way in yet.
@@ -48,6 +50,18 @@ struct PairedHost: Codable, Identifiable, Hashable {
 
     var usesTailscale: Bool { routes.tailscaleEndpoint != nil }
     var usesTailcat: Bool { routes.tailcatAddress != nil && deviceSecret != nil }
+
+    /// Both ways in: Tailscale, and a pairing for Direct (Tailcat).
+    var hasBothRoutes: Bool { usesTailscale && usesTailcat }
+
+    func offers(_ route: ConnectionMode) -> Bool { route == .tailscale ? usesTailscale : usesTailcat }
+
+    /// The way the card names: the one chosen, else the one last used, else the one that would be tried first.
+    var shownRoute: ConnectionMode? {
+        if let p = preferredRoute, offers(p) { return p }
+        if let r = lastRoute, offers(r) { return r }
+        return usesTailscale ? .tailscale : (usesTailcat ? .tailcat : nil)
+    }
 
     /// Routes to try. A preference that isn't available for this Mac is ignored.
     var activeRoutes: HostRoutes {
@@ -70,6 +84,14 @@ extension PairedHost {
         (name, macName, routes.tailscaleEndpoint, port, changed) = (m.name, m.ownName, m.tailscaleEndpoint, m.port, m.changed)
         offersTailcat = m.tailcat ? true : nil
     }
+}
+
+extension ConnectionMode {
+    /// What people read. Tailcat is called Direct in the apps: it needs nothing else installed.
+    var label: String { self == .tailscale ? "Tailscale" : String(localized: "Direct") }
+
+    /// A route as kept in the history ("Tailscale" or "Tailcat"), as people read it.
+    static func label(stored: String) -> String { stored == "Tailcat" ? ConnectionMode.tailcat.label : stored }
 }
 
 enum Keychain {
@@ -260,20 +282,29 @@ final class HostsModel: ObservableObject {
     }
 
     /// `hostKey`: the key the Mac proved, pinned if none is yet. `answeredAs`: the ID the Mac gave.
-    func markConnected(_ host: PairedHost, device: DeviceInfo? = nil, hostKey: Data? = nil, answeredAs: String? = nil) {
+    /// `via`: the way the session went.
+    func markConnected(_ host: PairedHost, device: DeviceInfo? = nil, hostKey: Data? = nil, answeredAs: String? = nil,
+                       via: ConnectionMode? = nil) {
         // This address now answers as another Mac in the list: this entry is left over from before.
         if let other = answeredAs, other != host.id, host.deviceSecret == nil, hosts.contains(where: { $0.id == other }) {
             if let stale = hosts.first(where: { $0.id == host.id }) { remove(stale) }
             markConnected(PairedHost(id: other, name: host.name, deviceID: nil, deviceSecret: nil, routes: host.routes,
-                                     port: host.port, pairedAt: host.pairedAt), device: device)
+                                     port: host.port, pairedAt: host.pairedAt), device: device, via: via)
             return
         }
         guard let i = hosts.firstIndex(where: { $0.id == host.id }) else { return }
         hosts[i].lastConnected = Date()
         hosts[i].allowed = true
+        if let via { hosts[i].lastRoute = via }
         status[host.id] = .ready
         if let device { hosts[i].device = device }
         if hosts[i].hostKey == nil, let hostKey { hosts[i].hostKey = hostKey }
+        save()
+    }
+
+    func setLastRoute(_ route: ConnectionMode, for host: PairedHost) {
+        guard let i = hosts.firstIndex(where: { $0.id == host.id }), hosts[i].lastRoute != route else { return }
+        hosts[i].lastRoute = route
         save()
     }
 
@@ -290,7 +321,7 @@ final class HostsModel: ObservableObject {
     }
 
     func setPreferredRoute(_ route: ConnectionMode?, for host: PairedHost) {
-        guard let i = hosts.firstIndex(where: { $0.id == host.id }) else { return }
+        guard let i = hosts.firstIndex(where: { $0.id == host.id }), hosts[i].preferredRoute != route else { return }
         hosts[i].preferredRoute = route
         save()
     }
@@ -400,10 +431,13 @@ final class HostsModel: ObservableObject {
 struct OpenedSession {
     let channel: MessageChannel
     let tailcatClient: TailcatClient?
+    /// "Tailscale" or "Tailcat", as kept in the history (`ConnectionMode.label` is what people read).
     let route: String
     let authOK: AuthOK
     /// The key the Mac proved it holds, if it did.
     var hostKey: Data? = nil
+
+    var mode: ConnectionMode { tailcatClient != nil ? .tailcat : .tailscale }
 }
 
 enum ConnectorError: LocalizedError {
@@ -424,7 +458,7 @@ enum ConnectorError: LocalizedError {
         case .notThisMac:
             return String(localized: "This isn't the Mac you added: it couldn't prove it's the same Open0. If Open0 was reinstalled or reset on that Mac, remove it here and add it again.")
         case .noRoute(let why), .noTerminal(let why), .removed(let why), .notAllowed(let why), .refused(let why), .notAsked(let why): return why
-        case .notPaired: return String(localized: "This Mac needs a pairing code for Tailcat. Scan one from the Mac's Open0 menu.")
+        case .notPaired: return String(localized: "This Mac needs a pairing code for Direct. Scan one from the Mac's Open0 menu.")
         }
     }
 }
@@ -500,7 +534,7 @@ enum Connector {
     /// `onCode` gets the code to compare with the one on the Mac.
     static func pair(_ invite: PairingInvite, onCode: @escaping @MainActor (String) -> Void) async throws -> PairedHost {
         guard let token = invite.token, let pairingAddress = invite.pairingTailcatAddress else {
-            throw ConnectorError.noRoute(String(localized: "That isn't a Tailcat pairing code."))
+            throw ConnectorError.noRoute(String(localized: "That isn't a pairing code for Direct."))
         }
         let identity = try deviceIdentity()
         let (stream, client, _) = try await open(tailscaleEndpoint: nil, tailcatAddress: pairingAddress,

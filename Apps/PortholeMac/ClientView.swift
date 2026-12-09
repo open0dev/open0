@@ -105,7 +105,7 @@ struct MacsView: View {
                 HStack(spacing: 6) {
                     if !own { StatusLight(status: hosts.status[host.id]) }
                     Text(own ? (host.device ?? .current).summary ?? "" : host.needsPairing ? String(localized: "Synced from iCloud. Pair this Mac with it to connect.")
-                         : [problem(host), host.device?.summary, host.usesTailscale ? "Tailscale" : nil, host.usesTailcat ? "Tailcat" : nil,
+                         : [problem(host), host.device?.summary, host.usesTailscale ? "Tailscale" : nil, host.usesTailcat ? ConnectionMode.tailcat.label : nil,
                           host.lastConnected.map { "used \(relative($0))" }].compactMap { $0 }.joined(separator: " · "))
                         .font(.caption).foregroundStyle(.secondary)
                 }
@@ -127,7 +127,7 @@ struct MacsView: View {
                     Picker("Connect using", selection: Binding(get: { host.preferredRoute }, set: { hosts.setPreferredRoute($0, for: host) })) {
                         Text("Automatic").tag(ConnectionMode?.none)
                         Text("Tailscale").tag(ConnectionMode?.some(.tailscale))
-                        Text("Tailcat").tag(ConnectionMode?.some(.tailcat))
+                        Text(ConnectionMode.tailcat.label).tag(ConnectionMode?.some(.tailcat))
                     }
                 }
                 if !own { UnlockMenuItems(host: host) { savingPassword = host } }

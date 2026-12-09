@@ -71,6 +71,8 @@ struct StatusLight: View {
 
 extension HostsModel {
     /// Asks every Mac, at once, whether it's on and whether this device may use it.
+    /// A Mac with both ways in and no choice made is asked both ways, so the light and the route shown are the
+    /// best of the two: Tailscale can still be waiting for the Mac to allow this device while Direct already works.
     func refreshStatus() {
         #if DEBUG
         if Self.samples { return }
@@ -78,35 +80,70 @@ extension HostsModel {
         statusTask?.cancel()
         let list = hosts.filter { $0.oneTime != true }
         for h in list where status[h.id] == nil { status[h.id] = .checking }
+        let onTailnet = TailscaleInterface.tailnetIPv4() != nil
         statusTask = Task { [weak self] in
-            await withTaskGroup(of: (PairedHost, Result<AuthOK, Error>?).self) { group in
+            await withTaskGroup(of: (PairedHost, Probe?).self) { group in
                 for h in list {
                     group.addTask {
                         if h.needsPairing { return (h, nil) }
-                        do {
-                            let s = try await withTimeout(.seconds(12)) { try await Connector.connect(h, probeOnly: true, timeout: .seconds(8)) }
-                            s.channel.close()
-                            if let c = s.tailcatClient { await TailcatClients.shared.release(c) }
-                            return (h, .success(s.authOK))
-                        } catch {
-                            return (h, .failure(error))
-                        }
+                        guard h.hasBothRoutes, h.preferredRoute == nil, onTailnet else { return (h, await Self.probe(h)) }
+                        var direct = h, tailnet = h
+                        (direct.preferredRoute, tailnet.preferredRoute) = (.tailcat, .tailscale)
+                        async let a = Self.probe(direct)
+                        async let b = Self.probe(tailnet)
+                        return (h, Self.better(await a, await b, last: h.lastRoute))
                     }
                 }
-                for await (h, result) in group {
+                for await (h, probe) in group {
                     guard !Task.isCancelled else { return }
-                    self?.apply(h, result)
+                    self?.apply(h, probe)
                 }
             }
         }
     }
 
-    private func apply(_ h: PairedHost, _ result: Result<AuthOK, Error>?) {
+    /// One check, and the way it went.
+    struct Probe {
+        var result: Result<AuthOK, Error>
+        var via: ConnectionMode?
+        /// 3 ready, 2 answered but can't be used yet, 1 refused, 0 not reached.
+        var rank: Int {
+            switch result {
+            case .success(let ok):
+                return ok.needsApproval == true || !(ok.missingPermissions ?? []).isEmpty ? 2 : 3
+            case .failure(ConnectorError.notAllowed), .failure(ConnectorError.refused), .failure(ConnectorError.notAsked),
+                 .failure(ConnectorError.removed), .failure(ConnectorError.notThisMac), .failure(ConnectorError.notPaired):
+                return 1
+            case .failure:
+                return 0
+            }
+        }
+    }
+
+    nonisolated static func probe(_ h: PairedHost) async -> Probe {
+        do {
+            let s = try await withTimeout(.seconds(12)) { try await Connector.connect(h, probeOnly: true, timeout: .seconds(8)) }
+            s.channel.close()
+            if let c = s.tailcatClient { await TailcatClients.shared.release(c) }
+            return Probe(result: .success(s.authOK), via: s.mode)
+        } catch {
+            return Probe(result: .failure(error), via: nil)
+        }
+    }
+
+    /// The better answer; on a tie, the way last used, else Tailscale (tried first when both work).
+    nonisolated static func better(_ direct: Probe, _ tailnet: Probe, last: ConnectionMode?) -> Probe {
+        if direct.rank != tailnet.rank { return direct.rank > tailnet.rank ? direct : tailnet }
+        return last == .tailcat ? direct : tailnet
+    }
+
+    private func apply(_ h: PairedHost, _ probe: Probe?) {
         guard hosts.contains(where: { $0.id == h.id }) else { return }
-        switch result {
+        if let via = probe?.via { setLastRoute(via, for: h) }
+        switch probe?.result {
         case nil:
             status[h.id] = .off(String(localized: "Pair this device to use it"))
-        case .success(let ok):
+        case .success(let ok)?:
             if ok.hostID != h.id {
                 status[h.id] = .noAccess(String(localized: "Another Mac answered at this address"))
             } else if ok.needsApproval == true {
@@ -123,7 +160,7 @@ extension HostsModel {
                 }
                 setAllowed(true, for: h)
             }
-        case .failure(let error):
+        case .failure(let error)?:
             switch error {
             case ConnectorError.removed:
                 // The Mac's person removed this device: forget the Mac, here and, through iCloud, on devices it doesn't allow.

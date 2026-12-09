@@ -53,7 +53,7 @@ struct PortholeMacApp: App {
         WindowGroup(id: "session", for: OpenRequest.self) { $open in
             if let open, let host = hosts.hosts.first(where: { $0.id == open.hostID }), !hosts.isThisMac(host) {
                 LockGate(reason: "connect", connectingTo: host.name) {
-                    ClientSessionView(model: SessionModel(host: host, kind: open.kind, onConnected: { hosts.markConnected(host, device: $0, hostKey: $1, answeredAs: $2) },
+                    ClientSessionView(model: SessionModel(host: host, kind: open.kind, onConnected: { hosts.markConnected(host, device: $0, hostKey: $1, answeredAs: $2, via: $3) },
                                                           onHostsTerminal: { hosts.setHostsTerminal($0, for: host) },
                                                           onRemoved: { hosts.removedByMac(host) }))
                         .environmentObject(clipboard)

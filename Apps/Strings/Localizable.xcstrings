@@ -8954,6 +8954,46 @@
         }
       }
     },
+    "Connect to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Mit %@ verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Conectar a %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Se connecter à %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Connetti a %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "%@に接続"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Conectar a %@"
+          }
+        }
+      }
+    },
     "Connect using": {
       "localizations": {
         "de": {
@@ -11790,6 +11830,126 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Dispositivos conectados ao Tailscale com a sua conta se conectam sem a pergunta “Permitir”."
+          }
+        }
+      }
+    },
+    "Direct": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Direkt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Directa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Directe"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Diretta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ダイレクト"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Direta"
+          }
+        }
+      }
+    },
+    "Direct only": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nur Direkt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solo Directa"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Directe uniquement"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Solo Diretta"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ダイレクトのみ"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Apenas Direta"
+          }
+        }
+      }
+    },
+    "Direct uses the pairing this device already has. With Tailscale, the Mac asks to allow this device the first time. Open0 remembers your choice: change it in this Mac's info.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Direkt nutzt die Kopplung, die dieses Gerät schon hat. Bei Tailscale fragt der Mac beim ersten Mal, ob er dieses Gerät zulassen soll. Open0 merkt sich deine Wahl: Ändere sie in den Infos zu diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Directa usa el enlace que este dispositivo ya tiene. Con Tailscale, el Mac pide permitir este dispositivo la primera vez. Open0 recuerda tu elección: cámbiala en la información de este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Directe utilise le jumelage que cet appareil a déjà. Avec Tailscale, le Mac demande d'autoriser cet appareil la première fois. Open0 retient votre choix : modifiez-le dans les infos de ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Diretta usa l'abbinamento che questo dispositivo ha già. Con Tailscale, il Mac chiede di consentire questo dispositivo la prima volta. Open0 ricorda la tua scelta: cambiala nelle info di questo Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ダイレクトは、このデバイスの既存のペアリングを使います。Tailscaleの場合は、初回にMacがこのデバイスを許可するか確認します。選択はOpen0が記憶します。このMacの情報で変更できます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "A Direta usa o emparelhamento que este dispositivo já tem. Com o Tailscale, o Mac pede para permitir este dispositivo na primeira vez. O Open0 lembra sua escolha: altere-a nas informações deste Mac."
           }
         }
       }
@@ -16086,42 +16246,42 @@
         }
       }
     },
-    "It can now connect to this Mac over Tailcat.": {
+    "It can now connect to this Mac with Direct.": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Es kann sich nun über Tailcat mit diesem Mac verbinden."
+            "state": "needs_review",
+            "value": "Es kann sich nun über Direkt mit diesem Mac verbinden."
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ahora puede conectarse a este Mac a través de Tailcat."
+            "state": "needs_review",
+            "value": "Ahora puede conectarse a este Mac con Directa."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Il peut maintenant se connecter à ce Mac via Tailcat."
+            "state": "needs_review",
+            "value": "Il peut maintenant se connecter à ce Mac via Directe."
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ora può connettersi a questo Mac tramite Tailcat."
+            "state": "needs_review",
+            "value": "Ora può connettersi a questo Mac tramite Diretta."
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat経由でこのMacに接続できるようになりました。"
+            "state": "needs_review",
+            "value": "ダイレクトでこのMacに接続できるようになりました。"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ele agora pode se conectar a este Mac via Tailcat."
+            "state": "needs_review",
+            "value": "Ele agora pode se conectar a este Mac pela Direta."
           }
         }
       }
@@ -17848,6 +18008,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Macs na sua tailnet se conectam sem emparelhamento."
+          }
+        }
+      }
+    },
+    "Macs paired for Direct still work.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Für Direkt gekoppelte Macs funktionieren weiterhin."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Los Mac enlazados para Directa siguen funcionando."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Les Mac jumelés pour Directe fonctionnent toujours."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "I Mac abbinati per Diretta funzionano comunque."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "ダイレクト用にペアリングしたMacは引き続き使えます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Macs emparelhados para Direta continuam funcionando."
           }
         }
       }
@@ -23732,46 +23932,6 @@
         }
       }
     },
-    "Paired": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Gekoppelt"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Enlazado"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Jumelé"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Abbinato"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "ペアリング済み"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Emparelhado"
-          }
-        }
-      }
-    },
     "Paired %@": {
       "localizations": {
         "de": {
@@ -23808,46 +23968,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Emparelhado com %@"
-          }
-        }
-      }
-    },
-    "Paired (Tailcat) Macs still work.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Gekoppelte Macs (Tailcat) funktionieren weiterhin."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Los Mac enlazados (Tailcat) siguen funcionando."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Les Mac jumelés (Tailcat) fonctionnent toujours."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "I Mac abbinati (Tailcat) funzionano comunque."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "ペアリング済み（Tailcat）のMacは引き続き使えます。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Macs emparelhados (Tailcat) continuam funcionando."
           }
         }
       }
@@ -23932,42 +24052,42 @@
         }
       }
     },
-    "Paired over Tailcat with a code. The bell lets a device answer this Mac's questions too, such as an AI app asking for access or a new device asking to connect; the first answer, here or there, wins.": {
+    "Paired for Direct with a code. The bell lets a device answer this Mac's questions too, such as an AI app asking for access or a new device asking to connect; the first answer, here or there, wins.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Über Tailcat mit einem Code gekoppelt. Mit der Glocke kann ein Gerät auch die Fragen dieses Macs beantworten, etwa wenn eine KI-App um Zugriff bittet oder ein neues Gerät sich verbinden möchte. Die erste Antwort, hier oder dort, gilt."
+            "value": "Für Direkt mit einem Code gekoppelt. Mit der Glocke kann ein Gerät auch die Fragen dieses Macs beantworten, etwa wenn eine KI-App um Zugriff bittet oder ein neues Gerät sich verbinden möchte. Die erste Antwort, hier oder dort, gilt."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Enlazado a través de Tailcat con un código. La campana permite que un dispositivo también responda a las preguntas de este Mac, como una app de IA que pide acceso o un dispositivo nuevo que quiere conectarse; gana la primera respuesta, aquí o allí."
+            "value": "Enlazado para Directa con un código. La campana permite que un dispositivo también responda a las preguntas de este Mac, como una app de IA que pide acceso o un dispositivo nuevo que quiere conectarse; gana la primera respuesta, aquí o allí."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Jumelé via Tailcat avec un code. La cloche permet à un appareil de répondre aussi aux questions de ce Mac, par exemple une app d’IA qui demande l’accès ou un nouvel appareil qui veut se connecter ; la première réponse, ici ou là-bas, l’emporte."
+            "value": "Jumelé pour Directe avec un code. La cloche permet à un appareil de répondre aussi aux questions de ce Mac, par exemple une app d’IA qui demande l’accès ou un nouvel appareil qui veut se connecter ; la première réponse, ici ou là-bas, l’emporte."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Abbinato tramite Tailcat con un codice. La campanella permette a un dispositivo di rispondere anche alle domande di questo Mac, per esempio un'app di IA che chiede l'accesso o un nuovo dispositivo che vuole collegarsi; vale la prima risposta, qui o lì."
+            "value": "Abbinato per Diretta con un codice. La campanella permette a un dispositivo di rispondere anche alle domande di questo Mac, per esempio un'app di IA che chiede l'accesso o un nuovo dispositivo che vuole collegarsi; vale la prima risposta, qui o lì."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "コードを使ってTailcat経由でペアリングしました。ベルをオンにすると、AIアプリのアクセス要求や新しいデバイスの接続要求など、このMacの質問にそのデバイスでも答えられます。ここでもそこでも、最初の回答が採用されます。"
+            "value": "コードを使ってダイレクト用にペアリングしました。ベルをオンにすると、AIアプリのアクセス要求や新しいデバイスの接続要求など、このMacの質問にそのデバイスでも答えられます。ここでもそこでも、最初の回答が採用されます。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Emparelhado via Tailcat com um código. O sino permite que um dispositivo também responda às perguntas deste Mac, como um app de IA pedindo acesso ou um novo dispositivo querendo se conectar; vale a primeira resposta, aqui ou lá."
+            "value": "Emparelhado para Direta com um código. O sino permite que um dispositivo também responda às perguntas deste Mac, como um app de IA pedindo acesso ou um novo dispositivo querendo se conectar; vale a primeira resposta, aqui ou lá."
           }
         }
       }
@@ -25938,42 +26058,42 @@
         }
       }
     },
-    "Ready on Tailcat": {
+    "Ready on Direct": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Bereit über Tailcat"
+            "value": "Bereit über Direkt"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Listo en Tailcat"
+            "value": "Listo en Directa"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Prêt sur Tailcat"
+            "value": "Prêt sur Directe"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pronto su Tailcat"
+            "value": "Pronto su Diretta"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcatで準備完了"
+            "value": "ダイレクトで準備完了"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pronto no Tailcat"
+            "value": "Pronto na Direta"
           }
         }
       }
@@ -26018,42 +26138,42 @@
         }
       }
     },
-    "Ready on Tailscale and Tailcat": {
+    "Ready on Tailscale and Direct": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Bereit über Tailscale und Tailcat"
+            "value": "Bereit über Tailscale und Direkt"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Listo en Tailscale y Tailcat"
+            "value": "Listo en Tailscale y Directa"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Prêt sur Tailscale et Tailcat"
+            "value": "Prêt sur Tailscale et Directe"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pronto su Tailscale e Tailcat"
+            "value": "Pronto su Tailscale e Diretta"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "TailscaleとTailcatで準備完了"
+            "value": "Tailscaleとダイレクトで準備完了"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Pronto no Tailscale e no Tailcat"
+            "value": "Pronto no Tailscale e na Direta"
           }
         }
       }
@@ -31658,162 +31778,42 @@
         }
       }
     },
-    "Tailcat": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat"
-          }
-        }
-      }
-    },
-    "Tailcat (paired)": {
+    "Tailnet devices (ACL) and devices paired for Direct.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcat (gekoppelt)"
+            "value": "Tailnet-Geräte (ACL) und für Direkt gekoppelte Geräte."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcat (enlazado)"
+            "value": "Dispositivos de la tailnet (ACL) y dispositivos enlazados para Directa."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcat (jumelé)"
+            "value": "Appareils du tailnet (ACL) et appareils jumelés pour Directe."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcat (abbinato)"
+            "value": "Dispositivi Tailnet (ACL) e dispositivi abbinati per Diretta."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcat（ペアリング済み）"
+            "value": "Tailnetデバイス（ACL）およびダイレクト用にペアリングしたデバイス。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Tailcat (emparelhado)"
-          }
-        }
-      }
-    },
-    "Tailcat only": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur Tailcat"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo Tailcat"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat uniquement"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Solo Tailcat"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailcatのみ"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apenas Tailcat"
-          }
-        }
-      }
-    },
-    "Tailnet devices (ACL) and paired Tailcat devices.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailnet-Geräte (ACL) und gekoppelte Tailcat-Geräte."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dispositivos de la tailnet (ACL) y dispositivos Tailcat enlazados."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Appareils du tailnet (ACL) et appareils Tailcat jumelés."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dispositivi Tailnet (ACL) e dispositivi Tailcat abbinati."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tailnetデバイス（ACL）およびペアリング済みのTailcatデバイス。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dispositivos da tailnet (ACL) e dispositivos Tailcat emparelhados."
+            "value": "Dispositivos da tailnet (ACL) e dispositivos emparelhados para Direta."
           }
         }
       }
@@ -32698,46 +32698,6 @@
         }
       }
     },
-    "That isn't a Tailcat pairing code.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Das ist kein Tailcat-Kopplungscode."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No es un código de enlace de Tailcat."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce n'est pas un code de jumelage Tailcat."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non è un codice di abbinamento Tailcat."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "これはTailcatのペアリングコードではありません。"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isso não é um código de emparelhamento do Tailcat."
-          }
-        }
-      }
-    },
     "That isn't a help link.": {
       "localizations": {
         "de": {
@@ -32774,6 +32734,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Isso não é um link de ajuda."
+          }
+        }
+      }
+    },
+    "That isn't a pairing code for Direct.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Das ist kein Kopplungscode für Direkt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "No es un código de enlace para Directa."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Ce n'est pas un code de jumelage pour Directe."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Non è un codice di abbinamento per Diretta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "これはダイレクトのペアリングコードではありません。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Isso não é um código de emparelhamento para Direta."
           }
         }
       }
@@ -34464,42 +34464,42 @@
         }
       }
     },
-    "This Mac needs a pairing code for Tailcat. Scan one from the Mac's Open0 menu.": {
+    "This Mac needs a pairing code for Direct. Scan one from the Mac's Open0 menu.": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Mac benötigt einen Kopplungscode für Tailcat. Scanne einen aus dem Open0-Menü des Mac."
+            "state": "needs_review",
+            "value": "Dieser Mac benötigt einen Kopplungscode für Direkt. Scanne einen aus dem Open0-Menü des Mac."
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Este Mac necesita un código de enlace para Tailcat. Escanea uno desde el menú de Open0 del Mac."
+            "state": "needs_review",
+            "value": "Este Mac necesita un código de enlace para Directa. Escanea uno desde el menú de Open0 del Mac."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ce Mac nécessite un code de jumelage pour Tailcat. Scannez-en un depuis le menu Open0 du Mac."
+            "state": "needs_review",
+            "value": "Ce Mac nécessite un code de jumelage pour Directe. Scannez-en un depuis le menu Open0 du Mac."
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Questo Mac richiede un codice di abbinamento per Tailcat. Scansionane uno dal menu di Open0 sul Mac."
+            "state": "needs_review",
+            "value": "Questo Mac richiede un codice di abbinamento per Diretta. Scansionane uno dal menu di Open0 sul Mac."
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "このMacにはTailcatのペアリングコードが必要です。MacのOpen0メニューからスキャンしてください。"
+            "state": "needs_review",
+            "value": "このMacにはダイレクトのペアリングコードが必要です。MacのOpen0メニューからスキャンしてください。"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Este Mac precisa de um código de emparelhamento para o Tailcat. Escaneie um no menu do Open0 no Mac."
+            "state": "needs_review",
+            "value": "Este Mac precisa de um código de emparelhamento para Direta. Escaneie um no menu do Open0 no Mac."
           }
         }
       }
@@ -34984,42 +34984,42 @@
         }
       }
     },
-    "This pairs over Tailcat. The link works once and expires in a few minutes.": {
+    "This pairs for Direct. The link works once and expires in a few minutes.": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Dies koppelt über Tailcat. Der Link funktioniert einmal und läuft in wenigen Minuten ab."
+            "state": "needs_review",
+            "value": "Dies koppelt für Direkt. Der Link funktioniert einmal und läuft in wenigen Minuten ab."
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Esto se enlaza a través de Tailcat. El enlace funciona una vez y caduca en unos minutos."
+            "state": "needs_review",
+            "value": "Esto se enlaza para Directa. El enlace funciona una vez y caduca en unos minutos."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Ceci effectue le jumelage via Tailcat. Le lien fonctionne une fois et expire dans quelques minutes."
+            "state": "needs_review",
+            "value": "Ceci effectue le jumelage pour Directe. Le lien fonctionne une fois et expire dans quelques minutes."
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "L'abbinamento avviene tramite Tailcat. Il link funziona una volta e scade in pochi minuti."
+            "state": "needs_review",
+            "value": "L'abbinamento è per Diretta. Il link funziona una volta e scade in pochi minuti."
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Tailcat経由でペアリングします。リンクは1回のみ有効で、数分で期限切れになります。"
+            "state": "needs_review",
+            "value": "ダイレクト用にペアリングします。リンクは1回のみ有効で、数分で期限切れになります。"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Isto emparelha via Tailcat. O link funciona uma vez e expira em alguns minutos."
+            "state": "needs_review",
+            "value": "Isto emparelha para Direta. O link funciona uma vez e expira em alguns minutos."
           }
         }
       }
@@ -36704,42 +36704,42 @@
         }
       }
     },
-    "Uses Tailscale when it's running on this Mac. Otherwise uses the built-in Tailcat. To use Tailcat as well, choose Both.": {
+    "Uses Tailscale when it's running on this Mac. Otherwise uses Direct, which is built in. To use Direct as well, choose Both.": {
       "localizations": {
         "de": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Verwendet Tailscale, wenn es auf diesem Mac läuft. Andernfalls wird das integrierte Tailcat verwendet. Um auch Tailcat zu verwenden, wähle „Beide“."
+            "state": "needs_review",
+            "value": "Verwendet Tailscale, wenn es auf diesem Mac läuft. Andernfalls wird das integrierte Direkt verwendet. Um auch Direkt zu verwenden, wähle „Beide“."
           }
         },
         "es": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Usa Tailscale cuando se ejecuta en este Mac. De lo contrario, usa el Tailcat integrado. Para usar Tailcat también, elige Ambos."
+            "state": "needs_review",
+            "value": "Usa Tailscale cuando se ejecuta en este Mac. De lo contrario, usa Directa, que viene integrada. Para usar Directa también, elige Ambos."
           }
         },
         "fr": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Utilise Tailscale lorsqu'il est en cours d'exécution sur ce Mac. Sinon, utilise le Tailcat intégré. Pour utiliser également Tailcat, choisissez Les deux."
+            "state": "needs_review",
+            "value": "Utilise Tailscale lorsqu'il est en cours d'exécution sur ce Mac. Sinon, utilise Directe, intégrée. Pour utiliser également Directe, choisissez Les deux."
           }
         },
         "it": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Usa Tailscale quando è in esecuzione su questo Mac. Altrimenti usa Tailcat integrato. Per usare anche Tailcat, scegli Entrambi."
+            "state": "needs_review",
+            "value": "Usa Tailscale quando è in esecuzione su questo Mac. Altrimenti usa Diretta, integrata. Per usare anche Diretta, scegli Entrambi."
           }
         },
         "ja": {
           "stringUnit": {
-            "state": "translated",
-            "value": "このMacでTailscaleが実行されている場合はTailscaleを使用し、それ以外の場合は内蔵のTailcatを使用します。Tailcatも使用するには「両方」を選択してください。"
+            "state": "needs_review",
+            "value": "このMacでTailscaleが実行されている場合はTailscaleを使用し、それ以外の場合は内蔵のダイレクトを使用します。ダイレクトも使用するには「両方」を選択してください。"
           }
         },
         "pt-BR": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Usa o Tailscale quando está rodando neste Mac. Caso contrário, usa o Tailcat integrado. Para usar o Tailcat também, escolha Ambos."
+            "state": "needs_review",
+            "value": "Usa o Tailscale quando está rodando neste Mac. Caso contrário, usa a Direta, que já vem integrada. Para usar a Direta também, escolha Ambos."
           }
         }
       }

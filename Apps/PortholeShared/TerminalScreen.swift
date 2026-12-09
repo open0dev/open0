@@ -102,7 +102,7 @@ struct TerminalScreen: TerminalRepresentable {
 /// How the session is connected, in a few words.
 extension SessionModel {
     var summary: String {
-        var parts = [route]
+        var parts = [route.isEmpty ? "" : ConnectionMode.label(stored: route)]
         if !path.isEmpty { parts.append(path) }
         if let ms = latencyMs { parts.append("\(ms) ms") }
         if kind == .screen { parts.append("\(fps) fps") }

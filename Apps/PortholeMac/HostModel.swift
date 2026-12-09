@@ -339,7 +339,7 @@ final class HostModel: ObservableObject {
             notify(String(localized: "Allowed \(name)"), String(localized: "It can now use this Mac over Tailscale. Remove it in Settings › Devices."))
         case .paired(let name):
             pairingResult = String(localized: "\(name) is paired.")
-            notify(String(localized: "Paired \(name)"), String(localized: "It can now connect to this Mac over Tailcat."))
+            notify(String(localized: "Paired \(name)"), String(localized: "It can now connect to this Mac with Direct."))
         case .revoked(let name, let reason):
             notify(String(localized: "Removed \(name)"), reason)
         case .sessionStarted(let s):
