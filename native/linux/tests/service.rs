@@ -155,6 +155,7 @@ fn the_cli_pairs_switches_helps_and_removes() {
         Service::new(Config {
             net: net.clone(),
             store: Store::memory(),
+            desktop: None,
             terminals: shells.clone(),
             host_name: "Test box".into(),
             device: DeviceInfo { kind: "linux".into(), model: None, os: None },
@@ -267,6 +268,7 @@ fn nobody_to_ask_means_no() {
     let service = Service::new(Config {
         net: net.clone(),
         store: Store::memory(),
+        desktop: None,
         terminals: Arc::new(Shells::new(
             ShellCommand::login_shell(&open0_pty::Account::current().unwrap()),
             Limits::default(),

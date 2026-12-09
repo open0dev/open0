@@ -56,6 +56,11 @@ pub trait Desktop: Send + Sync {
     /// Starts sending `videoFormat` and `videoFrame` through `out`, which returns false once
     /// the session is gone.
     fn start_video(&self, out: VideoOut) -> Box<dyn Video>;
+    /// Whether the screen can be shared right now. A Linux desktop isn't while nobody is signed
+    /// in to it; sessions are then refused and the host says it has no screen.
+    fn available(&self) -> bool {
+        true
+    }
 }
 
 /// Sends one message to the session. Returns false once the session is gone. May block while
@@ -93,6 +98,10 @@ pub struct Features {
 }
 
 impl Features {
+    /// The desktop, if it can be shared right now.
+    pub fn screen_now(&self) -> Option<&Arc<dyn Desktop>> {
+        self.desktop.as_ref().filter(|d| d.available())
+    }
     pub fn screen(desktop: Arc<dyn Desktop>) -> Self {
         Features { desktop: Some(desktop), terminals: None }
     }
@@ -941,7 +950,7 @@ impl Inner {
                 routes: HostRoutes { tailcat_address: Some(address), tailscale_endpoint: None },
                 port,
                 hosts_terminal: Some(self.features.terminals.is_some()),
-                hosts_screen: self.features.desktop.is_none().then_some(false),
+                hosts_screen: self.features.screen_now().is_none().then_some(false),
                 device: Some(self.device.clone()),
                 one_time,
             },
@@ -1046,17 +1055,22 @@ impl Inner {
             return Self::refuse(tx, "Version mismatch: update Open0 on both devices.");
         }
         let probe = hello.probe == Some(true);
-        let kind = match (hello.kind.unwrap_or(SessionKind::Screen), &self.features) {
-            (SessionKind::Terminal, Features { terminals: None, .. }) => {
+        let screen = self.features.screen_now().cloned();
+        let kind = match (hello.kind.unwrap_or(SessionKind::Screen), &self.features.terminals, &screen) {
+            (SessionKind::Terminal, None, _) => {
                 let reason = format!("This {} doesn't offer a terminal.", self.noun);
                 return tx.send_json(MessageType::Refused, &Refused { reason, no_terminal: Some(true) });
             }
             // A probe only checks the way in, so it is answered with what this computer has.
-            (SessionKind::Screen, Features { desktop: None, .. }) if probe => SessionKind::Terminal,
-            (SessionKind::Screen, Features { desktop: None, .. }) => {
+            (SessionKind::Screen, _, None) if probe => SessionKind::Terminal,
+            (SessionKind::Screen, _, None) if self.features.desktop.is_some() => {
+                let reason = format!("Nobody is signed in to this {}'s desktop. Use Terminal.", self.noun);
+                return Self::refuse(tx, &reason);
+            }
+            (SessionKind::Screen, _, None) => {
                 return Self::refuse(tx, &format!("This {} doesn't share its screen yet. Use Terminal.", self.noun));
             }
-            (kind, _) => kind,
+            (kind, _, _) => kind,
         };
         let not_paired = format!("This device isn't paired with this {}. Add it again.", self.noun);
         let access = if via == Via::Help { Access::Help } else { Access::Trusted };
@@ -1095,7 +1109,7 @@ impl Inner {
             (self.host_id(&s, access), s.store.state.signing_key(), self.revoke_days(&s), self.name(&s))
         };
         let host_proof = hello.host_nonce.as_deref().and_then(|n| host_proof::sign(&key, n, &host_id));
-        let displays = match (&self.features.desktop, kind) {
+        let displays = match (&screen, kind) {
             (Some(d), SessionKind::Screen) => d.displays(),
             _ => Vec::new(),
         };
@@ -1112,7 +1126,7 @@ impl Inner {
                 kind: Some(kind),
                 accepts_quality: (kind == SessionKind::Screen).then_some(true),
                 hosts_terminal: Some(self.features.terminals.is_some()),
-                hosts_screen: self.features.desktop.is_none().then_some(false),
+                hosts_screen: self.features.screen_now().is_none().then_some(false),
                 device: Some(self.device.clone()),
                 host_key: host_proof.is_some().then(|| host_proof::public_key(&key).to_vec()),
                 host_proof,

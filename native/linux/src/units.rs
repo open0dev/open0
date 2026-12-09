@@ -103,6 +103,7 @@ pub fn install(args: &[String]) -> i32 {
         return 1;
     }
     println!("Wrote {}.", path.display());
+    crate::screen::install_autostart();
     if !(systemctl(&["--user", "daemon-reload"]) && systemctl(&["--user", "enable", "--now", "open0.service"])) {
         return 1;
     }
@@ -125,6 +126,7 @@ pub fn uninstall(args: &[String]) -> i32 {
         return 2;
     }
     systemctl(&["--user", "disable", "--now", "open0.service"]);
+    crate::screen::remove_autostart();
     let path = user_unit_path();
     match std::fs::remove_file(&path) {
         Ok(()) => println!("Removed {}.", path.display()),

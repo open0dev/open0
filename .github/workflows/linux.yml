@@ -48,6 +48,17 @@ jobs:
           cargo test -p open0-host --test real_tailcat -- --ignored --nocapture
           cargo test -p open0-linux --test terminal_tailcat -- --ignored --nocapture
           cargo test -p open0-linux --test service_tailcat -- --ignored --nocapture
+      # The screen on a real X server (Xvfb): capture, pointer, H.264 and XTest input, then the same
+      # over real relays as a phone sees it. OpenH264 is built from source for these tests only;
+      # release builds load Cisco's binary (docs/LINUX.md, Encoding).
+      - name: Screen (X11) under Xvfb
+        run: |
+          command -v Xvfb || { sudo apt-get update -q && sudo apt-get install -y -q xvfb; }
+          Xvfb :77 -noreset -screen 0 1920x1080x24 &
+          export DISPLAY=:77 OPEN0_OPENH264=source TAILCAT_LIB="$PWD/target/release/libtailcat.so"
+          sleep 1
+          cargo test -p open0-linux --features openh264-source --lib desktop -- --include-ignored --nocapture
+          cargo test -p open0-linux --features openh264-source --test screen_tailcat -- --ignored --nocapture
       # The real binaries: open0d starts, the CLI reaches it over the control socket, and SIGTERM
       # stops it cleanly.
       - name: open0d and the CLI
@@ -66,3 +77,39 @@ jobs:
           cat "$RUNNER_TEMP/open0d.log"
           grep -q 'Stopping: ending shells and sessions.' "$RUNNER_TEMP/open0d.log"
           stat -c '%a' "$XDG_CONFIG_HOME/open0/host.key" | grep -qx 600
+
+  # A test build anyone can unpack and install as their user: built on Debian 11 (glibc 2.31), so it
+  # runs on Ubuntu 20.04+, Debian 11+, Fedora 34+ and the like. Uploaded as an artifact.
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: golang:1.24-bullseye
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: |
+          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./scripts/build-lib.sh
+          cargo build --release -p open0-linux
+          ./target/release/open0 version
+      - name: Tarball
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          name="open0-linux-$version-test-$(uname -m)"
+          linux/pkg/make-tarball.sh "$name"
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ env.NAME }}
+          path: |
+            native/${{ env.NAME }}.tar.gz
+            native/${{ env.NAME }}.tar.gz.sha256

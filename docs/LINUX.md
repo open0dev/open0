@@ -10,7 +10,10 @@ Status (Dec 8, 2026): plan agreed (decisions at the end). Milestones 0 and 1 are
 `native/` workspace (PR #26) and a terminal over Tailcat with `open0 serve` (PR #28). Milestone 2
 adds the service `open0d`, the `open0` CLI over a control socket, systemd units, Get Help, the
 terminal switch, the audit log and the policy file. Tailscale mode (milestone 3) is next.
-Dec 9: a screen sharing plan (Wayland and X11) is proposed in "Screen and input", not yet agreed.
+Dec 9: screen sharing plan agreed ("Screen and input"), and the first part is in: **X11 screen
+sharing** inside `open0d` (MIT-SHM capture, XFixes pointer, XTest input and typing, Cisco's OpenH264),
+tested under Xvfb in CI. Wayland (GNOME, KDE) is next. A test tarball (`open0-linux-…-test`) is built
+by the Linux workflow.
 
 ## What works today (milestones 0 to 2)
 
@@ -248,9 +251,24 @@ New in the shared engine (the Windows plan lists it as a follow-up):
 
 ## Screen and input (plan, Dec 9, 2026)
 
-Proposed, not yet agreed (open questions at the end of this section). The screen plugs into the engine's
+Agreed Dec 9, 2026 (the open questions below were settled as recommended). Built so far: X11 (below). The screen plugs into the engine's
 existing `Desktop` trait, reuses the Windows video path (`pixels.rs`, `h264.rs`) and needs no protocol
 or client change. About 9.5 weeks to GNOME, KDE, wlroots and X11 with hardware encoding.
+
+### What is built (Dec 9, test build)
+
+- `open0d` shares an **X11** desktop itself, for now (the separate agent comes with Wayland): it finds
+  the signed-in session from its own environment or the systemd user manager's
+  (`systemctl --user show-environment`), and `open0 install-service` adds an autostart entry that
+  passes `DISPLAY`/`XAUTHORITY` there at sign-in. No desktop (or a Wayland one): Screen is refused
+  with a reason and `hostsScreen: false` is advertised. `--no-screen` turns it off.
+- Capture: MIT-SHM into a memfd (GetImage when refused), the pointer from XFixes drawn in, NV12 by
+  `pixels.rs`. Encoding: OpenH264 (Constrained Baseline, BT.709, screen content), loaded from the
+  distribution's `libopenh264.so.8` or from `open0 get-openh264`, which downloads Cisco's 2.6.0 build
+  and checks Cisco's SHA-256. Input: XTest with the HID → evdev table; text typed with the keyboard
+  map, remapping a spare key code for characters it lacks.
+- Tests: `desktop` unit tests and `tests/screen_tailcat.rs` under Xvfb in CI (OpenH264 built from
+  source for tests only, feature `openh264-source`).
 
 ### A desktop agent, not the service
 

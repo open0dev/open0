@@ -9,7 +9,7 @@ fn main() {
 
 #[cfg(unix)]
 const USAGE: &str = "\
-open0 VERSION: Open0 for Linux. A terminal on this computer for the Open0 apps.
+open0 VERSION: Open0 for Linux. A terminal and this computer's screen for the Open0 apps.
 
   open0 pair [--no-terminal]      add a device (QR code and link); it may open a shell as you
   open0 help                      Get Help: a one-time shell for someone helping you, until Ctrl-C
@@ -24,12 +24,14 @@ open0 VERSION: Open0 for Linux. A terminal on this computer for the Open0 apps.
                                   run open0d with systemd (as you; --system: for a user, as root)
   open0 uninstall-service
   open0 serve [--pair]            run the service in the foreground (pairs a device the first time)
+  open0 get-openh264              download Cisco's H.264 encoder, which screen sharing needs
   open0 info                      what this computer tells a device
   open0 version
 
-The service: open0d [--config DIR] [--tailcat-lib PATH] [--allow-root]. Its log (one line per
+The service: open0d [--config DIR] [--tailcat-lib PATH] [--allow-root] [--no-screen]. Its log (one line per
 device added or removed, session, help and policy change) is the systemd journal:
 journalctl --user -u open0. An administrator can limit it in /etc/open0/policy.json.
+Screen sharing works on X11 desktops for now; Wayland (GNOME, KDE) is coming.
 ";
 
 #[cfg(unix)]
@@ -57,6 +59,7 @@ fn main() {
             println!("open0 {}", env!("CARGO_PKG_VERSION"));
             0
         }
+        Some("get-openh264") => open0_linux::screen::get_openh264(rest),
         Some("info") => {
             let d = system::this_device();
             println!("name: {}", system::host_name());

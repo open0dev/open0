@@ -2,6 +2,9 @@
 //! USB HID usages (page 7), which clients send, to PC scan codes (set 1), which `SendInput`
 //! takes with `KEYEVENTF_SCANCODE`. Scan codes are physical keys, so Windows applies the
 //! PC's own keyboard layout, the way the Mac host applies the Mac's.
+//!
+//! Linux takes evdev key codes (`KEY_*` in `linux/input-event-codes.h`), which X11 and Wayland
+//! offset by 8. They were numbered after set 1, so most are the scan code itself (`evdev_code`).
 
 /// A key to press on the PC.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,9 +119,68 @@ pub fn scan_code(usage: u16, command_as_control: bool) -> Option<ScanCode> {
     }
 }
 
+/// The evdev key code (`KEY_*`) for a HID usage, for XTest, the RemoteDesktop portal and
+/// virtual keyboards on Linux. Physical keys, like scan codes: the computer's layout applies.
+pub fn evdev_code(usage: u16, command_as_control: bool) -> Option<u16> {
+    let s = scan_code(usage, command_as_control)?;
+    let code = match (s.extended, s.code) {
+        (false, 0x01..=0x58) => s.code,
+        (false, 0x59) => 117,                         // KEY_KPEQUAL
+        (false, c @ 0x64..=0x6E) => 183 + (c - 0x64), // KEY_F13–F23
+        (false, 0x76) => 194,                         // KEY_F24
+        (false, 0x73) => 89,                          // KEY_RO
+        (false, 0x70) => 93,                          // KEY_KATAKANAHIRAGANA
+        (false, 0x7D) => 124,                         // KEY_YEN
+        (false, 0x79) => 92,                          // KEY_HENKAN
+        (false, 0x7B) => 94,                          // KEY_MUHENKAN
+        (true, 0x1C) => 96,                           // KEY_KPENTER
+        (true, 0x1D) => 97,                           // KEY_RIGHTCTRL
+        (true, 0x35) => 98,                           // KEY_KPSLASH
+        (true, 0x37) => 99,                           // KEY_SYSRQ
+        (true, 0x38) => 100,                          // KEY_RIGHTALT
+        (true, 0x47) => 102,                          // KEY_HOME
+        (true, 0x48) => 103,                          // KEY_UP
+        (true, 0x49) => 104,                          // KEY_PAGEUP
+        (true, 0x4B) => 105,                          // KEY_LEFT
+        (true, 0x4D) => 106,                          // KEY_RIGHT
+        (true, 0x4F) => 107,                          // KEY_END
+        (true, 0x50) => 108,                          // KEY_DOWN
+        (true, 0x51) => 109,                          // KEY_PAGEDOWN
+        (true, 0x52) => 110,                          // KEY_INSERT
+        (true, 0x53) => 111,                          // KEY_DELETE
+        (true, 0x45) => 69,                           // KEY_NUMLOCK
+        (true, 0x20) => 113,                          // KEY_MUTE
+        (true, 0x2E) => 114,                          // KEY_VOLUMEDOWN
+        (true, 0x30) => 115,                          // KEY_VOLUMEUP
+        (true, 0x5B) => 125,                          // KEY_LEFTMETA
+        (true, 0x5C) => 126,                          // KEY_RIGHTMETA
+        (true, 0x5D) => 127,                          // KEY_COMPOSE
+        _ => return None,
+    };
+    Some(code)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn evdev_codes() {
+        assert_eq!(evdev_code(0x04, true), Some(30)); // KEY_A
+        assert_eq!(evdev_code(0x28, true), Some(28)); // KEY_ENTER
+        assert_eq!(evdev_code(0x52, true), Some(103)); // KEY_UP
+        assert_eq!(evdev_code(0x4C, true), Some(111)); // KEY_DELETE
+        assert_eq!(evdev_code(0x45, true), Some(88)); // KEY_F12
+        assert_eq!(evdev_code(0x68, true), Some(183)); // KEY_F13
+        assert_eq!(evdev_code(0x73, true), Some(194)); // KEY_F24
+        assert_eq!(evdev_code(hid::LEFT_GUI, true), Some(29)); // Command → KEY_LEFTCTRL
+        assert_eq!(evdev_code(hid::LEFT_GUI, false), Some(125)); // KEY_LEFTMETA
+        assert_eq!(evdev_code(hid::RIGHT_ALT, true), Some(100)); // KEY_RIGHTALT
+                                                                 // Every usage with a scan code has an evdev code too.
+        for u in 0..=0xFFu16 {
+            assert_eq!(scan_code(u, false).is_some(), evdev_code(u, false).is_some(), "usage {u:#x}");
+        }
+    }
 
     #[test]
     fn letters_digits_and_arrows() {
