@@ -123,7 +123,7 @@ APNs and database keys exist only as environment variables on the server.
 
 - The Mac keeps its secrets (Tailcat private key, device secrets, push send tokens, unlock keys) in the login
   keychain. Where that can't be used, such as a locked keychain over SSH, they stay in its 0600 state file.
-- There is no encryption inside the stream beyond WireGuard's. The Mac's pinned key proves who answered, but over
+- There is no encryption inside the stream beyond WireGuard's, for screens and calls alike. The Mac's pinned key proves who answered, but over
   Tailscale a peer that is itself allowed to reach the Mac could relay the connection and read it. Over Tailcat both ends
   are pinned by WireGuard keys, so that doesn't apply.
 - The pairing code is 4 digits and derived from the link's token and the device's key. It stops a photographed
@@ -183,6 +183,24 @@ Mac: controlling another Mac, adding a device, Settings and granting access ask 
 Watch or the password. You choose how soon it asks again; a Mac screen lock or sleep always asks again.
 Changing the lock asks too. It protects the app on an unlocked device. It isn't encryption, and on a
 Mac someone with your password, or control of your account, can get past it.
+
+## Calls
+
+Video and voice calls (docs/VIDEO-CALL.md) travel inside an authenticated session, after `authOK` and the pinned-key
+check, so they get exactly its protection and its gaps above. In Get Help, only after the codes match and Allow.
+
+- Each side asks for the camera and microphone the first time it starts or answers a call. The system's camera and
+  microphone indicators always show; the Mac also shows its call window and a row in the in-use bar.
+- Calls are never recorded: frames go from the encoder to the connection and from the decoder to the screen. The picture
+  on the iPhone and iPad is a protected layer that screen recording doesn't see, and the Mac's call window is left out of
+  Open0's own screen capture.
+- Answering automatically is off by default and per device. The Mac answers by itself only for a device it can identify
+  (a paired device, or a tailnet device whose Tailscale login whois confirms on this connection; an install ID alone is
+  only what the device says, so where whois can't run, as in the App Store build, such a device rings) that has Premium, only while its screen is unlocked and someone used its keyboard or mouse in the last 2 minutes (input
+  the remote sends doesn't count), and only if the camera and microphone were already allowed. Its camera starts off
+  unless that device's "camera on" choice is set. Never in Get Help. Removing a device drops its setting.
+- The Mac's audit log records who called, which kind, whether it was answered (and whether automatically), who ended it
+  and how long it lasted. Never pictures or sound.
 
 ## Updates and restarting (Mac)
 

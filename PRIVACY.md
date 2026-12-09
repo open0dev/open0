@@ -25,7 +25,10 @@ receive your screen, input, keys, Mac names or the addresses of your Macs.
 - **AI apps (Mac, off by default):** when you allow an AI app such as Claude Code in Settings › AI, Open0 gives it
   screenshots, and clipboard text if you allowed that, over a local connection on the Mac. That app sends what it
   gets to its AI service under that provider's terms; Open0 itself sends nothing and its developers receive nothing.
-- **Camera** is used only to scan a pairing code. Images are not saved.
+- **Calls** go encrypted between your device and the computer (or the person helping you), only after you, or a setting
+  you turned on, answer. Open0 never records them and its developers receive nothing.
+- **Camera** scans pairing codes and, during a call you start or answer, sends your picture to the other side. **Microphone**
+  is used only during calls. Images and sound are not saved.
 - **Local network** access is used to connect directly to your Macs.
 
 ## What the official apps send to the Open0 backend
