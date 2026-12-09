@@ -77,4 +77,24 @@ final class FreeTierTests: XCTestCase {
         XCTAssertFalse(FreeTier.canAdd([a, b], pairing: b, premium: false))
         XCTAssertTrue(FreeTier.canAdd([a, b], pairing: b, premium: true))
     }
+
+    /// Calls are free; answering them without a tap is Premium, and never for the demo or Get Help.
+    func testAutoAnswerIsPremiumAndNeverForTheDemoOrGetHelp() {
+        let a = host("a", added: 1)
+        XCTAssertFalse(FreeTier.canAutoAnswer(a, premium: false))
+        XCTAssertTrue(FreeTier.canAutoAnswer(a, premium: true))
+        XCTAssertFalse(FreeTier.canAutoAnswer(host("pc", added: 2, oneTime: true), premium: true))
+        XCTAssertFalse(FreeTier.canAutoAnswer(host(DemoMac.id, added: 0), premium: true))
+    }
+
+    func testTheAutoAnswerSwitchIsPerComputerAndOffByDefault() {
+        let defaults = UserDefaults(suiteName: "AutoAnswerTests")!
+        defaults.removePersistentDomain(forName: "AutoAnswerTests")
+        XCTAssertFalse(AutoAnswerStore.isOn("a", defaults: defaults))
+        AutoAnswerStore.set(true, hostID: "a", defaults: defaults)
+        XCTAssertTrue(AutoAnswerStore.isOn("a", defaults: defaults))
+        XCTAssertFalse(AutoAnswerStore.isOn("b", defaults: defaults))
+        AutoAnswerStore.forget("a", defaults: defaults)
+        XCTAssertFalse(AutoAnswerStore.isOn("a", defaults: defaults))
+    }
 }

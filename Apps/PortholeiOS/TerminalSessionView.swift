@@ -53,6 +53,11 @@ struct TerminalSessionView: View {
         .spokenStatus(model)
         .onAppear {
             model.premium = { Premium.shared.unlocked ? true : nil }
+            let host = model.host
+            model.autoAnswer = {
+                FreeTier.canAutoAnswer(host, premium: Premium.shared.unlocked) && AutoAnswerStore.isOn(host.id)
+                    && UIApplication.shared.applicationState == .active
+            }
             model.start()
         }
         .onDisappear { model.stop() }

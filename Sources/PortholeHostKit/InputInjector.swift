@@ -311,8 +311,12 @@ public final class InputInjector {
     /// Stamped on every event this injector posts, so a watcher can tell them from the person's own.
     var marker: Int64 = 0
 
+    /// When any injector last posted an event: the remote's input, which doesn't count as someone at the Mac.
+    static let lastPost = LockedValue(Date.distantPast)
+
     private func send(_ e: CGEvent?) {
         guard let e else { return }
+        Self.lastPost.withLock { $0 = Date() }
         if marker != 0 { e.setIntegerValueField(.eventSourceUserData, value: marker) }
         e.post(tap: .cghidEventTap)
     }

@@ -39,6 +39,10 @@ final class CallModel: ObservableObject {
     var onPhase: ((Phase) -> Void)?
     /// Whether this side says it has Premium in its invites (the iPhone and iPad only).
     var premium: () -> Bool? = { nil }
+    /// Answer a ringing call by itself, camera off (Premium, docs/VIDEO-CALL.md). Checked when it rings.
+    var autoAnswer: () -> Bool = { false }
+    /// Set while an automatic answer is on its way, so `.started` can say so.
+    private var answeredAutomatically = false
 
     var isLive: Bool { if case .live = phase { return true } else { return false } }
     var canCall: Bool { link.peerAccepts && phase == .idle }
@@ -131,6 +135,11 @@ final class CallModel: ObservableObject {
         case .ringing(let invite):
             peerPremium = invite.premium == true
             phase = .ringing(video: invite.video)
+            // Never asks for a permission: without the microphone already allowed, it rings like any call.
+            if autoAnswer(), AutoAnswerStore.canAnswerWithoutAsking {
+                answeredAutomatically = true
+                Task { await answer(video: false) }
+            }
         case .started(let send, let peer):
             sendsVideo = send
             cameraOn = send
@@ -140,11 +149,14 @@ final class CallModel: ObservableObject {
             peerCameraOff = !peer
             peerCameraPaused = nil
             phase = .live(since: Date())
+            if answeredAutomatically { notice = String(localized: "Answered automatically. Your camera is off.") }
+            answeredAutomatically = false
             media.start(sendVideo: send)
             Task { try? await Task.sleep(for: .milliseconds(600)); preview = media.previewLayer }
             sendState()
         case .declined(let reason):
             phase = .idle
+            answeredAutomatically = false
             switch reason {
             case .busy: notice = String(localized: "\(peerName) is already on a call.")
             case .timeout: notice = String(localized: "No answer from \(peerName).")
@@ -155,6 +167,7 @@ final class CallModel: ObservableObject {
             }
         case .ended:
             phase = .idle
+            answeredAutomatically = false
             preview = nil
             media.stop()
         case .peerState(let s):

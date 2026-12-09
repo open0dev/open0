@@ -85,6 +85,8 @@ final class SessionModel: ObservableObject {
     @Published private(set) var call: CallModel?
     /// Whether this device says it has Premium in its invites (the iPhone and iPad).
     var premium: () -> Bool? = { nil }
+    /// Whether a call from this Mac is answered without a tap now (Premium, the switch, the app in front).
+    var autoAnswer: () -> Bool = { false }
     private var session: OpenedSession?
     private var tasks: [Task<Void, Never>] = []
 
@@ -152,6 +154,7 @@ final class SessionModel: ObservableObject {
                 if s.authOK.acceptsCalls == true, kind != .approve {
                     let c = CallModel(link: CallLink(channel: s.channel, peerAccepts: true), peerName: host.name)
                     c.premium = premium
+                    c.autoAnswer = autoAnswer
                     call = c
                 }
                 canChangeQuality = kind == .screen && s.authOK.acceptsQuality == true
