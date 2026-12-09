@@ -182,15 +182,7 @@ struct HomeView: View {
                 Button("Screen") { active = OpenRequest(host: DemoMac.host, kind: .screen) }
                 Button("Terminal") { active = OpenRequest(host: DemoMac.host, kind: .terminal) }
             } message: { Text("It runs on this device and needs no connection.") }
-            .confirmationDialog(askRoute.map { String(localized: "Connect to \($0.host.name)") } ?? "",
-                                isPresented: Binding(get: { askRoute != nil }, set: { if !$0 { askRoute = nil } }),
-                                titleVisibility: .visible, presenting: askRoute) { request in
-                Button(ConnectionMode.tailcat.label) { connect(request, via: .tailcat) }
-                Button(ConnectionMode.tailscale.label) { connect(request, via: .tailscale) }
-                Button("Cancel", role: .cancel) {}
-            } message: { _ in
-                Text("Direct uses the pairing this device already has. With Tailscale, the Mac asks to allow this device the first time. Open0 remembers your choice: change it in this Mac's info.")
-            }
+            .modifier(AskRoute(request: $askRoute) { connect($0, via: $1) })
             .sheet(item: $info) { MacInfoSheet(host: $0).environmentObject(hosts).themed() }
             .fullScreenCover(isPresented: $showTutorial) {
                 TutorialView(mode: hSize == .regular && vSize == .regular ? .direct : .trackpad) { showTutorial = false }
@@ -575,6 +567,26 @@ enum GroupNaming: Identifiable {
     }
     var isNew: Bool { if case .new = self { true } else { false } }
     var title: String { isNew ? String(localized: "New Group") : String(localized: "Rename Group") }
+}
+
+/// Asks which way to connect to a Mac with both ways in (see `HomeView.open`). Its own type, so the home
+/// view's long modifier chain still type-checks in reasonable time.
+private struct AskRoute: ViewModifier {
+    @Binding var request: OpenRequest?
+    let choose: (OpenRequest, ConnectionMode) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(title, isPresented: shown, titleVisibility: .visible, presenting: request) { r in
+            Button(ConnectionMode.tailcat.label) { choose(r, .tailcat) }
+            Button(ConnectionMode.tailscale.label) { choose(r, .tailscale) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Direct uses the pairing this device already has. With Tailscale, the Mac asks to allow this device the first time. Open0 remembers your choice: change it in this Mac's info.")
+        }
+    }
+
+    private var title: String { request.map { String(localized: "Connect to \($0.host.name)") } ?? "" }
+    private var shown: Binding<Bool> { Binding(get: { request != nil }, set: { if !$0 { request = nil } }) }
 }
 
 struct OpenRequest: Identifiable {
