@@ -35,12 +35,16 @@ public struct HelpRequest: Codable, Sendable {
     var token: Data; var name: String; var commitment: Data
     /// The helper puts `fragment` pieces back together, so the phone may split its keyframes.
     var acceptsFragments: Bool?
+    /// The helper can take calls (docs/VIDEO-CALL.md, "Get Help"). Nil from older helpers.
+    var acceptsCalls: Bool?
 }
 public struct HelpReveal: Codable, Sendable { var nonce: Data }
 public struct HelpStarted: Codable, Sendable {
     public var minutes: Int
     /// The phone puts `fragment` pieces back together.
     public var acceptsFragments: Bool?
+    /// Both sides take calls: the call messages, and only those, are allowed besides ping and requestKeyframe.
+    public var acceptsCalls: Bool?
 }
 
 /// Where the screen is inside the video, and how to turn it. The helper applies both,
@@ -118,11 +122,17 @@ public final class HelpHost: @unchecked Sendable {
 
     public var onEvent: (@Sendable (Event) -> Void)?
     public var onKeyframeRequest: (@Sendable () -> Void)?
+    /// The session's call, once sharing starts and both sides take calls. Set its handlers here: an invite can come
+    /// right after.
+    public var onCall: (@Sendable (CallLink) -> Void)?
 
     public static let sessionMinutes = 60
 
     private let deviceName: String
     private let lifetime: TimeInterval
+    private let acceptsCalls: Bool
+    private var helperAcceptsCalls = false
+    private var call: CallLink?
     private let lock = NSLock()
     private var server: TailcatServer?
     private var invite: HelpInvite?
@@ -136,9 +146,11 @@ public final class HelpHost: @unchecked Sendable {
     private var helperAcceptsFragments = false
     private var expiry: Task<Void, Never>?
 
-    public init(deviceName: String, lifetime: TimeInterval = HelpInvite.lifetime) {
+    /// `acceptsCalls`: this app can take calls (not the CLI or tests that don't ask for it).
+    public init(deviceName: String, lifetime: TimeInterval = HelpInvite.lifetime, acceptsCalls: Bool = false) {
         self.deviceName = deviceName
         self.lifetime = lifetime
+        self.acceptsCalls = acceptsCalls
     }
 
     private func locked<T>(_ body: () -> T) -> T { lock.lock(); defer { lock.unlock() }; return body() }
@@ -182,7 +194,10 @@ public final class HelpHost: @unchecked Sendable {
         }
     }
 
-    private func handle(_ channel: MessageChannel) async {
+    /// Tests: take connections over another stream, with this invite, without a Tailcat server.
+    func startForTesting(_ invite: HelpInvite) { locked { self.invite = invite } }
+
+    func handle(_ channel: MessageChannel) async {
         do {
             let request = try await channel.expect(.pairRequest, as: HelpRequest.self, timeout: .seconds(10))
             let accepted = locked { () -> Data? in
@@ -211,6 +226,7 @@ public final class HelpHost: @unchecked Sendable {
                 }
                 if stopped { channel.close(); return }
                 locked { helperAcceptsFragments = request.acceptsFragments == true }
+                locked { helperAcceptsCalls = request.acceptsCalls == true }
                 // Nobody answered: don't leave the request open.
                 schedule(after: 120, "No answer in time.") { [weak self] in self?.locked { self?.viewer == nil } ?? false }
                 onEvent?(.asking(name: name, code: code))
@@ -223,14 +239,17 @@ public final class HelpHost: @unchecked Sendable {
         }
     }
 
-    /// View-only: the helper may ping and ask for a keyframe. Anything else ends the session.
+    /// View-only: the helper may ping and ask for a keyframe, and use the call messages once sharing started and both
+    /// sides take calls. Anything else ends the session.
     private func readWhileOpen(_ channel: MessageChannel) async throws {
         while true {
             let frame = try await channel.nextFrame()
             switch frame.type {
             case .ping: channel.pong(frame)
             case .requestKeyframe where locked({ viewer === channel }): onKeyframeRequest?()
-            default: throw WireError.unexpected("not allowed in a view-only session")
+            default:
+                let call = locked { viewer === channel ? self.call : nil }
+                guard let call, call.handle(frame) else { throw WireError.unexpected("not allowed in a view-only session") }
             }
         }
     }
@@ -247,7 +266,15 @@ public final class HelpHost: @unchecked Sendable {
         let seconds = TimeInterval(Self.sessionMinutes * 60)
         schedule(after: seconds, "Sharing stops after \(Self.sessionMinutes) minutes.") { true }
         if locked({ helperAcceptsFragments }) { channel.enableFragments() }
-        channel.send(.authOK, json: HelpStarted(minutes: Self.sessionMinutes, acceptsFragments: true))
+        let calls = acceptsCalls && locked({ helperAcceptsCalls })
+        if calls {
+            // The helper is now known (codes matched, Allow tapped): a camera keyframe may pass the unknown-peer limit.
+            channel.allowLargeFrames()
+            let link = CallLink(channel: channel, peerAccepts: true)
+            locked { call = link }
+            onCall?(link)
+        }
+        channel.send(.authOK, json: HelpStarted(minutes: Self.sessionMinutes, acceptsFragments: true, acceptsCalls: calls ? true : nil))
         if let layout = locked({ layout }) { channel.send(.videoLayout, json: layout) }
         onEvent?(.viewing(name: name, until: Date().addingTimeInterval(seconds)))
     }
@@ -268,8 +295,9 @@ public final class HelpHost: @unchecked Sendable {
             return !ended
         }
         guard first else { return }
-        let (s, channel) = locked { (server, viewer ?? asking?.channel) }
+        let (s, channel, call) = locked { (server, viewer ?? asking?.channel, self.call) }
         expiry?.cancel()
+        call?.close()
         channel?.send(.refused, json: Refused(reason: reason))
         channel?.close()
         onEvent?(.ended(reason))
@@ -294,7 +322,8 @@ public final class HelpClient: @unchecked Sendable {
         self.code = code
     }
 
-    public static func connect(_ invite: HelpInvite, name: String) async throws -> HelpClient {
+    /// `acceptsCalls`: the helper's app can take calls; the phone says in `HelpStarted` whether the session has them.
+    public static func connect(_ invite: HelpInvite, name: String, acceptsCalls: Bool = false) async throws -> HelpClient {
         guard let address = TailcatAddress(rawValue: invite.address) else { throw WireError.unexpected("bad link") }
         let client = try TailcatClient(address: address, identity: Identity.generate())   // thrown away afterwards
         do {
@@ -302,7 +331,8 @@ public final class HelpClient: @unchecked Sendable {
             let channel = MessageChannel(TailcatStream(conn, owner: client))
             let nonce = SessionAuth.randomBytes(32)
             channel.send(.pairRequest, json: HelpRequest(token: invite.token, name: name, commitment: HelpCode.commitment(nonce),
-                                                       acceptsFragments: true))
+                                                       acceptsFragments: true,
+                                                       acceptsCalls: acceptsCalls ? true : nil))
             let challenge = try await channel.expect(.challenge, as: Challenge.self)
             channel.send(.auth, json: HelpReveal(nonce: nonce))
             return HelpClient(client: client, channel: channel, phoneName: HelpCode.safeName(challenge.hostName),

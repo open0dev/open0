@@ -4,6 +4,7 @@
 import PortholeCore
 import SwiftUI
 import UIKit
+import UserNotifications
 
 @available(iOS 27, *)
 @MainActor
@@ -17,6 +18,10 @@ final class HelpModel: ObservableObject, ScreenSourceDelegate {
     @Published var message = ""
     @Published var stats = ""
     @Published var log: [String] = []
+    /// A call with the helper, once sharing started and both sides take calls. Always ask-and-approve.
+    @Published private(set) var call: CallModel?
+    /// A call rings or is live: the sheet stays open (and the home card reopens it), so its controls are never hidden.
+    @Published private(set) var callNeedsAttention = false
 
     private var host: HelpHost?
     private var encoder: FrameEncoder?
@@ -62,7 +67,7 @@ final class HelpModel: ObservableObject, ScreenSourceDelegate {
         message = ""
         guard ScreenSource.isAvailable else { message = String(localized: "Screen sharing isn't allowed on this device."); return }
         phase = .starting
-        let host = HelpHost(deviceName: UIDevice.current.name)
+        let host = HelpHost(deviceName: UIDevice.current.name, acceptsCalls: true)
         self.host = host
         host.onEvent = { [weak self, weak host] event in
             DispatchQueue.main.async { MainActor.assumeIsolated { if let self, let host, self.host === host { self.handle(event) } } }
@@ -94,6 +99,8 @@ final class HelpModel: ObservableObject, ScreenSourceDelegate {
         encoder.onFrame = { [weak host] in counters.add($0.sample.count); host?.send($0) }
         encoder.onNote = { [weak self] text in DispatchQueue.main.async { MainActor.assumeIsolated { self?.note(text) } } }
         host.onKeyframeRequest = { [weak encoder] in encoder?.requestKeyframe() }
+        // Called from `allow()` on this actor, before the helper can invite.
+        host.onCall = { [weak self] link in MainActor.assumeIsolated { self?.makeCall(link, name: name) } }
         let source = ScreenSource(encoder: encoder)
         source.delegate = self
         source.onLayout = { [weak host] in host?.send($0) }
@@ -108,8 +115,38 @@ final class HelpModel: ObservableObject, ScreenSourceDelegate {
         finish(reason)
     }
 
+    private func makeCall(_ link: CallLink, name: String) {
+        let c = CallModel(link: link, peerName: name)
+        c.onPhase = { [weak self] phase in
+            // The person is usually in another app: the ring reaches them as a notification.
+            if case .ringing(let video) = phase, UIApplication.shared.applicationState != .active { Self.notifyCall(from: name, video: video) }
+            if case .ringing = phase {} else { UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Self.callNotification]) }
+            switch phase {
+            case .ringing, .live: self?.callNeedsAttention = true
+            case .idle, .calling: self?.callNeedsAttention = false
+            }
+        }
+        call = c
+        // Sharing has started and calls are possible: ask now (once), so a ring can reach someone in another app.
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private static let callNotification = "help.call"
+
+    private static func notifyCall(from name: String, video: Bool) {
+        let content = UNMutableNotificationContent()
+        content.title = video ? String(localized: "\(name) wants a video call") : String(localized: "\(name) wants a voice call")
+        content.body = String(localized: "Open Open0 to answer.")
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: callNotification, content: content, trigger: nil))
+    }
+
     private func finish(_ reason: String) {
         guard phase != .idle else { return }
+        call?.close()
+        call = nil
+        callNeedsAttention = false
         ticker?.invalidate()
         ticker = nil
         source?.stop()
@@ -187,11 +224,14 @@ struct HelpView: View {
                         if !canLeave { model.stop(String(localized: "Cancelled.")) }
                         dismiss()
                     }
+                    // A ringing or live call keeps its controls on screen; end it first.
+                    .disabled(canLeave && model.callNeedsAttention)
                 }
             }
             .safeAreaInset(edge: .bottom) { HelpBar() }
+            .overlay { if let call = model.call { CallOverlay(call: call, bottomInset: 100) } }
         }
-        .interactiveDismissDisabled(!canLeave)
+        .interactiveDismissDisabled(!canLeave || model.callNeedsAttention)
     }
 
     @ViewBuilder private var content: some View {
@@ -228,6 +268,11 @@ struct HelpView: View {
             Image(systemName: "eye.fill").font(.system(size: hero * 0.86)).accessibilityHidden(true).foregroundStyle(.red).padding(.top)
             Text("Open the app you need help with. Come back here to stop, or use the sharing sign at the top of the screen.")
                 .multilineTextAlignment(.center)
+            if let call = model.call {
+                CallButton(call: call)
+                Text("Talk while they look. Their face shows in a small window over your other apps.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
         }
         #if DEBUG
         if !model.log.isEmpty {
@@ -294,6 +339,8 @@ struct HelpCard: View {
             .sheet(isPresented: $open) { HelpView() }
             // A Mac is about to open from Siri, a widget or Spotlight.
             .onReceive(OpenRouter.shared.$wanted) { if $0 != nil, model.phase == .idle { open = false } }
+            // A call rings after the sheet was closed: bring it back, so Answer and the call's controls are there.
+            .onReceive(model.$callNeedsAttention) { if $0 { open = true } }
         }
     }
 }

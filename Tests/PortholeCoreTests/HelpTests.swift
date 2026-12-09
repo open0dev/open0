@@ -21,8 +21,8 @@ private func until(_ seconds: Double, _ body: () -> Bool) async -> Bool {
 private final class Rig {
     let host: HelpHost
     let invite = Box<HelpInvite?>(nil), code = Box(""), name = Box(""), ended = Box(""), viewing = Box(false)
-    init(lifetime: TimeInterval = HelpInvite.lifetime) {
-        host = HelpHost(deviceName: "Test phone", lifetime: lifetime)
+    init(lifetime: TimeInterval = HelpInvite.lifetime, acceptsCalls: Bool = false) {
+        host = HelpHost(deviceName: "Test phone", lifetime: lifetime, acceptsCalls: acceptsCalls)
         host.onEvent = { [invite, code, name, ended, viewing] e in
             switch e {
             case .waiting(let i, _): invite.value = i
@@ -65,6 +65,49 @@ final class HelpTests: XCTestCase {
         XCTAssertNotEqual(HelpCode.digits(token: t, helper: a, phone: b), HelpCode.digits(token: t, helper: b, phone: a))
         XCTAssertEqual(HelpCode.safeName("\u{202E}\n"), "Someone")
         XCTAssertEqual(HelpCode.safeName(String(repeating: "a", count: 99)).count, 40)
+    }
+
+    /// Calls in Get Help (docs/VIDEO-CALL.md): only when both sides take calls, only after Allow, and still nothing else.
+    func testCallsOnlyWhenBothSidesTakeThemAndOnlyAfterAllow() async throws {
+        for (phone, helper) in [(true, true), (true, false), (false, true)] {
+            let rig = Rig(acceptsCalls: phone)
+            let invite = HelpInvite(address: "test", token: SessionAuth.randomBytes(24))
+            rig.host.startForTesting(invite)
+            let rang = Box(false), linked = Box(false)
+            rig.host.onCall = { link in
+                linked.value = true
+                link.onEvent = { if case .ringing = $0 { rang.value = true } }
+            }
+            let (a, b) = PipeStream.pair()
+            let served = Task { await rig.host.handle(MessageChannel(b, maxFrame: Wire.maxUnknownPeerFrame)) }
+            let channel = MessageChannel(a)
+            let nonce = SessionAuth.randomBytes(32)
+            channel.send(.pairRequest, json: HelpRequest(token: invite.token, name: "Sample Helper", commitment: HelpCode.commitment(nonce),
+                                                         acceptsCalls: helper ? true : nil))
+            _ = try await channel.expect(.challenge, as: Challenge.self, timeout: .seconds(5))
+            channel.send(.auth, json: HelpReveal(nonce: nonce))
+            let ok1 = await until(5) { !rig.code.value.isEmpty }; XCTAssertTrue(ok1)
+            rig.host.allow()
+            let started = try await channel.expect(.authOK, as: HelpStarted.self, timeout: .seconds(5))
+            XCTAssertEqual(started.acceptsCalls == true, phone && helper)
+            XCTAssertEqual(linked.value, phone && helper)
+            channel.send(.callInvite, json: CallInvite(video: false))
+            if phone && helper {
+                let ok2 = await until(5) { rang.value }; XCTAssertTrue(ok2, "the phone rings")
+                XCTAssertTrue(rig.ended.value.isEmpty)
+                channel.send(.input, json: InputEvent.text("hi"))
+            }
+            let ok3 = await until(5) { !rig.ended.value.isEmpty }; XCTAssertTrue(ok3, "anything else still ends the session")
+            channel.close()
+            await served.value
+        }
+    }
+
+    func testOlderHelpersAndPhonesSayNothingAboutCalls() throws {
+        let old = #"{"minutes":60}"#.data(using: .utf8)!
+        XCTAssertNil(try JSONDecoder().decode(HelpStarted.self, from: old).acceptsCalls)
+        let request = #"{"token":"","name":"x","commitment":""}"#.data(using: .utf8)!
+        XCTAssertNil(try JSONDecoder().decode(HelpRequest.self, from: request).acceptsCalls)
     }
 
     /// Both ends over a real Tailcat connection: `PORTHOLE_NETWORK_TESTS=1 swift test --filter HelpTests`.
