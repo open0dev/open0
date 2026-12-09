@@ -27,6 +27,7 @@ struct TerminalSessionView: View {
                     .disabled(model.state != .connected)
                     .accessibilityLabel("Control C")
                     .accessibilityHint("Touch and hold for more control keys")
+                if let call = model.call { CallButton(call: call) }
                 Button("Disconnect", role: .destructive) { close() }
                     .buttonStyle(.bordered)
             }
@@ -37,6 +38,7 @@ struct TerminalSessionView: View {
                     .opacity(model.state == .connected ? 1 : 0.35)
                     .disabled(model.state != .connected)
                 overlay
+                if let call = model.call { CallOverlay(call: call, bottomInset: 12) }
                 if model.terminalQuiet {
                     Text("Nothing yet? The Mac may be asking for permission. Answer on the Mac, or open its Screen from here. Full Disk Access in Open0's Terminal settings on the Mac avoids these questions.")
                         .font(.footnote).padding(12).frame(maxWidth: 420)
@@ -49,7 +51,10 @@ struct TerminalSessionView: View {
         .preferredColorScheme(.dark)
         .liveActivity(model)
         .spokenStatus(model)
-        .onAppear { model.start() }
+        .onAppear {
+            model.premium = { Premium.shared.unlocked ? true : nil }
+            model.start()
+        }
         .onDisappear { model.stop() }
     }
 

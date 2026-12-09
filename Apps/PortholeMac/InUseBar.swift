@@ -20,6 +20,9 @@ extension SessionInfo {
 struct InUseBar: View {
     let session: SessionInfo
     let disconnect: () -> Void
+    /// The session's call, when the device takes calls.
+    var call: CallModel?
+    var answer: (Bool) -> Void = { _ in }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -32,6 +35,7 @@ struct InUseBar: View {
                 }
             }
             .frame(maxWidth: 300, alignment: .leading)
+            if let call { InUseCallRow(call: call, answer: answer) }
             Button("Disconnect", role: .destructive, action: disconnect)
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
@@ -50,8 +54,11 @@ final class InUseBarController {
 
     init(row: Int = 0) { self.row = row }
 
-    func update(_ session: SessionInfo?, disconnect: @escaping () -> Void) {
-        show(key: session?.id.uuidString) { InUseBar(session: session!, disconnect: disconnect) }
+    func update(_ session: SessionInfo?, call: CallModel? = nil, answer: @escaping (Bool) -> Void = { _ in },
+                disconnect: @escaping () -> Void) {
+        // The call's phase is in the key, so the bar is redrawn at its new size.
+        let key = session.map { s in "\(s.id.uuidString)|\(call.map { "\($0.phase)" } ?? "")" }
+        show(key: key) { InUseBar(session: session!, disconnect: disconnect, call: call, answer: answer) }
     }
 
     /// Shows `view` while `key` is set; a new key redraws it.

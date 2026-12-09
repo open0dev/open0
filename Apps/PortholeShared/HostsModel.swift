@@ -567,6 +567,8 @@ enum Connector {
                               hostNonce: nonce, installID: InstallID.from(publicKey: identity.publicKey.rawValue),
                               canWait: probeOnly ? nil : true)
             hello.acceptsFragments = probeOnly ? nil : true
+            // Calls ride on screen and terminal sessions, never on a probe or an approve session.
+            if !probeOnly, kind != .approve { hello.acceptsCalls = true }
             channel.send(.hello, json: hello)
             // Over Tailscale the host answers authOK right away (the ACL already
             // let us in). Over Tailcat it challenges for the paired secret.

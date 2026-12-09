@@ -39,6 +39,8 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     /// Capture ended by itself, for example because the display went away.
     var onStopped: (() -> Void)?
     var shouldEncode: () -> Bool = { true }
+    /// Once a second, on the capture queue: whether the bitrate controller is cutting (the camera yields then).
+    var onSecond: ((_ cutting: Bool) -> Void)?
 
     private let queue = DispatchQueue(label: "porthole.capture", qos: .userInteractive)
     private var stream: SCStream?
@@ -99,7 +101,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     func start() async throws {
         try makeEncoder()
 
-        let filter = SCContentFilter(display: display, excludingApplications: [], exceptingWindows: [])
+        let filter = await Self.filter(display)
         let cfg = SCStreamConfiguration()
         cfg.width = width
         cfg.height = height
@@ -118,10 +120,52 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         timer.setEventHandler { [weak self] in self?.tick() }
         timer.resume()
         retryTimer = timer
+        exclusionsToken = CaptureExclusions.shared.observe { [weak self] in
+            await self?.updateFilter().value
+        }
         hostLog("Capturing display \(display.displayID) at \(width)x\(height) @\(config.fps)fps, \(codec), \(config.bitrate / 1_000_000) Mbps")
     }
 
+    /// The display without the windows Open0 keeps out of its own capture (the call window).
+    private static func filter(_ display: SCDisplay) async -> SCContentFilter {
+        let ids = CaptureExclusions.shared.windowIDs
+        guard !ids.isEmpty, let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false) else {
+            return SCContentFilter(display: display, excludingWindows: [])
+        }
+        return SCContentFilter(display: display, excludingWindows: content.windows.filter { ids.contains($0.windowID) })
+    }
+
+    private var exclusionsToken: CaptureExclusions.Token?
+
+    private let filterLock = NSLock()
+    private var filterChain: Task<Void, Never>?
+
+    /// Filter updates run one after another, each reading the list when it starts, so the latest list always lands
+    /// last (two at once could otherwise finish in either order).
+    private func updateFilter() -> Task<Void, Never> {
+        filterLock.withLock {
+            let previous = filterChain
+            let t = Task { [weak self] in
+                await previous?.value
+                guard let self, let stream = self.stream else { return }
+                try? await stream.updateContentFilter(await Self.filter(self.display))
+            }
+            filterChain = t
+            return t
+        }
+    }
+
+    /// During a call the camera's bitrate comes off the top of the screen's.
+    func setCallBudget(_ bits: Int) {
+        // A camera is sending while the budget is set: keyframes stay small for the call's sake.
+        setCallKeyframeCap(bits > 0)
+        queue.async {
+            if let b = self.rate.setCallBudget(bits) { self.setBitrate(b) }
+        }
+    }
+
     func stop() async {
+        exclusionsToken = nil
         retryTimer?.cancel()
         retryTimer = nil
         if let s = stream { try? await s.stopCapture() }
@@ -174,6 +218,7 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         guard window.ticks >= 10 else { return }
         if let bitrate = rate.second(encoded: window.encoded, skipped: window.skipped) { setBitrate(bitrate) }
         window = (0, 0, 0)
+        onSecond?(rate.cutting)
     }
 
     private func retrySkipped() {

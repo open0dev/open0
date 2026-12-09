@@ -7,43 +7,43 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scan the pairing code shown on your Mac."
+            "value": "Scan pairing codes, and show you in video calls you start or answer."
           }
         },
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Scanne den Kopplungscode, der auf deinem Mac angezeigt wird."
+            "value": "Kopplungscodes scannen und dich in Videoanrufen zeigen, die du startest oder annimmst."
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Escanea el código de enlace que aparece en tu Mac."
+            "value": "Escanear códigos de enlace y mostrarte en las videollamadas que inicies o contestes."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Scannez le code de jumelage affiché sur votre Mac."
+            "value": "Scanner les codes de jumelage et vous montrer dans les appels vidéo que vous lancez ou acceptez."
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Scansiona il codice di abbinamento mostrato sul tuo Mac."
+            "value": "Scansionare i codici di abbinamento e mostrarti nelle videochiamate che avvii o a cui rispondi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Macに表示されたペアリングコードをスキャンします。"
+            "value": "ペアリングコードをスキャンし、あなたが開始または応答したビデオ通話であなたを映します。"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Escaneie o código de emparelhamento mostrado no seu Mac."
+            "value": "Escanear códigos de pareamento e mostrar você nas chamadas de vídeo que você inicia ou atende."
           }
         }
       }
@@ -138,6 +138,53 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "O Open0 se conecta diretamente aos seus Macs, ou à pessoa que está ajudando você, para obter a menor latência."
+          }
+        }
+      }
+    },
+    "NSMicrophoneUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Let the other side hear you in calls you start or answer."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Damit die andere Seite dich in Anrufen hört, die du startest oder annimmst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Para que la otra persona te oiga en las llamadas que inicies o contestes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Pour que l'autre personne vous entende dans les appels que vous lancez ou acceptez."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Per farti sentire dall'altra parte nelle chiamate che avvii o a cui rispondi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "あなたが開始または応答した通話で、相手にあなたの声を届けます。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Para que a outra pessoa ouça você nas chamadas que você inicia ou atende."
           }
         }
       }

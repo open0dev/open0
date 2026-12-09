@@ -36,6 +36,7 @@ private final class DemoDesktop: @unchecked Sendable {
     private let channel: MessageChannel
     private let encoder = FrameEncoder(fps: 30, bitrate: 6_000_000)
     private var files: FileTransfers!
+    private lazy var caller = DemoCaller(channel)
     /// The demo's own queue, apart from the encoder's: building an encoder takes seconds on a slow
     /// device (the simulator on CI), and the clipboard, displays and input shouldn't wait for it.
     private let queue = DispatchQueue(label: "porthole.demo", qos: .userInteractive)
@@ -97,6 +98,7 @@ private final class DemoDesktop: @unchecked Sendable {
         ok.acceptsAudio = true
         ok.acceptsDisplays = true
         ok.acceptsFit = true
+        ok.acceptsCalls = true
         ok.display = 1
         return ok
     }
@@ -112,7 +114,9 @@ private final class DemoDesktop: @unchecked Sendable {
         t.setEventHandler { [weak self] in self?.tick() }
         t.resume()
         queue.async { self.timer = t }
+        let caller = self.caller
         while let frame = try? await channel.nextFrame() {
+            if caller.link.handle(frame) { continue }
             switch frame.type {
             case .ping: channel.pong(frame)
             case .requestKeyframe: encoder.requestKeyframe()
@@ -121,6 +125,7 @@ private final class DemoDesktop: @unchecked Sendable {
             }
         }
         t.cancel()
+        caller.close()
         handLock.withLock { ended = true; waitingPicture = nil }
         files.close()
         encoder.stop()
@@ -502,5 +507,90 @@ private final class DemoShell: @unchecked Sendable {
         case "clear": out("\u{1B}[H\u{1B}[2J")
         default: out("demo: command not found: \(w[0])\n")
         }
+    }
+}
+
+// MARK: - Calls
+
+/// The demo Mac's side of a call: it answers after a moment and sends a drawn picture in place of a camera, and no
+/// sound. With `-demoCall YES` it calls you a few seconds after the session opens (for screenshots).
+final class DemoCaller: @unchecked Sendable {
+    let link: CallLink
+    private let encoder = FrameEncoder(fps: 15, bitrate: 400_000, codec: .h264)
+    private var timer: DispatchSourceTimer?
+    private var pool: CVPixelBufferPool?
+    private var n = 0
+
+    init(_ channel: MessageChannel) {
+        link = CallLink(channel: channel, peerAccepts: true)
+        let link = self.link, encoder = self.encoder
+        encoder.shouldEncode = { link.canSendVideo }
+        encoder.onFormat = { link.sendVideoFormat($0) }
+        encoder.onFrame = { link.sendVideoFrame($0) }
+        link.onMedia = { if case .keyframeRequest = $0 { encoder.requestKeyframe() } }
+        link.onEvent = { [weak self] e in
+            switch e {
+            case .ringing:
+                DispatchQueue.global().asyncAfter(deadline: .now() + 1.5) { link.answer(accept: true, video: true) }
+            case .started: self?.startCamera()
+            case .ended, .declined: self?.stopCamera()
+            default: break
+            }
+        }
+        if UserDefaults.standard.bool(forKey: "demoCall") {
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3) { link.invite(video: true) }
+        }
+    }
+
+    private func startCamera() {
+        let attrs: [CFString: Any] = [kCVPixelBufferWidthKey: 480, kCVPixelBufferHeightKey: 640,
+                                      kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_32BGRA,
+                                      kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary]
+        CVPixelBufferPoolCreate(nil, nil, attrs as CFDictionary, &pool)
+        encoder.start()
+        let t = DispatchSource.makeTimerSource(queue: encoder.queue)
+        t.schedule(deadline: .now(), repeating: .milliseconds(66))
+        t.setEventHandler { [weak self] in
+            guard let self, let b = self.picture() else { return }
+            self.encoder.submit(b)
+        }
+        t.resume()
+        timer = t
+    }
+
+    private func stopCamera() {
+        timer?.cancel()
+        timer = nil
+        encoder.stop()
+    }
+
+    func close() {
+        stopCamera()
+        link.close()
+    }
+
+    /// A calm drawn stand-in for a face: a figure in front of a soft background that slowly breathes.
+    private func picture() -> CVPixelBuffer? {
+        var out: CVPixelBuffer?
+        guard let pool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &out) == kCVReturnSuccess, let b = out else { return nil }
+        CVPixelBufferLockBaseAddress(b, [])
+        defer { CVPixelBufferUnlockBaseAddress(b, []) }
+        guard let c = CGContext(data: CVPixelBufferGetBaseAddress(b), width: 480, height: 640, bitsPerComponent: 8,
+                                bytesPerRow: CVPixelBufferGetBytesPerRow(b), space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        n += 1
+        let space = CGColorSpaceCreateDeviceRGB()
+        let colors = [UIColor(red: 0.38, green: 0.52, blue: 0.72, alpha: 1).cgColor, UIColor(red: 0.85, green: 0.72, blue: 0.6, alpha: 1).cgColor] as CFArray
+        if let g = CGGradient(colorsSpace: space, colors: colors, locations: [0, 1]) {
+            c.drawLinearGradient(g, start: CGPoint(x: 0, y: 640), end: CGPoint(x: 480, y: 0), options: [])
+        }
+        let breath = CGFloat(sin(Double(n) / 10)) * 4
+        c.setFillColor(UIColor(white: 0.18, alpha: 0.85).cgColor)
+        c.fillEllipse(in: CGRect(x: 80, y: -120 + breath, width: 320, height: 330))         // shoulders
+        c.setFillColor(UIColor(red: 0.93, green: 0.8, blue: 0.7, alpha: 1).cgColor)
+        c.fillEllipse(in: CGRect(x: 160, y: 220 + breath, width: 160, height: 190))         // head
+        c.setFillColor(UIColor(white: 0.15, alpha: 1).cgColor)
+        c.fillEllipse(in: CGRect(x: 150, y: 330 + breath, width: 180, height: 100))         // hair
+        return b
     }
 }
