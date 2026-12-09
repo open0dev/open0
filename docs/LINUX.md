@@ -12,7 +12,8 @@ adds the service `open0d`, the `open0` CLI over a control socket, systemd units,
 terminal switch, the audit log and the policy file. Tailscale mode (milestone 3) is next.
 Dec 9: screen sharing plan agreed ("Screen and input"), and the first part is in: **X11 screen
 sharing** inside `open0d` (MIT-SHM capture, XFixes pointer, XTest input and typing, Cisco's OpenH264),
-tested under Xvfb in CI. Wayland (GNOME, KDE) is next. A test tarball (`open0-linux-…-test`) is built
+tested under Xvfb in CI, and a first **Wayland** helper (`open0-wayland`: portal + PipeWire), not yet
+run on a real desktop. A test tarball (`open0-linux-…-test`) is built
 by the Linux workflow.
 
 ## What works today (milestones 0 to 2)
@@ -257,16 +258,23 @@ or client change. About 9.5 weeks to GNOME, KDE, wlroots and X11 with hardware e
 
 ### What is built (Dec 9, test build)
 
-- `open0d` shares an **X11** desktop itself, for now (the separate agent comes with Wayland): it finds
+- `open0d` shares an **X11** desktop itself: it finds
   the signed-in session from its own environment or the systemd user manager's
   (`systemctl --user show-environment`), and `open0 install-service` adds an autostart entry that
-  passes `DISPLAY`/`XAUTHORITY` there at sign-in. No desktop (or a Wayland one): Screen is refused
+  passes `DISPLAY`/`XAUTHORITY` there at sign-in. No desktop: Screen is refused
   with a reason and `hostsScreen: false` is advertised. `--no-screen` turns it off.
 - Capture: MIT-SHM into a memfd (GetImage when refused), the pointer from XFixes drawn in, NV12 by
   `pixels.rs`. Encoding: OpenH264 (Constrained Baseline, BT.709, screen content), loaded from the
   distribution's `libopenh264.so.8` or from `open0 get-openh264`, which downloads Cisco's 2.6.0 build
   and checks Cisco's SHA-256. Input: XTest with the HID → evdev table; text typed with the keyboard
   map, remapping a spare key code for characters it lacks.
+- **Wayland (GNOME, KDE, others with xdg-desktop-portal):** `open0d` starts `open0-wayland` (a
+  separate program, since it links PipeWire) for each screen session. It opens one RemoteDesktop
+  portal session with a monitor ScreenCast source (pointer embedded), asks to keep the choice
+  (`persist_mode = 2`; the restore token is kept in `~/.config/open0/portal-token`, 0600), reads the
+  PipeWire stream in shared memory (BGRx/BGRA/RGBx/RGBA), encodes with the same OpenH264 path, and
+  sends input with the portal's `Notify*` calls (text as keysyms). `open0 allow-screen` asks once at
+  the computer so later sessions need nobody there. Not yet run on a real GNOME or KDE session.
 - Tests: `desktop` unit tests and `tests/screen_tailcat.rs` under Xvfb in CI (OpenH264 built from
   source for tests only, feature `openh264-source`).
 

@@ -9,7 +9,7 @@ bin=${2:-target/release}
 pkg=$(cd "$(dirname "$0")" && pwd)
 dir=$(mktemp -d)
 mkdir "$dir/$name"
-cp "$bin/open0" "$bin/open0d" "$bin/libtailcat.so" "$dir/$name/"
+cp "$bin/open0" "$bin/open0d" "$bin/open0-wayland" "$bin/libtailcat.so" "$dir/$name/"
 cp "$pkg/install-test.sh" "$dir/$name/install.sh"
 cp "$pkg/../../../LICENSE" "$dir/$name/LICENSE" 2>/dev/null || true
 tar -C "$dir" -czf "$name.tar.gz" --owner=0 --group=0 "$name"

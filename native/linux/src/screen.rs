@@ -51,6 +51,68 @@ pub fn remove_autostart() {
     }
 }
 
+/// `open0 allow-screen`: on a Wayland desktop, asks now (while you're at the computer) to allow
+/// screen sharing, so devices can open the screen later without anyone there. The answer is kept
+/// as the portal's restore token.
+pub fn allow_screen(args: &[String]) -> i32 {
+    if !args.is_empty() {
+        eprintln!("Usage: open0 allow-screen");
+        return 2;
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use crate::desktop::{helper, wayland, SessionEnv};
+        let env = SessionEnv::find();
+        if !env.wayland {
+            println!("{}: nothing to allow, the screen is shared as it is.", crate::desktop::describe(&env));
+            return 0;
+        }
+        let Some(path) = wayland::helper_path() else {
+            eprintln!("open0-wayland isn't installed next to open0.");
+            return 1;
+        };
+        println!("Your desktop will ask to share the screen and allow remote control. Choose your screen,");
+        println!("turn on \"Remember this selection\" (or similar) if it's offered, and click Share.");
+        let mut cmd = Command::new(path);
+        cmd.stdin(Stdio::piped()).stdout(Stdio::piped());
+        for (k, v) in &env.vars {
+            cmd.env(k, v);
+        }
+        let mut child = match cmd.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("Couldn't start open0-wayland: {e}");
+                return 1;
+            }
+        };
+        let mut out = child.stdout.take().expect("piped");
+        let mut code = 1;
+        while let Ok(Some((kind, payload))) = helper::read_frame(&mut out) {
+            match kind {
+                helper::HELPER_READY => {
+                    println!("Allowed. Your devices can open this screen now, also when nobody is at the computer.");
+                    code = 0;
+                    break;
+                }
+                helper::HELPER_FAILED => {
+                    eprintln!("Not allowed: {}", String::from_utf8_lossy(&payload));
+                    break;
+                }
+                helper::HELPER_LOG => println!("{}", String::from_utf8_lossy(&payload)),
+                _ => {}
+            }
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        code
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        eprintln!("Screen sharing is only on Linux.");
+        1
+    }
+}
+
 fn sha256_hex(data: &[u8]) -> String {
     use sha2::Digest;
     sha2::Sha256::digest(data).iter().map(|b| format!("{b:02x}")).collect()

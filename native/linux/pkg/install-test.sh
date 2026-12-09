@@ -13,9 +13,9 @@ if [ "$(id -u)" = 0 ]; then
   exit 1
 fi
 mkdir -p "$bin"
-install -m 0755 "$here/open0" "$here/open0d" "$bin/"
+install -m 0755 "$here/open0" "$here/open0d" "$here/open0-wayland" "$bin/"
 install -m 0644 "$here/libtailcat.so" "$bin/"
-echo "Installed open0, open0d and libtailcat.so in $bin."
+echo "Installed open0, open0d, open0-wayland and libtailcat.so in $bin."
 
 "$bin/open0" install-service
 systemctl --user restart open0.service
@@ -34,5 +34,7 @@ Next:
   $bin/open0 status      what's running
   journalctl --user -u open0 -f      the log
 
-Screen sharing works on X11 desktops in this build (Wayland is coming). Terminal works everywhere.
+Screen sharing: X11 desktops share right away. On a Wayland desktop (GNOME, KDE), run
+  $bin/open0 allow-screen
+once while you're at the computer: the desktop asks to share the screen, and Open0 remembers it.
 MSG

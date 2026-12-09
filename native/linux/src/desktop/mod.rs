@@ -9,11 +9,13 @@
 //! --systemd`; `open0 install-service` adds an autostart entry that does it on desktops that
 //! don't). While nobody is signed in, the screen isn't offered.
 //!
-//! Backends: X11 (XGetImage, XFixes, XTest) today. Wayland (the RemoteDesktop portal and
-//! PipeWire) is next; until then a Wayland session isn't offered.
+//! Backends: X11 (MIT-SHM, XFixes, XTest) in this process, and Wayland (the RemoteDesktop
+//! portal and PipeWire) in the `open0-wayland` helper, started per session (`wayland.rs`).
 
 pub mod encoder;
+pub mod helper;
 mod video;
+pub mod wayland;
 pub mod x11;
 
 use open0_host::{Desktop, Video, VideoOut};
@@ -33,7 +35,19 @@ pub struct SessionEnv {
     /// A Wayland session (`WAYLAND_DISPLAY`, or `XDG_SESSION_TYPE=wayland`). Its `DISPLAY`, if any,
     /// is Xwayland, which shows only X11 apps, so it isn't captured.
     pub wayland: bool,
+    /// The session's variables the Wayland helper needs (the portal is on its session bus).
+    pub vars: Vec<(String, String)>,
 }
+
+/// Passed on to `open0-wayland`.
+const HELPER_VARS: [&str; 6] = [
+    "WAYLAND_DISPLAY",
+    "XDG_RUNTIME_DIR",
+    "DBUS_SESSION_BUS_ADDRESS",
+    "XDG_CURRENT_DESKTOP",
+    "XDG_SESSION_TYPE",
+    "DISPLAY",
+];
 
 impl SessionEnv {
     fn from_vars(get: impl Fn(&str) -> Option<String>) -> SessionEnv {
@@ -42,6 +56,7 @@ impl SessionEnv {
             display: set("DISPLAY"),
             xauthority: set("XAUTHORITY").map(PathBuf::from),
             wayland: set("WAYLAND_DISPLAY").is_some() || set("XDG_SESSION_TYPE").as_deref() == Some("wayland"),
+            vars: HELPER_VARS.iter().filter_map(|k| set(k).map(|v| (k.to_string(), v))).collect(),
         }
     }
 
@@ -75,8 +90,11 @@ fn parse_environment(text: &str) -> HashMap<String, String> {
 /// What to say when the screen can't be shared, for the log.
 pub fn describe(env: &SessionEnv) -> String {
     match env {
+        SessionEnv { wayland: true, .. } if wayland::helper_path().is_some() => {
+            "a Wayland desktop, through the screen sharing portal (it asks once at the computer)".into()
+        }
         SessionEnv { wayland: true, .. } => {
-            "the desktop is a Wayland session; Open0 shares X11 desktops for now (Wayland is next)".into()
+            "a Wayland desktop, but open0-wayland isn't installed next to open0d".into()
         }
         SessionEnv { display: Some(d), .. } => format!("X11 display {d}"),
         _ => "nobody is signed in to a desktop".into(),
@@ -86,6 +104,7 @@ pub fn describe(env: &SessionEnv) -> String {
 /// The desktop, found again when it goes away (sign out, sign in).
 pub struct LinuxDesktop {
     input: Mutex<Option<x11::Input>>,
+    helpers: Arc<wayland::Helpers>,
     /// The last time `available` looked, and what it found; looking runs `systemctl`.
     checked: Mutex<Option<(Instant, Option<SessionEnv>)>>,
     log: Arc<dyn Fn(&str) + Send + Sync>,
@@ -93,11 +112,12 @@ pub struct LinuxDesktop {
 
 impl LinuxDesktop {
     pub fn new(log: Arc<dyn Fn(&str) + Send + Sync>) -> LinuxDesktop {
-        LinuxDesktop { input: Mutex::new(None), checked: Mutex::new(None), log }
+        LinuxDesktop { input: Mutex::new(None), helpers: Arc::default(), checked: Mutex::new(None), log }
     }
 
-    /// The X11 session, if there is one that can be shared now.
-    fn x11_env(&self) -> Option<SessionEnv> {
+    /// The session, if there is one that can be shared now: X11 that answers, or Wayland with
+    /// the helper installed.
+    fn env(&self) -> Option<SessionEnv> {
         let mut checked = self.checked.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((at, env)) = &*checked {
             if at.elapsed() < Duration::from_secs(2) {
@@ -105,7 +125,11 @@ impl LinuxDesktop {
             }
         }
         let env = SessionEnv::find();
-        let usable = (!env.wayland && env.display.is_some() && x11::Screen::connect(&env).is_ok()).then_some(env);
+        let usable = if env.wayland {
+            wayland::helper_path().is_some().then_some(env)
+        } else {
+            (env.display.is_some() && x11::Screen::connect(&env).is_ok()).then_some(env)
+        };
         *checked = Some((Instant::now(), usable.clone()));
         usable
     }
@@ -113,7 +137,7 @@ impl LinuxDesktop {
     fn with_input(&self, f: impl FnOnce(&mut x11::Input)) {
         let mut input = self.input.lock().unwrap_or_else(|e| e.into_inner());
         if input.as_ref().is_none_or(|i| !i.alive()) {
-            *input = self.x11_env().and_then(|env| match x11::Input::connect(&env) {
+            *input = self.env().filter(|e| !e.wayland).and_then(|env| match x11::Input::connect(&env) {
                 Ok(i) => Some(i),
                 Err(e) => {
                     (self.log)(&format!("Can't send input to the desktop: {e}"));
@@ -129,21 +153,32 @@ impl LinuxDesktop {
 
 impl Desktop for LinuxDesktop {
     fn available(&self) -> bool {
-        self.x11_env().is_some()
+        self.env().is_some()
     }
 
     fn displays(&self) -> Vec<DisplayInfo> {
-        let size = self.x11_env().and_then(|env| x11::Screen::connect(&env).ok()).map(|s| (s.width, s.height));
-        let (w, h) = size.unwrap_or((0, 0));
+        let size = match self.env() {
+            Some(env) if env.wayland => {
+                self.helpers.last_size.lock().unwrap_or_else(|e| e.into_inner()).map(|r| (r.width, r.height))
+            }
+            Some(env) => x11::Screen::connect(&env).ok().map(|s| (s.width, s.height)),
+            None => None,
+        };
+        let (w, h) = size.unwrap_or((1920, 1080));
         vec![DisplayInfo { id: 1, name: "Display".into(), pixel_width: w as i64, pixel_height: h as i64 }]
     }
 
     fn input(&self, event: &InputEvent, command_as_control: bool) {
-        self.with_input(|i| i.send(event, command_as_control));
+        if self.env().is_some_and(|e| e.wayland) {
+            self.helpers.input(event, command_as_control);
+        } else {
+            self.with_input(|i| i.send(event, command_as_control));
+        }
     }
 
     fn start_video(&self, out: VideoOut) -> Box<dyn Video> {
-        match self.x11_env() {
+        match self.env() {
+            Some(env) if env.wayland => self.helpers.start(&env, out, self.log.clone()),
             Some(env) => Box::new(video::ScreenVideo::start(env, out, self.log.clone())),
             None => Box::new(open0_host::NoVideo),
         }
@@ -160,6 +195,7 @@ mod tests {
             parse_environment("HOME=/home/u\nDISPLAY=:0\nXAUTHORITY=/run/user/1000/gdm/Xauthority\nLANG=C.UTF-8\n");
         let env = SessionEnv::from_vars(|k| vars.get(k).cloned());
         assert_eq!(env.display.as_deref(), Some(":0"));
+        assert_eq!(env.vars, vec![("DISPLAY".to_string(), ":0".to_string())]);
         assert_eq!(env.xauthority.as_deref(), Some(std::path::Path::new("/run/user/1000/gdm/Xauthority")));
         assert!(!env.wayland);
 

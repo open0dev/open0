@@ -25,13 +25,14 @@ open0 VERSION: Open0 for Linux. A terminal and this computer's screen for the Op
   open0 uninstall-service
   open0 serve [--pair]            run the service in the foreground (pairs a device the first time)
   open0 get-openh264              download Cisco's H.264 encoder, which screen sharing needs
+  open0 allow-screen              Wayland: allow screen sharing now, so it works when you're away
   open0 info                      what this computer tells a device
   open0 version
 
 The service: open0d [--config DIR] [--tailcat-lib PATH] [--allow-root] [--no-screen]. Its log (one line per
 device added or removed, session, help and policy change) is the systemd journal:
 journalctl --user -u open0. An administrator can limit it in /etc/open0/policy.json.
-Screen sharing works on X11 desktops for now; Wayland (GNOME, KDE) is coming.
+Screen sharing: X11 desktops as they are; Wayland desktops (GNOME, KDE) once allowed at the computer.
 ";
 
 #[cfg(unix)]
@@ -60,6 +61,7 @@ fn main() {
             0
         }
         Some("get-openh264") => open0_linux::screen::get_openh264(rest),
+        Some("allow-screen") => open0_linux::screen::allow_screen(rest),
         Some("info") => {
             let d = system::this_device();
             println!("name: {}", system::host_name());

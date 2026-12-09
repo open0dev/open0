@@ -132,9 +132,10 @@ impl Encoder {
         self.i420.resize(y_len + 2 * c_len, 0);
         self.i420[..y_len].copy_from_slice(&nv12[..y_len]);
         let (u, v) = self.i420[y_len..].split_at_mut(c_len);
-        for (i, uv) in nv12[y_len..y_len + 2 * c_len].chunks_exact(2).enumerate() {
-            u[i] = uv[0];
-            v[i] = uv[1];
+        let (pairs, _) = nv12[y_len..y_len + 2 * c_len].as_chunks::<2>();
+        for (i, [cu, cv]) in pairs.iter().enumerate() {
+            u[i] = *cu;
+            v[i] = *cv;
         }
         let (y, rest) = self.i420.split_at(y_len);
         let (u, v) = rest.split_at(c_len);
