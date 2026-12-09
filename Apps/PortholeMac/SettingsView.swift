@@ -436,6 +436,8 @@ private struct TailnetDeviceRow: View {
             }
             if device.canAutoAnswer {
                 AutoAnswerMenu(name: device.name, on: device.autoAnswer == true, camera: device.autoAnswerCamera == true, set: setAutoAnswer)
+            } else {
+                AutoAnswerUnavailable(name: device.name, unidentified: !InstallID.isValid(device.id))
             }
             Button(role: .destructive) { confirming = true } label: { Image(systemName: "trash") }
                 .buttonStyle(.borderless)

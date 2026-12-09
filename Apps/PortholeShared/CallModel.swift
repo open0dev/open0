@@ -152,6 +152,11 @@ final class CallModel: ObservableObject {
             if answeredAutomatically { notice = String(localized: "Answered automatically. Your camera is off.") }
             answeredAutomatically = false
             media.start(sendVideo: send)
+            if !CallMedia.hasMicrophone {
+                // Shown as "muted" on the other side, so nobody waits for a voice that can't come.
+                micOn = false
+                notice = String(localized: "This Mac has no microphone, so \(peerName) can't hear you. Connect one to talk.")
+            }
             Task { try? await Task.sleep(for: .milliseconds(600)); preview = media.previewLayer }
             sendState()
         case .declined(let reason):
