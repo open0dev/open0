@@ -80,57 +80,51 @@ jobs:
           grep -q 'Stopping: ending shells and sessions.' "$RUNNER_TEMP/open0d.log"
           stat -c '%a' "$XDG_CONFIG_HOME/open0/host.key" | grep -qx 600
 
-  # A test build anyone can unpack and install as their user: built on Ubuntu 22.04 (glibc 2.35,
-  # PipeWire 0.3.48), so it runs on Ubuntu 22.04+, Debian 12+, Fedora 36+ and the like. Uploaded as
-  # an artifact.
+  # A test build anyone can unpack and install as their user. open0, open0d and libtailcat.so are
+  # built in an Ubuntu 22.04 container (glibc 2.35), so the terminal and X11 screen run on Ubuntu
+  # 22.04+, Debian 12+, Fedora 36+ and the like. open0-wayland needs PipeWire 1.0's headers, so it is
+  # built on the 24.04 runner (glibc 2.39: Ubuntu 24.04+, Debian 13, Fedora 40+). Uploaded as an artifact.
   package:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    container: ubuntu:22.04
-    defaults:
-      run:
-        working-directory: native
+    timeout-minutes: 45
     steps:
-      - name: Packages
-        working-directory: /
-        run: |
-          apt-get update -q
-          DEBIAN_FRONTEND=noninteractive apt-get install -y -q curl ca-certificates git build-essential \
-            pkg-config libpipewire-0.3-dev libclang-dev clang python3 > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Go and Rust
+      - name: open0, open0d and libtailcat.so on Ubuntu 22.04
         run: |
-          # Go's own release, checked against the SHA-256 go.dev publishes for it.
-          curl -fsSL 'https://go.dev/dl/?mode=json' -o /tmp/go.json
-          python3 - <<'PY' > /tmp/go.txt
-          import json
-          r = json.load(open('/tmp/go.json'))[0]
-          f = next(f for f in r['files'] if f['os'] == 'linux' and f['arch'] == 'amd64' and f['kind'] == 'archive')
-          print(f['filename'], f['sha256'])
-          PY
-          read -r file sha < /tmp/go.txt
-          curl -fsSL "https://go.dev/dl/$file" -o /tmp/go.tgz
-          echo "$sha  /tmp/go.tgz" | sha256sum -c -
-          tar -C /usr/local -xzf /tmp/go.tgz
-          echo /usr/local/go/bin >> "$GITHUB_PATH"
-          export HOME=/root
-          curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
-          echo /root/.cargo/bin >> "$GITHUB_PATH"
-      - name: Build
-        env:
-          HOME: /root
+          docker run --rm -v "$PWD:/src" -w /src/native ubuntu:22.04 bash -euc '
+            apt-get update -q
+            DEBIAN_FRONTEND=noninteractive apt-get install -y -q curl ca-certificates git build-essential python3 > /dev/null
+            # Go from go.dev, checked against the SHA-256 it publishes.
+            curl -fsSL "https://go.dev/dl/?mode=json" -o /tmp/go.json
+            read -r file sha < <(python3 -c "import json; r = json.load(open(\"/tmp/go.json\"))[0]; f = next(f for f in r[\"files\"] if f[\"os\"] == \"linux\" and f[\"arch\"] == \"amd64\" and f[\"kind\"] == \"archive\"); print(f[\"filename\"], f[\"sha256\"])")
+            curl -fsSL "https://go.dev/dl/$file" -o /tmp/go.tgz
+            echo "$sha  /tmp/go.tgz" | sha256sum -c -
+            tar -C /usr/local -xzf /tmp/go.tgz
+            export PATH=/usr/local/go/bin:$PATH
+            curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal -q
+            . "$HOME/.cargo/env"
+            git config --global --add safe.directory /src
+            git config --global --add safe.directory /src/vendor/tailcat
+            ./scripts/build-lib.sh /src/native/target-2204/release
+            cargo build --release -p open0-linux --target-dir target-2204
+            chmod -R a+rwX target-2204 /src/vendor || true
+          '
+      - name: open0-wayland on Ubuntu 24.04
+        working-directory: native
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          ./scripts/build-lib.sh
-          cargo build --release -p open0-linux -p open0-wayland
-          ./target/release/open0 version
+          sudo apt-get update -q
+          sudo apt-get install -y -q libpipewire-0.3-dev libclang-dev > /dev/null
+          cargo build --release -p open0-wayland
+          cp target/release/open0-wayland target-2204/release/
       - name: Tarball
+        working-directory: native
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
           name="open0-linux-$version-test-$(uname -m)"
-          linux/pkg/make-tarball.sh "$name"
+          ./target-2204/release/open0 version
+          linux/pkg/make-tarball.sh "$name" target-2204/release
           echo "NAME=$name" >> "$GITHUB_ENV"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
