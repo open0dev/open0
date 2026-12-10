@@ -156,6 +156,9 @@ pub struct AuthOk {
     pub host_key: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "b64::opt_data")]
     pub host_proof: Option<Vec<u8>>,
+    /// The host sends `lockState` and takes `unlockKey` and `unlock` (screen sessions only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepts_unlock: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

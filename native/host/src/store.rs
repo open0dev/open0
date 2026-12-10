@@ -98,6 +98,53 @@ pub struct State {
     pub region_id: Option<i64>,
     pub devices: Vec<TrustedDevice>,
     pub settings: Settings,
+    /// Keys from devices that saved this computer's password, to unlock it (never the password).
+    #[serde(default)]
+    pub unlock_keys: Vec<StoredUnlockKey>,
+}
+
+/// A key shared with a device that saved this computer's password.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StoredUnlockKey {
+    pub id: String,
+    #[serde(with = "b64::data")]
+    pub key: Vec<u8>,
+    pub name: String,
+    /// Removed with its device.
+    pub device_id: String,
+    pub added_at: u64,
+}
+
+impl StoredUnlockKey {
+    const LIMIT: usize = 50;
+
+    /// The list with `k` added, or None if not accepted: a known id never gets another key.
+    pub fn adding(
+        k: &open0_proto::unlock::UnlockKey,
+        name: &str,
+        device_id: &str,
+        list: &[StoredUnlockKey],
+        now: u64,
+    ) -> Option<Vec<StoredUnlockKey>> {
+        if !k.is_valid() {
+            return None;
+        }
+        if let Some(old) = list.iter().find(|o| o.id == k.id) {
+            let same = open0_proto::crypto::constant_time_eq(&old.key, &k.key) && old.device_id == device_id;
+            return same.then(|| list.to_vec());
+        }
+        let mut out = list.to_vec();
+        out.push(StoredUnlockKey {
+            id: k.id.clone(),
+            key: k.key.clone(),
+            name: name.chars().take(80).collect(),
+            device_id: device_id.into(),
+            added_at: now,
+        });
+        let extra = out.len().saturating_sub(Self::LIMIT);
+        out.drain(..extra);
+        Some(out)
+    }
 }
 
 impl State {
@@ -109,6 +156,7 @@ impl State {
             region_id: None,
             devices: Vec::new(),
             settings: Settings::default(),
+            unlock_keys: Vec::new(),
         }
     }
 

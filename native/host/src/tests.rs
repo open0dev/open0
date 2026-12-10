@@ -20,6 +20,9 @@ struct FakeDesktop {
     away: std::sync::atomic::AtomicBool,
     /// Why, when it says.
     why: Mutex<Option<String>>,
+    /// The lock screen, on a fake that has one; its password is "pw".
+    lock: Mutex<Option<bool>>,
+    starts: std::sync::atomic::AtomicUsize,
 }
 
 impl Desktop for FakeDesktop {
@@ -29,6 +32,22 @@ impl Desktop for FakeDesktop {
     fn unavailable_reason(&self) -> Option<String> {
         self.why.lock().unwrap().clone()
     }
+    fn locked(&self) -> Option<bool> {
+        *self.lock.lock().unwrap()
+    }
+    fn unlock(&self, password: &str) -> open0_proto::unlock::UnlockOutcome {
+        use open0_proto::unlock::UnlockOutcome::*;
+        let mut lock = self.lock.lock().unwrap();
+        match (*lock, password) {
+            (Some(true), "pw") => {
+                *lock = Some(false);
+                Unlocked
+            }
+            (Some(true), _) => WrongPassword,
+            (Some(false), _) => NotLocked,
+            (None, _) => Refused,
+        }
+    }
     fn displays(&self) -> Vec<DisplayInfo> {
         vec![DisplayInfo { id: 1, name: "Display".into(), pixel_width: 1920, pixel_height: 1080 }]
     }
@@ -36,6 +55,7 @@ impl Desktop for FakeDesktop {
         self.inputs.lock().unwrap().push(event.clone());
     }
     fn start_video(&self, out: VideoOut) -> Box<dyn Video> {
+        self.starts.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let format = video::VideoFormat {
             codec: video::VideoCodec::H264,
             width: 1920,
@@ -685,4 +705,66 @@ fn an_approve_session_is_refused_with_its_code() {
     let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
     let refused = connect_as(&r, &p, None, Some(SessionKind::Approve), false).err().expect("refused");
     assert_eq!(refused.code.as_deref(), Some("notAsked"));
+}
+
+/// The next frame of one of these kinds, skipping video and the rest.
+fn next_of(c: &mut Client, kinds: &[MessageType]) -> Frame {
+    loop {
+        let f = c.next().expect("a frame");
+        if kinds.contains(&f.kind) {
+            return f;
+        }
+    }
+}
+
+#[test]
+fn a_saved_password_unlocks_once_per_session() {
+    use open0_proto::unlock::*;
+    let r = rig();
+    let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    let (_, ok) = connect(&r, &p, None).unwrap();
+    assert_eq!(ok.accepts_unlock, None, "no lock screen, no unlock");
+
+    *r.desktop.lock.lock().unwrap() = Some(true);
+    let (mut c, ok) = connect(&r, &p, None).unwrap();
+    assert_eq!(ok.accepts_unlock, Some(true));
+    let state: LockState = next_of(&mut c, &[MessageType::LockState]).json().unwrap();
+    assert!(state.locked && state.nonce.len() == 32);
+
+    let key = UnlockKey { id: "6F9619FF-8B86-D011-B42D-00C04FC964FF".into(), key: vec![9; 32] };
+    c.tx.send_json(MessageType::UnlockKey, &key).unwrap();
+    let ready: UnlockReady = next_of(&mut c, &[MessageType::UnlockReady]).json().unwrap();
+    assert_eq!(ready.id, key.id);
+    let other = UnlockKey { key: vec![1; 32], ..key.clone() };
+    c.tx.send_json(MessageType::UnlockKey, &other).unwrap();
+
+    let starts = r.desktop.starts.load(std::sync::atomic::Ordering::SeqCst);
+    let sealed = seal("pw", &key, &state.nonce, &ok.host_id).unwrap();
+    c.tx.send_json(MessageType::Unlock, &UnlockRequest { id: key.id.clone(), sealed: sealed.clone() }).unwrap();
+    let result: UnlockResult = next_of(&mut c, &[MessageType::UnlockResult, MessageType::UnlockReady]).json().unwrap();
+    assert_eq!(result.outcome, UnlockOutcome::Unlocked, "the second key for the same id wasn't taken");
+    let state: LockState = next_of(&mut c, &[MessageType::LockState]).json().unwrap();
+    assert!(!state.locked);
+
+    c.tx.send_json(MessageType::Unlock, &UnlockRequest { id: key.id.clone(), sealed }).unwrap();
+    let again: UnlockResult = next_of(&mut c, &[MessageType::UnlockResult]).json().unwrap();
+    assert_eq!(again.outcome, UnlockOutcome::Refused, "once per session");
+    c.tx.send_json(MessageType::Ping, &serde_json::json!({"t": 1})).unwrap();
+    next_of(&mut c, &[MessageType::Pong]);
+    assert!(
+        r.desktop.starts.load(std::sync::atomic::Ordering::SeqCst) > starts,
+        "the picture restarts after unlocking"
+    );
+
+    // A key is the device's own, and goes with it.
+    *r.desktop.lock.lock().unwrap() = Some(true);
+    let (mut c, ok) = connect(&r, &p, None).unwrap();
+    let state: LockState = next_of(&mut c, &[MessageType::LockState]).json().unwrap();
+    let wrong = seal("nope", &key, &state.nonce, &ok.host_id).unwrap();
+    c.tx.send_json(MessageType::Unlock, &UnlockRequest { id: key.id.clone(), sealed: wrong }).unwrap();
+    let result: UnlockResult = next_of(&mut c, &[MessageType::UnlockResult]).json().unwrap();
+    assert_eq!(result.outcome, UnlockOutcome::WrongPassword);
+    drop(c);
+    r.host.remove_device(&p.response.device_id);
+    assert_eq!(r.host.unlock_key_count(), 0, "removed with its device");
 }
