@@ -14,7 +14,7 @@
 <meta property="og:url" content="https://open0.dev/">
 <link rel="canonical" href="https://open0.dev/">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -85,6 +85,51 @@ Build complete
 
 <section class="deep" id="private"><div class="wrap">
   <h2>Nobody else at the window</h2>
+  <p class="sub">Follow one connection from your iPhone to your Mac. Pick a way in to see what guards each step.</p>
+  <div class="flow" data-mode="tailscale">
+    <div class="modes" role="group" aria-label="Way in"><button type="button" data-mode="tailscale" aria-pressed="true">Tailscale</button><button type="button" data-mode="tailcat" aria-pressed="false">Built-in Tailcat</button></div>
+    <div class="board">
+      <svg class="map" viewBox="0 0 720 400" role="img" aria-labelledby="maptitle">
+        <title id="maptitle">Diagram: your iPhone and your Mac joined by an encrypted WireGuard tunnel. A relay, used only when needed, passes sealed data along. Attempts from the internet bounce off the Mac, and no Open0 server is in the path.</title>
+        <defs>
+          <linearGradient id="pipe" x1="0" x2="1"><stop offset="0" stop-color="#0FA36B"/><stop offset=".5" stop-color="#7CF0B8"/><stop offset="1" stop-color="#0FA36B"/></linearGradient>
+          <path id="lane1" d="M150 232 H570"/><path id="lane2" d="M570 248 H150"/>
+          <path id="probe1" d="M300 70 C420 70 520 110 560 168"/><path id="probe2" d="M420 50 C520 60 590 110 606 164"/>
+        </defs>
+        <g class="hl fence"><rect x="22" y="128" width="676" height="214" rx="26"/><text x="44" y="156" class="tag" data-ts="Your tailnet" data-tc="Your paired devices only">Your tailnet</text></g>
+        <g class="net"><path d="M270 92c-26 0-38-30-14-40 0-26 34-34 48-16 14-22 56-16 60 10 26-2 34 34 10 46z" class="cloud"/><text x="318" y="74" text-anchor="middle" class="lab">The internet</text></g>
+        <g class="hl wall"><circle class="pr" r="5"><animateMotion dur="2.6s" repeatCount="indefinite" keyPoints="0;1;0.86" keyTimes="0;0.8;1" calcMode="linear"><mpath href="#probe1"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.8;1" dur="2.6s" repeatCount="indefinite"/></circle><circle class="pr" r="5"><animateMotion dur="3.1s" begin="1.2s" repeatCount="indefinite" keyPoints="0;1;0.86" keyTimes="0;0.8;1" calcMode="linear"><mpath href="#probe2"/></animateMotion><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.1;.8;1" dur="3.1s" begin="1.2s" repeatCount="indefinite"/></circle><path class="shield" d="M590 164l24 9v15c0 14-10 24-24 29-14-5-24-15-24-29v-15z"/><path class="x" d="M582 182l16 16M598 182l-16 16"/><text x="590" y="120" text-anchor="middle" class="lab small" dy="-6">No open ports</text></g>
+        <g class="hl pipe"><rect x="150" y="220" width="420" height="40" rx="20" class="tube"/><text x="360" y="290" text-anchor="middle" class="lab">WireGuard tunnel</text></g>
+        <g class="pk"><g><rect x="-11" y="-8" width="22" height="16" rx="5"/><path d="M-4 -8v-4a4 4 0 0 1 8 0v4"/><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#lane1"/></animateMotion></g><g><rect x="-11" y="-8" width="22" height="16" rx="5"/><path d="M-4 -8v-4a4 4 0 0 1 8 0v4"/><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite"><mpath href="#lane1"/></animateMotion></g><g class="back"><rect x="-11" y="-8" width="22" height="16" rx="5"/><path d="M-4 -8v-4a4 4 0 0 1 8 0v4"/><animateMotion dur="2.4s" begin=".6s" repeatCount="indefinite"><mpath href="#lane2"/></animateMotion></g><g class="back"><rect x="-11" y="-8" width="22" height="16" rx="5"/><path d="M-4 -8v-4a4 4 0 0 1 8 0v4"/><animateMotion dur="2.4s" begin="1.8s" repeatCount="indefinite"><mpath href="#lane2"/></animateMotion></g></g>
+        <g class="hl relay"><rect x="330" y="212" width="60" height="56" rx="14" class="node"/><path d="M350 240h20M360 232v16" class="glyph"/><text x="360" y="200" text-anchor="middle" class="lab small">Relay, if needed</text></g>
+        <g class="hl phone"><rect x="70" y="180" width="72" height="124" rx="16" class="dev"/><rect x="77" y="190" width="58" height="104" rx="10" class="scr"/><path d="M96 232l8 8 14-16" class="ok"/><text x="106" y="328" text-anchor="middle" class="lab">Your iPhone</text></g>
+        <g class="hl mac"><rect x="580" y="196" width="104" height="72" rx="8" class="dev"/><rect x="587" y="203" width="90" height="58" rx="4" class="scr"/><path d="M612 276h40l6 10h-52z" class="dev"/><circle cx="632" cy="232" r="9" class="key"/><path d="M640 232h14v6M650 232v5" class="key2"/><text x="632" y="314" text-anchor="middle" class="lab">Your Mac</text></g>
+        <g class="srv"><rect x="250" y="350" width="220" height="34" rx="10"/><text x="360" y="372" text-anchor="middle" class="lab small">No Open0 server in the path</text></g>
+      </svg>
+      <dl class="info" aria-label="Connection info">
+        <div><dt>Who gets in</dt><dd data-ts="Your tailnet's rules" data-tc="Paired device keys">Your tailnet's rules</dd></div>
+        <div><dt>Encryption</dt><dd data-ts="WireGuard" data-tc="WireGuard + 256-bit PSK">WireGuard</dd></div>
+        <div><dt>Ports open to the internet</dt><dd>0</dd></div>
+        <div><dt>Open0 servers in the path</dt><dd>0</dd></div>
+      </dl>
+    </div>
+    <ol class="steps" data-for="tailscale">
+      <li data-hl="fence"><b>Your tailnet's rules let this device in.</b> Tailscale's access rules are the only gate. Nothing to pair, and no secret on the phone.</li>
+      <li data-hl="pipe relay"><b>Everything travels inside WireGuard.</b> Encrypted from device to device. A relay, when one is needed, passes along bytes it can't read.</li>
+      <li data-hl="wall"><b>The Mac listens only on its tailnet address.</b> No port forwarding and no router settings. Anyone outside your tailnet finds nothing to knock on.</li>
+      <li data-hl="phone"><b>The Mac checks who's calling.</b> The GitHub version asks Tailscale which user and device it is, and shows it in the menu bar and the log.</li>
+      <li data-hl="mac"><b>Your iPhone checks it's really your Mac.</b> The Mac signs a fresh challenge with the key your iPhone saved when you added it, before any typing or password is sent.</li>
+      <li data-hl="pk"><b>Then your screen comes through.</b> One controlling session at a time, with Disconnect one click away on the Mac.</li>
+    </ol>
+    <ol class="steps" data-for="tailcat" hidden>
+      <li data-hl="fence"><b>You pair once, in person.</b> Scan a code that works for 5 minutes and only once, then check that both screens show the same 4 digits.</li>
+      <li data-hl="phone"><b>Only allowed keys can open a tunnel.</b> Your iPhone's own WireGuard key goes on the Mac's list. Any other device can't even start.</li>
+      <li data-hl="pipe relay"><b>WireGuard, plus a 256-bit pre-shared key.</b> The relay passes along sealed bytes. It can't read them or change them.</li>
+      <li data-hl="wall"><b>Nothing is open to the internet.</b> No port forwarding and no router settings, so there's no door for strangers to try.</li>
+      <li data-hl="mac"><b>Both ends prove who they are.</b> Your iPhone signs in with its own secret, and the Mac signs with the key your iPhone saved when you paired.</li>
+      <li data-hl="phone pk"><b>Stop using a device, and its access ends.</b> After 30 days without a session it's removed by itself. Removing it on the Mac cuts it off at once.</li>
+    </ol>
+  </div>
   <dl>
     <div><dt>No Open0 account</dt><dd>Your screen, typing and keys never go to a Open0 server.</dd></div>
     <div><dt>Encrypted on the way</dt><dd>Both connections run over WireGuard encryption between your devices.</dd></div>
@@ -109,5 +154,6 @@ Build complete
 
 <footer class="wrap"><p>Open0 is open source under <a href="https://github.com/open0dev/open0/blob/main/LICENSE">Apache-2.0</a>. It's an independent project, not affiliated with or endorsed by Tailscale, Apple or Anthropic. Product names belong to their owners. Help: <a href="/support">support</a> · <a href="mailto:support@open0.dev">support@open0.dev</a>. It has an <a href="https://www.bestpractices.dev/projects/17476">OpenSSF best practices badge</a>.</p></footer>
 <script src="copy.js" defer></script>
+<script src="flow.js" defer></script>
 </body>
 </html>
