@@ -51,5 +51,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/download/mac",
+      "destination": "/api/mac-dmg"
+    }
   ]
 }
