@@ -10,7 +10,7 @@ use crate::policy::{self, Policy};
 use open0_host::engine::{DeviceRow, SessionView, Snapshot};
 use open0_host::net::Net;
 use open0_host::store::Store;
-use open0_host::{Access, Event, Features, Host, PairingPrompt, Terminals, Timing};
+use open0_host::{Access, Desktop, Event, Features, Host, PairingPrompt, Terminals, Timing};
 use open0_proto::{DeviceInfo, SessionKind};
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
@@ -25,6 +25,8 @@ pub struct Config {
     pub net: Arc<dyn Net>,
     pub store: Store,
     pub terminals: Arc<dyn Terminals>,
+    /// The screen, where there is one (`desktop::LinuxDesktop`).
+    pub desktop: Option<Arc<dyn Desktop>>,
     pub host_name: String,
     pub device: DeviceInfo,
     pub timing: Timing,
@@ -71,10 +73,17 @@ impl Service {
             stopping: AtomicBool::new(false),
             policy: Mutex::new(Policy::default()),
         });
-        let host =
-            Host::new(c.net, Features::terminal(c.terminals), c.store, c.host_name, c.device, c.timing, move |e| {
+        let host = Host::new(
+            c.net,
+            Features { desktop: c.desktop, terminals: Some(c.terminals) },
+            c.store,
+            c.host_name,
+            c.device,
+            c.timing,
+            move |e| {
                 let _ = tx.send(e);
-            });
+            },
+        );
         let _ = shared.host.set(host);
         let service = Service { shared };
 

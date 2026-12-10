@@ -16,9 +16,14 @@ use std::time::{Duration, Instant};
 #[derive(Default)]
 struct FakeDesktop {
     inputs: Mutex<Vec<InputEvent>>,
+    /// Nobody signed in to the desktop.
+    away: std::sync::atomic::AtomicBool,
 }
 
 impl Desktop for FakeDesktop {
+    fn available(&self) -> bool {
+        !self.away.load(std::sync::atomic::Ordering::SeqCst)
+    }
     fn displays(&self) -> Vec<DisplayInfo> {
         vec![DisplayInfo { id: 1, name: "Display".into(), pixel_width: 1920, pixel_height: 1080 }]
     }
@@ -645,4 +650,22 @@ fn the_policy_caps_auto_revoke() {
     r.host.set_policy(p);
     let (_, ok) = terminal(&r, &d).unwrap();
     assert_eq!(ok.auto_revoke_days, Some(7));
+}
+
+#[test]
+fn a_desktop_nobody_is_signed_in_to_is_refused_until_someone_is() {
+    let desktop = Arc::new(FakeDesktop::default());
+    let terminals = Arc::new(FakeTerminals::default());
+    desktop.away.store(true, std::sync::atomic::Ordering::SeqCst);
+    let features = Features { desktop: Some(desktop.clone()), terminals: Some(terminals) };
+    let r = rig_with(Arc::default(), features, "linux");
+    let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    assert_eq!(p.response.hosts_screen, Some(false), "no screen while nobody is signed in");
+    let refused = connect(&r, &p, None).err().expect("refused");
+    assert_eq!(refused.reason, "Nobody is signed in to this computer's desktop. Use Terminal.");
+
+    desktop.away.store(false, std::sync::atomic::Ordering::SeqCst);
+    let (_, ok) = connect(&r, &p, None).unwrap();
+    assert_eq!(ok.hosts_screen, None);
+    assert_eq!(ok.displays.len(), 1);
 }

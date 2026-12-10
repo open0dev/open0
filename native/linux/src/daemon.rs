@@ -38,6 +38,7 @@ struct Options {
     allow_root: bool,
     config: Option<PathBuf>,
     tailcat_lib: Option<PathBuf>,
+    no_screen: bool,
 }
 
 fn parse(args: &[String], serve: bool) -> Result<Options, String> {
@@ -48,12 +49,31 @@ fn parse(args: &[String], serve: bool) -> Result<Options, String> {
             "--pair" if serve => o.pair = true,
             "--yes" if serve => o.yes = true,
             "--allow-root" => o.allow_root = true,
+            "--no-screen" => o.no_screen = true,
             "--config" => o.config = Some(it.next().ok_or("--config needs a directory")?.into()),
             "--tailcat-lib" => o.tailcat_lib = Some(it.next().ok_or("--tailcat-lib needs a path")?.into()),
             other => return Err(format!("unknown option {other:?}")),
         }
     }
     Ok(o)
+}
+
+/// The screen, unless `--no-screen` or the policy turns it off. Found again at each session, so
+/// a service started before anyone signed in shares the desktop once someone does.
+#[cfg(target_os = "linux")]
+fn desktop(o: &Options, log: &crate::service::Log) -> Option<Arc<dyn open0_host::Desktop>> {
+    if o.no_screen {
+        return None;
+    }
+    let log = log.clone();
+    let env = crate::desktop::SessionEnv::find();
+    log(&format!("Screen: {}.", crate::desktop::describe(&env)));
+    Some(Arc::new(crate::desktop::LinuxDesktop::new(Arc::new(move |l: &str| log(l)))))
+}
+
+#[cfg(not(target_os = "linux"))]
+fn desktop(_: &Options, _: &crate::service::Log) -> Option<Arc<dyn open0_host::Desktop>> {
+    None
 }
 
 /// `$XDG_CONFIG_HOME/open0`, else `~/.config/open0`.
@@ -122,6 +142,11 @@ pub fn run(args: &[String], serve: bool) -> i32 {
         }
     };
     let host_name = system::host_name();
+    let log: crate::service::Log = Arc::new(|line: &str| {
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{line}");
+        let _ = out.flush();
+    });
     let service = Service::new(Config {
         net: Arc::new(Tailcat),
         store: Store::open(&dir.join("host.json"), Box::new(vault)),
@@ -131,11 +156,8 @@ pub fn run(args: &[String], serve: bool) -> i32 {
         timing: Timing::default(),
         user: account.name.clone(),
         policy_path: policy::PATH.into(),
-        log: Arc::new(|line: &str| {
-            let mut out = std::io::stdout().lock();
-            let _ = writeln!(out, "{line}");
-            let _ = out.flush();
-        }),
+        log: log.clone(),
+        desktop: desktop(&o, &log),
     });
     if unsafe { libc::geteuid() } == 0 {
         println!("WARNING: running as root. Every paired device gets a root shell.");

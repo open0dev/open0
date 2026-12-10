@@ -19,18 +19,28 @@ path = "src/main.rs"
 name = "open0d"
 path = "src/bin/open0d.rs"
 
+[features]
+# Tests only: builds OpenH264 from source so the video tests run without Cisco's binary. Never in
+# a release: Cisco's patent licence covers only the binaries Cisco builds.
+openh264-source = ["openh264/source"]
+
 [dependencies]
 open0-proto = { path = "../proto" }
 open0-host = { path = "../host" }
 open0-tailcat = { path = "../tailcat" }
 chacha20poly1305 = "0.10"
 serde.workspace = true
+sha2.workspace = true
 serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 qrcode = { version = "0.14", default-features = false }
 open0-pty = { path = "../pty" }
 libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+openh264 = { version = "0.9.10", default-features = false, features = ["libloading"] }
+x11rb = { version = "0.13", features = ["xtest", "xfixes", "shm", "randr"] }
 
 [dev-dependencies]
 open0-host = { path = "../host", features = ["fake-net"] }

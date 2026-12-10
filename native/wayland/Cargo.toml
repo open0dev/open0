@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "open0-wayland"
+description = "Open0 for Linux: shares a Wayland desktop through the screen sharing portal and PipeWire, for open0d"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "open0-wayland"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+open0-proto = { path = "../proto" }
+open0-host = { path = "../host" }
+open0-linux = { path = "../linux" }
+ashpd = { version = "0.14.3", default-features = false, features = ["async-io", "remote_desktop", "screencast"] }
+pipewire = "0.10"
+pollster = "0.4"
+serde_json.workspace = true

@@ -131,6 +131,7 @@ fn service_over_real_tailcat() {
     let service = Service::new(Config {
         net: Arc::new(Tailcat),
         store: Store::memory(),
+        desktop: None,
         terminals: shells.clone(),
         host_name: "Test box".into(),
         device: DeviceInfo { kind: "linux".into(), model: Some("Test".into()), os: None },
