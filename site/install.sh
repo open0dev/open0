@@ -81,4 +81,47 @@ main() {
   say "It lives in the menu bar and will ask for two permissions."
 }
 
-main "$@"
+# Open0 for Linux (beta): the host, so a Mac, iPhone or iPad can open a terminal or share this
+# computer's screen. Installs for this user only (~/.local/bin and a systemd user service).
+LINUX_VERSION=0.2.0-beta.1
+LINUX_SHA256=99f38726d8ac692c3c505fb64cb3ce313014150f3ad3a9a63dbc36279a1ab0d2
+
+linux_main() {
+  say "Open0 for Linux is a beta: the terminal works; screen sharing is new, so tell us what breaks"
+  say "(support@open0.dev or github.com/open0dev/open0/issues)."
+  say
+  [ "$(id -u)" != 0 ] || fail "run this as yourself, without sudo."
+  [ "$(uname -m)" = x86_64 ] || fail "the Linux beta is for 64-bit Intel and AMD (x86_64) only so far."
+  command -v systemctl >/dev/null 2>&1 || fail "it needs systemd."
+  for tool in curl tar sha256sum; do
+    command -v "$tool" >/dev/null 2>&1 || fail "it needs $tool."
+  done
+  glibc=$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d' ' -f2)
+  case "$glibc" in
+    2.[0-9] | 2.[0-9].* | 2.[12][0-9] | 2.[12][0-9].* | 2.3[0-4] | 2.3[0-4].* | '')
+      fail "it needs a newer Linux, such as Ubuntu 22.04 or later." ;;
+  esac
+
+  name="open0-linux-$LINUX_VERSION-x86_64"
+  url="https://github.com/open0dev/open0/releases/download/linux-v$LINUX_VERSION/$name.tar.gz"
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  trap 'exit 1' HUP INT TERM
+
+  say "Downloading Open0 for Linux $LINUX_VERSION (beta)..."
+  curl -fL --proto '=https' --proto-redir '=https' --progress-bar -o "$tmp/open0.tar.gz" "$url" || fail "the download failed."
+  [ "$(sha256sum "$tmp/open0.tar.gz" | cut -d' ' -f1)" = "$LINUX_SHA256" ] || fail "the download doesn't match its checksum."
+  tar -xzf "$tmp/open0.tar.gz" -C "$tmp" || fail "the download didn't unpack."
+  sh "$tmp/$name/install.sh" </dev/null || fail "its installer stopped (see above)."
+  case "$glibc" in
+    2.3[5-8] | 2.3[5-8].*)
+      say
+      say "Screen sharing on Wayland needs Ubuntu 24.04 or a similar newer system. Here it works when you"
+      say "sign in with an X11 session (\"Ubuntu on Xorg\"); the terminal works either way." ;;
+  esac
+}
+
+case "$(uname -s)" in
+  Linux) linux_main "$@" ;;
+  *) main "$@" ;;
+esac
