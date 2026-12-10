@@ -103,14 +103,14 @@ final class SessionModel: ObservableObject {
     /// Only for a Mac found locked when connecting, never one you lock during the session.
     private var autoLogIn = false
 
-    /// What the Mac said it is, and the key it proved if it answered as this Mac.
-    private let onConnected: (DeviceInfo?, Data?, String) -> Void
+    /// What the Mac said it is, the key it proved if it answered as this Mac, the ID it gave, and the way in.
+    private let onConnected: (DeviceInfo?, Data?, String, ConnectionMode) -> Void
     /// The Mac said whether it can open terminals.
     private let onHostsTerminal: (Bool) -> Void
     /// The Mac's person removed this device.
     private let onRemoved: () -> Void
 
-    init(host: PairedHost, kind: SessionKind = .screen, onConnected: @escaping (DeviceInfo?, Data?, String) -> Void = { _, _, _ in },
+    init(host: PairedHost, kind: SessionKind = .screen, onConnected: @escaping (DeviceInfo?, Data?, String, ConnectionMode) -> Void = { _, _, _, _ in },
          onHostsTerminal: @escaping (Bool) -> Void = { _ in }, onRemoved: @escaping () -> Void = {}) {
         self.onRemoved = onRemoved
         self.host = host
@@ -167,7 +167,7 @@ final class SessionModel: ObservableObject {
                 if canChangeQuality, quality != .high { s.channel.send(.quality, json: QualityRequest(level: quality)) }
                 let proven = s.authOK.hostID == host.id ? s.hostKey : nil
                 if host.hostKey == nil, let proven { host.hostKey = proven }
-                onConnected(s.authOK.device?.checked, proven, s.authOK.hostID)
+                onConnected(s.authOK.device?.checked, proven, s.authOK.hostID, s.mode)
                 if let hosts = s.authOK.hostsTerminal { onHostsTerminal(hosts) }
                 #if os(iOS)
                 if s.authOK.via == .tailcat, host.id != DemoMac.id {
@@ -475,7 +475,7 @@ final class SessionModel: ObservableObject {
             tasks.append(Task { [weak self] in
                 while !Task.isCancelled {
                     if let info = try? await client.path() {
-                        let text = info.isDirect ? "direct" : "relay \(info.relayRegionCode ?? "?")"
+                        let text = info.isDirect ? "peer-to-peer" : "relay \(info.relayRegionCode ?? "?")"
                         self?.path = text
                     }
                     try? await Task.sleep(for: .seconds(5))

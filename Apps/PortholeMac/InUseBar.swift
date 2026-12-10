@@ -8,7 +8,7 @@ import PortholeHostKit
 import SwiftUI
 
 extension SessionInfo {
-    var viaName: String { via == .tailscale ? "Tailscale" : "Tailcat" }
+    var viaName: String { via.label }
     var activity: String { kind == .terminal ? String(localized: "Using the terminal") : String(localized: "Controlling this Mac") }
     var symbol: String { kind == .terminal ? "terminal" : "display" }
     var elapsed: String {

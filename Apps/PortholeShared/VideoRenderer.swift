@@ -17,6 +17,7 @@ final class VideoRenderer: @unchecked Sendable {
     private var format: CMVideoFormatDescription?
     private var frames = 0
     private var needsKeyframe = true
+    private var lastKeyframeAsk: UInt64 = 0
 
     private(set) var videoSize: CGSize = .zero
 
@@ -73,7 +74,18 @@ final class VideoRenderer: @unchecked Sendable {
         lock.unlock()
 
         guard let fd else { onNeedKeyframe?(); return }
-        if waitingForKey && !frame.isKeyframe { return }   // can't decode a P-frame yet
+        if waitingForKey && !frame.isKeyframe {
+            // Can't decode a P-frame yet. The keyframe was lost (or came before its format): ask again, at most
+            // once a second, instead of a blank picture until the encoder's next scheduled one.
+            let now = DispatchTime.now().uptimeNanoseconds
+            let ask: Bool = lock.withLock {
+                guard now &- lastKeyframeAsk > 1_000_000_000 else { return false }
+                lastKeyframeAsk = now
+                return true
+            }
+            if ask { onNeedKeyframe?() }
+            return
+        }
 
         let renderer = layer.sampleBufferRenderer
         if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {

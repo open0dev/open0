@@ -6,7 +6,11 @@
 
 import AVFoundation
 import CoreMedia
+import os
 import PortholeCore
+
+/// What went wrong in a call, for Console and `log show` (never what was seen or said).
+let callLog = Logger(subsystem: "app.porthole", category: "call")
 
 /// While a call is live, the Mac's sound plays through the call's engine, so the echo canceller hears it.
 final class CallAudioRoute: @unchecked Sendable {
@@ -46,6 +50,8 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     private var jitter = JitterBuffer()
     private var held: [AVAudioPCMBuffer] = []
     private var run = 0
+    /// `audioQueue`-confined: each problem is logged once per call, not 50 times a second.
+    private var loggedMicError = false, loggedFirstSent = false, loggedVoiceDropped = false, loggedFirstPlayed = false
     private var micOn = true
     /// `queue`-confined: the camera may run only between `start` and `stop`.
     private var cameraOn = true
@@ -79,7 +85,11 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     // MARK: Start and stop
 
     func start(sendVideo: Bool) {
-        audioQueue.async { self.audioActive = true; self.startAudio() }
+        audioQueue.async {
+            self.audioActive = true
+            (self.loggedMicError, self.loggedFirstSent, self.loggedVoiceDropped, self.loggedFirstPlayed) = (false, false, false, false)
+            self.startAudio()
+        }
         queue.async {
             self.videoActive = true
             self.cameraOn = sendVideo
@@ -270,10 +280,22 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         audioObservers.append(NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: nil, queue: nil) { [weak self] n in
             guard let self else { return }
             let changed = n.object as? AVAudioEngine
-            self.audioQueue.async { if changed === self.engine { self.buildEngine() } }
+            // Turning on voice processing can post this while the engine keeps running (macOS moves it to an
+            // aggregate device). Building again then would post it again, forever, and nothing would ever play.
+            // Only an engine that really stopped (headphones, Bluetooth, a new sample rate) is built again.
+            self.audioQueue.asyncAfter(deadline: .now() + 0.25) {
+                guard changed === self.engine, self.engine?.isRunning != true else { return }
+                callLog.notice("audio route changed, rebuilding the engine")
+                self.buildEngine()
+            }
         })
         audioEncoder = CallAudioEncoder(prefer: .opus)
-        if let f = audioEncoder?.format { link.sendAudioFormat(f) }
+        if let f = audioEncoder?.format {
+            callLog.notice("call audio: sending \(f.codec == .opus ? "Opus" : "AAC-ELD", privacy: .public)")
+            link.sendAudioFormat(f)
+        } else {
+            callLog.error("call audio: no encoder could be made")
+        }
         buildEngine()
         CallAudioRoute.shared.set { [weak self] b in self?.audioQueue.async { self?.playMacSound(b) } }
     }
@@ -287,25 +309,42 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         held.removeAll()
         jitter = JitterBuffer()
         let e = AVAudioEngine()
-        let input = e.inputNode
-        try? input.setVoiceProcessingEnabled(true)
-        input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+        // A Mac mini or Mac Studio may have no microphone at all. Then the input node must not be touched: a tap on it
+        // throws an Objective-C exception ("format mismatch") that ends the app, and voice processing can keep the
+        // engine from starting, so the other side's voice wouldn't play either. The call goes on without our voice.
+        let input: AVAudioInputNode? = Self.hasMicrophone ? e.inputNode : nil
+        if let input {
+            do { try input.setVoiceProcessingEnabled(true) } catch {
+                callLog.error("call audio: voice processing failed: \(error.localizedDescription, privacy: .public)")
+            }
+            input.voiceProcessingOtherAudioDuckingConfiguration = .init(enableAdvancedDucking: false, duckingLevel: .min)
+        } else {
+            callLog.notice("call audio: no microphone, playing only")
+        }
         let voice = AVAudioPlayerNode()
         e.attach(voice)
         if let d = decoder { e.connect(voice, to: e.mainMixerNode, format: d.output) }
         let mac = AVAudioPlayerNode()
         e.attach(mac)
         if let f = macSoundFormat { e.connect(mac, to: e.mainMixerNode, format: f) }
-        let micFormat = input.outputFormat(forBus: 0)
-        if let enc = audioEncoder, micFormat.sampleRate > 0 {
+        micConverter = nil
+        // The hardware side must have channels too: the output side alone can report a made-up format.
+        let hardware = input?.inputFormat(forBus: 0)
+        if let input, let enc = audioEncoder, let hardware, hardware.channelCount > 0, hardware.sampleRate > 0,
+           let micFormat = Optional(input.outputFormat(forBus: 0)), micFormat.channelCount > 0, micFormat.sampleRate > 0 {
+            callLog.notice("call audio: microphone \(micFormat.sampleRate, privacy: .public) Hz, \(micFormat.channelCount, privacy: .public) channels")
             micConverter = AVAudioConverter(from: micFormat, to: enc.input)
+            if micConverter == nil { callLog.error("call audio: can't convert the microphone's format") }
             let mine = run
             input.installTap(onBus: 0, bufferSize: 960, format: micFormat) { [weak self] buffer, _ in
                 self?.audioQueue.async { if let self, self.run == mine { self.sendMic(buffer) } }
             }
         }
         e.prepare()
-        guard (try? e.start()) != nil, e.isRunning else { engine = nil; return }
+        do { try e.start() } catch {
+            callLog.error("call audio: the engine didn't start: \(error.localizedDescription, privacy: .public)")
+        }
+        guard e.isRunning else { engine = nil; return }
         // A player node with nothing connected throws an Objective-C exception on play(): the other side's format may
         // not have come yet (the engine is built again when it does).
         for node in [voice, mac] where !e.outputConnectionPoints(for: node, outputBus: 0).isEmpty { node.play() }
@@ -314,8 +353,43 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         macSound = mac
     }
 
-    private func sendMic(_ buffer: AVAudioPCMBuffer) {
-        guard let enc = audioEncoder, let conv = micConverter, link.isLive else { return }
+    /// The first channel of a float buffer as a mono buffer; the buffer itself when it is already mono.
+    static func firstChannel(_ b: AVAudioPCMBuffer) -> AVAudioPCMBuffer? {
+        let f = b.format
+        guard f.channelCount > 1 else { return b }
+        guard f.commonFormat == .pcmFormatFloat32, let src = b.floatChannelData,
+              let mono = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: f.sampleRate, channels: 1, interleaved: false),
+              let out = AVAudioPCMBuffer(pcmFormat: mono, frameCapacity: max(b.frameLength, 1)),
+              let dst = out.floatChannelData?[0] else { return nil }
+        let n = Int(b.frameLength)
+        if f.isInterleaved {
+            let stride = Int(f.channelCount)
+            for i in 0..<n { dst[i] = src[0][i * stride] }
+        } else {
+            dst.update(from: src[0], count: n)
+        }
+        out.frameLength = b.frameLength
+        return out
+    }
+
+    /// Whether this device has a microphone to send. iPhones and iPads always do; a Mac mini may not.
+    static var hasMicrophone: Bool {
+        #if os(iOS)
+        return true
+        #else
+        return AVCaptureDevice.default(for: .audio) != nil
+        #endif
+    }
+
+    private func sendMic(_ tapped: AVAudioPCMBuffer) {
+        guard let enc = audioEncoder, link.isLive else { return }
+        // A Mac's voice-processed microphone can come as 3 or more channels (the MacBook Air's: 3), which have no
+        // standard layout for AVAudioConverter to fold into one, and the iPhone heard nothing from such a Mac. The
+        // voice processor puts the cleaned-up voice in the first channel: send that one.
+        guard let buffer = Self.firstChannel(tapped) else { return }
+        // The tap's buffers can change format with the device (a headset plugged in): convert from what came.
+        if micConverter?.inputFormat != buffer.format { micConverter = AVAudioConverter(from: buffer.format, to: enc.input) }
+        guard let conv = micConverter else { return }
         let ratio = enc.input.sampleRate / buffer.format.sampleRate
         guard let out = AVAudioPCMBuffer(pcmFormat: enc.input, frameCapacity: AVAudioFrameCount(Double(buffer.frameLength) * ratio) + 16) else { return }
         var fed = false
@@ -327,14 +401,18 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
             return buffer
         }
         // Muted: send silence-free nothing; the other side shows "muted".
+        if let error, !loggedMicError { loggedMicError = true; callLog.error("call audio: microphone conversion failed: \(error.localizedDescription, privacy: .public)") }
         guard micOn, out.frameLength > 0 else { return }
-        for p in enc.encode(out) { link.sendAudioPacket(p) }
+        let packets = enc.encode(out)
+        if !packets.isEmpty, !loggedFirstSent { loggedFirstSent = true; callLog.notice("call audio: first microphone packet sent") }
+        for p in packets { link.sendAudioPacket(p) }
     }
 
     /// From the link's reader.
     func receive(_ media: CallLink.Media) {
         switch media {
         case .videoFormat(let f):
+            callLog.notice("call video: \(f.width, privacy: .public)x\(f.height, privacy: .public), codec \(f.codec.rawValue, privacy: .public)")
             renderer.setFormat(f)
             pipRenderer?.setFormat(f)
         case .videoFrame(let f):
@@ -345,6 +423,7 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
         case .audioFormat(let f):
             audioQueue.async {
                 self.decoder = CallAudioDecoder(f)
+                if self.decoder == nil { callLog.error("call audio: can't decode codec \(f.codec.rawValue, privacy: .public)") }
                 if let d = self.decoder, let e = self.engine, let v = self.voice {
                     e.connect(v, to: e.mainMixerNode, format: d.output)
                     if e.isRunning { v.play() }
@@ -356,7 +435,15 @@ final class CallMedia: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @
     }
 
     private func playVoice(_ packet: Data) {
-        guard let decoder, let voice, engine?.isRunning == true, let pcm = decoder.decode(packet) else { return }
+        guard let decoder, let voice, engine?.isRunning == true else {
+            if !loggedVoiceDropped { loggedVoiceDropped = true; callLog.notice("call audio: voice arrived before the player was ready") }
+            return
+        }
+        guard let pcm = decoder.decode(packet) else {
+            if !loggedVoiceDropped { loggedVoiceDropped = true; callLog.error("call audio: a voice packet didn't decode") }
+            return
+        }
+        if !loggedFirstPlayed { loggedFirstPlayed = true; callLog.notice("call audio: first voice packet decoded") }
         held.append(pcm)
         switch jitter.arrived(held: held.count) {
         case .hold: return

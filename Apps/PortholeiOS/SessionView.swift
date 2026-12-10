@@ -384,7 +384,11 @@ struct SessionView: View {
 
     /// One bar for everything: clicks and held keys on top, then the controls. Rare ones are under ⋯.
     private var controlBar: some View {
-        VStack(spacing: 8) {
+        // Type-erased on purpose. The three layouts below repeat these groups, and their full generic type grew so
+        // large with the call button that building its metadata overflowed the main thread's stack: the app crashed
+        // the moment a session's bar first showed (0.6.7). AnyView keeps the type small; the bar is cheap to redraw.
+        let pointer = AnyView(pointerButtons), clip = AnyView(clipboardButtons), more = AnyView(moreMenu)
+        return VStack(spacing: 8) {
             if barAtBottom, pointerMode == .trackpad, model.state == .connected {
                 HStack(spacing: 8) { clickButtons }
             }
@@ -392,11 +396,11 @@ struct SessionView: View {
                 keyRow.transition(.opacity)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { pointerButtons; clipboardButtons; Spacer(minLength: 0); moreMenu }
-                HStack(spacing: 6) { pointerButtons; clipboardButtons; Spacer(minLength: 0); moreMenu }
+                HStack(spacing: 10) { pointer; clip; Spacer(minLength: 0); more }
+                HStack(spacing: 6) { pointer; clip; Spacer(minLength: 0); more }
                 VStack(spacing: 4) {        // small phones
-                    HStack(spacing: 10) { pointerButtons; Spacer(minLength: 0) }
-                    HStack(spacing: 10) { clipboardButtons; Spacer(minLength: 0); moreMenu }
+                    HStack(spacing: 10) { pointer; Spacer(minLength: 0) }
+                    HStack(spacing: 10) { clip; Spacer(minLength: 0); more }
                 }
             }
             .dynamicTypeSize(...DynamicTypeSize.xLarge)         // the large content viewer has their names

@@ -109,6 +109,8 @@ struct HomeView: View {
     @State private var checkedLink: PairingInvite?
     @State private var showTutorial = false
     @State private var askDemo = false
+    /// A Mac with both ways in and no choice made yet: which way to connect.
+    @State private var askRoute: OpenRequest?
     @State private var active: OpenRequest?
     @State private var renaming: PairedHost?
     @State private var newName = ""
@@ -180,6 +182,7 @@ struct HomeView: View {
                 Button("Screen") { active = OpenRequest(host: DemoMac.host, kind: .screen) }
                 Button("Terminal") { active = OpenRequest(host: DemoMac.host, kind: .terminal) }
             } message: { Text("It runs on this device and needs no connection.") }
+            .modifier(AskRoute(request: $askRoute) { connect($0, via: $1) })
             .sheet(item: $info) { MacInfoSheet(host: $0).environmentObject(hosts).themed() }
             .fullScreenCover(isPresented: $showTutorial) {
                 TutorialView(mode: hSize == .regular && vSize == .regular ? .direct : .trackpad) { showTutorial = false }
@@ -209,7 +212,7 @@ struct HomeView: View {
             }) { PaywallView(reason: paywallReason) }
             .onChange(of: incomingLink?.id, initial: true) { openLink() }
             .fullScreenCover(item: $active) { open in
-                let model = { SessionModel(host: open.host, kind: open.kind, onConnected: { hosts.markConnected(open.host, device: $0, hostKey: $1, answeredAs: $2) },
+                let model = { SessionModel(host: open.host, kind: open.kind, onConnected: { hosts.markConnected(open.host, device: $0, hostKey: $1, answeredAs: $2, via: $3) },
                                              onHostsTerminal: { hosts.setHostsTerminal($0, for: open.host) },
                                              onRemoved: { hosts.removedByMac(open.host) }) }
                 Group {
@@ -253,9 +256,23 @@ struct HomeView: View {
                 let locked = FreeTier.isLocked(host, among: hosts.hosts, premium: false)
                 return paywall(kind == .terminal && !locked ? .terminal : .locked(host.name))
             }
-            if await AppLock.shared.allowConnection(to: host.name) { active = OpenRequest(host: host, kind: kind) }
+            if await AppLock.shared.allowConnection(to: host.name) {
+                // Both work from here: Tailscale may first need the Mac to allow this device, Direct is already paired.
+                if host.hasBothRoutes, host.preferredRoute == nil, TailscaleInterface.tailnetIPv4() != nil {
+                    askRoute = OpenRequest(host: host, kind: kind)
+                } else {
+                    active = OpenRequest(host: host, kind: kind)
+                }
+            }
             else if lock.locked { router.wanted = OpenLink(mac: host.id, terminal: kind == .terminal) }      // after unlocking
         }
+    }
+
+    /// Keeps the way chosen for this Mac, then opens it that way.
+    private func connect(_ request: OpenRequest, via route: ConnectionMode) {
+        hosts.setPreferredRoute(route, for: request.host)
+        let host = hosts.hosts.first { $0.id == request.host.id } ?? request.host
+        active = OpenRequest(host: host, kind: request.kind)
     }
 
     /// From Siri, Spotlight, a widget or Control Center. Waits until the app is unlocked and in front.
@@ -326,7 +343,7 @@ struct HomeView: View {
                                                        set: { hosts.setPreferredRoute($0, for: host) })) {
                 Text("Automatic").tag(ConnectionMode?.none)
                 Text("Tailscale").tag(ConnectionMode?.some(.tailscale))
-                Text("Tailcat").tag(ConnectionMode?.some(.tailcat))
+                Text(ConnectionMode.tailcat.label).tag(ConnectionMode?.some(.tailcat))
             }
         }
         UnlockMenuItems(host: host) { savingPassword = host }
@@ -452,7 +469,7 @@ struct HomeView: View {
         .background(color.opacity(0.14), in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityHint(onTailnet ? String(localized: "Macs on your tailnet connect with no pairing.")
-                                     : String(localized: "Paired (Tailcat) Macs still work."))
+                                     : String(localized: "Macs paired for Direct still work."))
     }
 
     private var addLocked: Bool { premium.required && !FreeTier.canAdd(hosts.hosts, premium: premium.unlocked) }
@@ -552,6 +569,26 @@ enum GroupNaming: Identifiable {
     var title: String { isNew ? String(localized: "New Group") : String(localized: "Rename Group") }
 }
 
+/// Asks which way to connect to a Mac with both ways in (see `HomeView.open`). Its own type, so the home
+/// view's long modifier chain still type-checks in reasonable time.
+private struct AskRoute: ViewModifier {
+    @Binding var request: OpenRequest?
+    let choose: (OpenRequest, ConnectionMode) -> Void
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(title, isPresented: shown, titleVisibility: .visible, presenting: request) { r in
+            Button(ConnectionMode.tailcat.label) { choose(r, .tailcat) }
+            Button(ConnectionMode.tailscale.label) { choose(r, .tailscale) }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Direct uses the pairing this device already has. With Tailscale, the Mac asks to allow this device the first time. Open0 remembers your choice: change it in this Mac's info.")
+        }
+    }
+
+    private var title: String { request.map { String(localized: "Connect to \($0.host.name)") } ?? "" }
+    private var shown: Binding<Bool> { Binding(get: { request != nil }, set: { if !$0 { request = nil } }) }
+}
+
 struct OpenRequest: Identifiable {
     let host: PairedHost
     let kind: SessionKind
@@ -645,9 +682,9 @@ struct MacCard: View {
         .accessibilityHint(needsPremium(kind) ? String(localized: "Needs Open0 Premium.") : "")
     }
 
-    /// "Tailscale · Used yesterday"
+    /// "Tailscale · Used yesterday": the way it last went, or was chosen.
     private var statusLine: String {
-        let route: String? = host.usesTailscale ? "Tailscale" : (host.usesTailcat ? String(localized: "Paired") : nil)
+        let route = host.shownRoute?.label
         let used = host.lastConnected.map { String(localized: "Used \($0.formatted(.relative(presentation: .named)))") }
             ?? (host.needsPairing ? String(localized: "From iCloud. Pair to connect") : String(localized: "Not used yet"))
         if locked { return route ?? "" }      // the Premium badge says why
@@ -952,7 +989,7 @@ struct AddMacView: View {
         VStack(spacing: 14) {
             AppGlyph(size: 64)
             Text("Add \(invite.hostName)?").font(.title3.weight(.semibold))
-            Text(invite.isTailcatPairing ? String(localized: "This pairs over Tailcat. The link works once and expires in a few minutes.")
+            Text(invite.isTailcatPairing ? String(localized: "This pairs for Direct. The link works once and expires in a few minutes.")
                                          : String(localized: "Open0 checks that it is on your tailnet. Add it only if you trust where this link came from."))
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             Button { add(invite) } label: { Text(busy ? String(localized: "Connecting…") : String(localized: "Add Mac")).frame(maxWidth: .infinity) }
