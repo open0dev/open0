@@ -14,6 +14,7 @@
 
 pub mod encoder;
 pub mod helper;
+pub mod lock;
 mod video;
 pub mod wayland;
 pub mod x11;
@@ -188,6 +189,15 @@ impl Desktop for LinuxDesktop {
 
     fn unavailable_reason(&self) -> Option<String> {
         self.blocker(&self.env()?)
+    }
+
+    fn locked(&self) -> Option<bool> {
+        self.env()?;
+        lock::locked()
+    }
+
+    fn unlock(&self, password: &str) -> open0_proto::unlock::UnlockOutcome {
+        lock::unlock(&crate::current_user(), password)
     }
 
     fn displays(&self) -> Vec<DisplayInfo> {

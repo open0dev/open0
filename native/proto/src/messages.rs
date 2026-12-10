@@ -18,6 +18,11 @@ pub enum ConnectionMode {
 pub enum SessionKind {
     Screen,
     Terminal,
+    /// The Mac's questions for its person (docs/PROTOCOL.md). These hosts ask none, so they refuse it.
+    Approve,
+    /// A kind from a newer client: refused, not a broken hello.
+    #[serde(other)]
+    Unknown,
 }
 
 /// `{cols, rows}` of a terminal.
@@ -151,6 +156,9 @@ pub struct AuthOk {
     pub host_key: Option<Vec<u8>>,
     #[serde(default, skip_serializing_if = "Option::is_none", with = "b64::opt_data")]
     pub host_proof: Option<Vec<u8>>,
+    /// The host sends `lockState` and takes `unlockKey` and `unlock` (screen sessions only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepts_unlock: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -207,11 +215,14 @@ pub struct Refused {
     pub reason: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_terminal: Option<bool>,
+    /// `removed`, `needsApproval`, `notAllowed` or `notAsked` (docs/PROTOCOL.md).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
 }
 
 impl Refused {
     pub fn new(reason: impl Into<String>) -> Self {
-        Self { reason: reason.into(), no_terminal: None }
+        Self { reason: reason.into(), no_terminal: None, code: None }
     }
 }
 
@@ -354,6 +365,15 @@ mod tests {
         assert_eq!(v["hostsTerminal"], false);
         assert_eq!(v["hostKey"], "AAA=");
         assert!(v.get("acceptsQuality").is_none() && v.get("hostProof").is_none());
+    }
+
+    #[test]
+    fn hello_with_a_kind_this_host_lacks() {
+        for (kind, expected) in [("approve", SessionKind::Approve), ("call", SessionKind::Unknown)] {
+            let json = format!(r#"{{"protocolVersion":1,"deviceName":"Ann's iPhone","kind":"{kind}","canWait":true}}"#);
+            let h: Hello = serde_json::from_str(&json).unwrap();
+            assert_eq!(h.kind, Some(expected));
+        }
     }
 
     #[test]

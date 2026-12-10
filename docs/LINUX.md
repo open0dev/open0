@@ -256,7 +256,7 @@ Agreed Dec 9, 2026 (the open questions below were settled as recommended). Built
 existing `Desktop` trait, reuses the Windows video path (`pixels.rs`, `h264.rs`) and needs no protocol
 or client change. About 9.5 weeks to GNOME, KDE, wlroots and X11 with hardware encoding.
 
-### What is built (Dec 9, test build)
+### What is built (Dec 10, beta)
 
 - `open0d` shares an **X11** desktop itself: it finds
   the signed-in session from its own environment or the systemd user manager's
@@ -274,7 +274,17 @@ or client change. About 9.5 weeks to GNOME, KDE, wlroots and X11 with hardware e
   (`persist_mode = 2`; the restore token is kept in `~/.config/open0/portal-token`, 0600), reads the
   PipeWire stream in shared memory (BGRx/BGRA/RGBx/RGBA), encodes with the same OpenH264 path, and
   sends input with the portal's `Notify*` calls (text as keysyms). `open0 allow-screen` asks once at
-  the computer so later sessions need nobody there. Not yet run on a real GNOME or KDE session.
+  the computer so later sessions need nobody there. It registers as `dev.open0.Open0` through the
+  portal's host `Registry` (`install-service` writes a hidden desktop entry for it) and asks again
+  without a kept choice when the portal refuses one. Works on Ubuntu GNOME (Dec 10).
+- Until OpenH264 is installed and (on Wayland) sharing is allowed, a screen session is refused with
+  what to run at the computer, rather than showing nothing.
+- **Lock screen:** a locked desktop shows nothing (GNOME blanks shared screens while locked), so the
+  host takes part in the app's saved-password unlock (`lockState`, `unlockKey`, `unlock`,
+  `unlockResult`, docs/PROTOCOL.md): it reads logind's `LockedHint`, checks the password with
+  `unix_chkpwd` (PAM's own helper for checking a user's own password, local accounts only), then
+  runs `loginctl unlock-session` and restarts the picture. One try per session; keys go with their
+  device.
 - Tests: `desktop` unit tests and `tests/screen_tailcat.rs` under Xvfb in CI (OpenH264 built from
   source for tests only, feature `openh264-source`).
 

@@ -15,6 +15,7 @@ use crate::net::{FrameReader, Keys, Listener, Net, Sender, Server, ServerConfig,
 use crate::store::{now_secs, Store, TrustedDevice};
 use open0_proto::crypto::{self, host_proof, session as session_auth};
 use open0_proto::pairing::PairingInvite;
+use open0_proto::unlock::{LockState, UnlockKey, UnlockOutcome, UnlockReady, UnlockRequest, UnlockResult};
 use open0_proto::wire::{MAX_FRAME, MAX_PING, MAX_UNKNOWN_PEER_FRAME};
 use open0_proto::*;
 use std::io;
@@ -64,6 +65,15 @@ pub trait Desktop: Send + Sync {
     /// Why the screen can't be shared now, said to the device that asks. None: nobody is signed in.
     fn unavailable_reason(&self) -> Option<String> {
         None
+    }
+    /// Whether the desktop is locked, on a host that can unlock it with the account's password.
+    /// None: it can't, and devices aren't offered to.
+    fn locked(&self) -> Option<bool> {
+        None
+    }
+    /// Unlocks the desktop if `password` is the signed-in account's. May take a few seconds.
+    fn unlock(&self, _password: &str) -> UnlockOutcome {
+        UnlockOutcome::Refused
     }
 }
 
@@ -283,6 +293,13 @@ struct ActiveSession {
     sender: Sender,
 }
 
+/// Who may unlock in a screen session, and what the sealed password is bound to.
+struct UnlockContext {
+    device_id: String,
+    name: String,
+    host_id: String,
+}
+
 struct State {
     store: Store,
     trusted: Option<Arc<dyn Server>>,
@@ -462,6 +479,11 @@ impl Host {
         self.inner.emit(Event::Changed);
     }
 
+    #[cfg(test)]
+    pub(crate) fn unlock_key_count(&self) -> usize {
+        self.inner.lock().store.state.unlock_keys.len()
+    }
+
     pub fn snapshot(&self) -> Snapshot {
         let s = self.inner.lock();
         let mut sessions: Vec<&ActiveSession> = s.sessions.iter().collect();
@@ -612,6 +634,7 @@ impl Host {
             if s.store.state.devices.len() == before {
                 return;
             }
+            s.store.state.unlock_keys.retain(|k| k.device_id != id);
             for a in s.sessions.iter().filter(|a| a.device_id == id) {
                 a.sender.close();
             }
@@ -842,6 +865,8 @@ impl Inner {
                 .into_iter()
                 .partition(|d| in_use.contains(&d.id) || !d.expired(days, now));
             s.store.state.devices = kept;
+            let gone_ids: Vec<&str> = gone.iter().map(|d: &TrustedDevice| d.id.as_str()).collect();
+            s.store.state.unlock_keys.retain(|k| !gone_ids.contains(&k.device_id.as_str()));
             if !gone.is_empty() {
                 self.save(&s);
             }
@@ -1061,9 +1086,16 @@ impl Inner {
         let probe = hello.probe == Some(true);
         let screen = self.features.screen_now().cloned();
         let kind = match (hello.kind.unwrap_or(SessionKind::Screen), &self.features.terminals, &screen) {
+            // No questions for a person here; a newer client's kind is refused the same way.
+            (SessionKind::Approve | SessionKind::Unknown, _, _) => {
+                let reason = format!("This {} doesn't ask questions on other devices.", self.noun);
+                let refused = Refused { code: Some("notAsked".into()), ..Refused::new(reason) };
+                return tx.send_json(MessageType::Refused, &refused);
+            }
             (SessionKind::Terminal, None, _) => {
                 let reason = format!("This {} doesn't offer a terminal.", self.noun);
-                return tx.send_json(MessageType::Refused, &Refused { reason, no_terminal: Some(true) });
+                return tx
+                    .send_json(MessageType::Refused, &Refused { no_terminal: Some(true), ..Refused::new(reason) });
             }
             // A probe only checks the way in, so it is answered with what this computer has.
             (SessionKind::Screen, _, None) if probe => SessionKind::Terminal,
@@ -1120,6 +1152,13 @@ impl Inner {
             (Some(d), SessionKind::Screen) => d.displays(),
             _ => Vec::new(),
         };
+        // Only a paired device may unlock, never one helping out.
+        let unlock = match (&screen, kind, access) {
+            (Some(d), SessionKind::Screen, Access::Trusted) if d.locked().is_some() => {
+                Some(UnlockContext { device_id: device_id.clone(), name: name.clone(), host_id: host_id.clone() })
+            }
+            _ => None,
+        };
         tx.send_json(
             MessageType::AuthOk,
             &AuthOk {
@@ -1136,6 +1175,7 @@ impl Inner {
                 hosts_screen: self.features.screen_now().is_none().then_some(false),
                 device: Some(self.device.clone()),
                 host_key: host_proof.is_some().then(|| host_proof::public_key(&key).to_vec()),
+                accepts_unlock: unlock.is_some().then_some(true),
                 host_proof,
             },
         )?;
@@ -1144,7 +1184,7 @@ impl Inner {
             return Ok(());
         }
         let size = hello.terminal_size.unwrap_or_default().clamped();
-        self.run_session(tx, rx, device_id, name, access, kind, size)
+        self.run_session(tx, rx, device_id, name, access, kind, size, unlock)
     }
 
     /// The host ID a device of this kind sees: the help's own, or this PC's.
@@ -1192,6 +1232,7 @@ impl Inner {
         access: Access,
         kind: SessionKind,
         size: TerminalSize,
+        unlock: Option<UnlockContext>,
     ) -> io::Result<()> {
         // One screen session at a time, and one terminal per device: a new one replaces the old, as on the Mac.
         let session_id = {
@@ -1237,7 +1278,7 @@ impl Inner {
             Arc::new(move |kind, payload| tx.send(kind, &payload).is_ok())
         };
         let result = match (kind, &self.features.desktop, &self.features.terminals) {
-            (SessionKind::Screen, Some(desktop), _) => self.screen_loop(tx, rx, desktop, out, heard),
+            (SessionKind::Screen, Some(desktop), _) => self.screen_loop(tx, rx, desktop, out, heard, unlock),
             (SessionKind::Terminal, _, Some(terminals)) => {
                 Self::terminal_loop(tx, rx, terminals, &terminal_key(&device_id), size, out, heard)
             }
@@ -1268,18 +1309,45 @@ impl Inner {
     }
 
     fn screen_loop(
-        &self,
+        self: &Arc<Self>,
         tx: &Sender,
         rx: &mut FrameReader,
         desktop: &Arc<dyn Desktop>,
         out: Out,
         heard: impl Fn(),
+        unlock: Option<UnlockContext>,
     ) -> io::Result<()> {
-        let video = desktop.start_video(out);
+        let mut video = desktop.start_video(out.clone());
         let command_as_control = self.lock().store.state.settings.command_as_control;
+        let ended = Arc::new(AtomicBool::new(false));
+        // Set once the desktop unlocks: its picture may have stopped while it was locked.
+        let unlocked = Arc::new(AtomicBool::new(false));
+        let nonce = crypto::random_bytes(32);
+        if unlock.is_some() {
+            let (desktop, tx, ended, nonce) = (desktop.clone(), tx.clone(), ended.clone(), nonce.clone());
+            thread::spawn(move || {
+                let mut last = None;
+                while !ended.load(Ordering::SeqCst) {
+                    let locked = desktop.locked();
+                    if let Some(l) = locked.filter(|l| Some(*l) != last) {
+                        if tx.send_json(MessageType::LockState, &LockState { locked: l, nonce: nonce.clone() }).is_err()
+                        {
+                            break;
+                        }
+                        last = Some(l);
+                    }
+                    thread::sleep(Duration::from_secs(1));
+                }
+            });
+        }
+        let mut unlock_used = false;
         let result = (|| -> io::Result<()> {
             while let Some(frame) = rx.next_frame()? {
                 heard();
+                if unlocked.swap(false, Ordering::SeqCst) {
+                    video.stop();
+                    video = desktop.start_video(out.clone());
+                }
                 match frame.kind {
                     MessageType::Ping if frame.payload.len() <= MAX_PING => {
                         tx.send(MessageType::Pong, &frame.payload)?
@@ -1295,14 +1363,69 @@ impl Inner {
                             desktop.input(&e, command_as_control);
                         }
                     }
+                    MessageType::UnlockKey => {
+                        if let (Some(u), Ok(k)) = (&unlock, frame.json::<UnlockKey>()) {
+                            if self.add_unlock_key(&k, u) {
+                                tx.send_json(MessageType::UnlockReady, &UnlockReady { id: k.id })?;
+                            }
+                        }
+                    }
+                    MessageType::Unlock => {
+                        let reply = |outcome| tx.send_json(MessageType::UnlockResult, &UnlockResult { outcome });
+                        let (Some(u), false, Ok(r)) = (&unlock, unlock_used, frame.json::<UnlockRequest>()) else {
+                            reply(UnlockOutcome::Refused)?;
+                            continue;
+                        };
+                        unlock_used = true; // a wrong one can't be tried over and over
+                        let key = self.unlock_key(&r.id, &u.device_id);
+                        let password = key.and_then(|k| open0_proto::unlock::open(&r.sealed, &k, &nonce, &u.host_id));
+                        let Some(password) = password else {
+                            reply(UnlockOutcome::UnknownKey)?;
+                            continue;
+                        };
+                        let (desktop, tx, unlocked, name) =
+                            (desktop.clone(), tx.clone(), unlocked.clone(), u.name.clone());
+                        thread::spawn(move || {
+                            let outcome = desktop.unlock(&password);
+                            drop(password);
+                            eprintln!("open0: saved password from {name}: {outcome:?}");
+                            if outcome == UnlockOutcome::Unlocked {
+                                unlocked.store(true, Ordering::SeqCst);
+                            }
+                            let _ = tx.send_json(MessageType::UnlockResult, &UnlockResult { outcome });
+                        });
+                    }
                     _ => {} // features this host doesn't offer
                 }
             }
             Ok(())
         })();
+        ended.store(true, Ordering::SeqCst);
         video.stop();
         desktop.input(&InputEvent::ReleaseAll {}, command_as_control);
         result
+    }
+
+    /// Keeps a key from a device saving this computer's password. False: not accepted.
+    fn add_unlock_key(&self, k: &UnlockKey, u: &UnlockContext) -> bool {
+        let mut s = self.lock();
+        if !s.store.state.devices.iter().any(|d| d.id == u.device_id) {
+            return false;
+        }
+        let Some(list) =
+            crate::store::StoredUnlockKey::adding(k, &u.name, &u.device_id, &s.store.state.unlock_keys, now_secs())
+        else {
+            return false;
+        };
+        s.store.state.unlock_keys = list;
+        self.save(&s);
+        true
+    }
+
+    fn unlock_key(&self, id: &str, device_id: &str) -> Option<UnlockKey> {
+        let s = self.lock();
+        let k = s.store.state.unlock_keys.iter().find(|k| k.id == id && k.device_id == device_id)?;
+        Some(UnlockKey { id: k.id.clone(), key: k.key.clone() })
     }
 
     /// The Mac's `runTerminal`: authOK has gone out, so attach and pass bytes both ways.

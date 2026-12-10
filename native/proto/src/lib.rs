@@ -11,6 +11,7 @@ pub mod crypto;
 pub mod keymap;
 pub mod messages;
 pub mod pairing;
+pub mod unlock;
 pub mod video;
 pub mod wire;
 
