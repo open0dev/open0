@@ -82,11 +82,51 @@ main() {
 }
 
 # Open0 for Linux (beta): the host, so a Mac, iPhone or iPad can open a terminal or share this
-# computer's screen. Installs for this user only (~/.local/bin and a systemd user service).
+# computer's screen. Installs for this user only (~/.local/bin and a systemd user service), and
+# keeps itself up to date with a daily systemd user timer that runs this script again
+# (OPEN0_AUTO_UPDATE=0 when installing leaves it off; OPEN0_AUTO_UPDATE=1 is the timer's own run).
 LINUX_VERSION=0.2.0-beta.2
 LINUX_SHA256=2018844eb3d4351ef08bdd18a6a6a286496f0888c3be2a5296bcc2a08e1b2fb3
 
+linux_data() { printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/open0"; }
+linux_units() { printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"; }
+
+# The daily check: this script, from open0.dev, run again. Updates only when the version here changed.
+linux_auto_update() {
+  units=$(linux_units)
+  mkdir -p "$units"
+  cat > "$units/open0-update.service" <<'UNIT'
+[Unit]
+Description=Open0: install the newest Open0 for Linux
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=OPEN0_AUTO_UPDATE=1
+ExecStart=/bin/sh -c 'curl -fsSL --proto =https https://open0.dev/install.sh | sh'
+UNIT
+  cat > "$units/open0-update.timer" <<'UNIT'
+[Unit]
+Description=Open0: check for a newer Open0 for Linux every day
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1d
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+  systemctl --user daemon-reload && systemctl --user enable --now open0-update.timer >/dev/null 2>&1
+}
+
 linux_main() {
+  if [ "${OPEN0_AUTO_UPDATE:-}" = 1 ] && [ "$(cat "$(linux_data)/version" 2>/dev/null)" = "$LINUX_VERSION" ]; then
+    say "Open0 for Linux $LINUX_VERSION is up to date."
+    return 0
+  fi
   say "Open0 for Linux is a beta: the terminal works; screen sharing is new, so tell us what breaks"
   say "(support@open0.dev or github.com/open0dev/open0/issues)."
   say
@@ -112,7 +152,26 @@ linux_main() {
   curl -fL --proto '=https' --proto-redir '=https' --progress-bar -o "$tmp/open0.tar.gz" "$url" || fail "the download failed."
   [ "$(sha256sum "$tmp/open0.tar.gz" | cut -d' ' -f1)" = "$LINUX_SHA256" ] || fail "the download doesn't match its checksum."
   tar -xzf "$tmp/open0.tar.gz" -C "$tmp" || fail "the download didn't unpack."
-  sh "$tmp/$name/install.sh" </dev/null || fail "its installer stopped (see above)."
+  if [ "${OPEN0_AUTO_UPDATE:-}" = 1 ]; then
+    # Nobody is at the computer: never ask the desktop anything.
+    env -u WAYLAND_DISPLAY -u XDG_SESSION_TYPE sh "$tmp/$name/install.sh" </dev/null || fail "its installer stopped (see above)."
+  else
+    sh "$tmp/$name/install.sh" </dev/null || fail "its installer stopped (see above)."
+  fi
+  mkdir -p "$(linux_data)" && printf '%s\n' "$LINUX_VERSION" > "$(linux_data)/version"
+  if [ "${OPEN0_AUTO_UPDATE:-}" = 1 ]; then
+    say "Updated Open0 for Linux to $LINUX_VERSION."
+  elif [ "${OPEN0_AUTO_UPDATE:-}" = 0 ]; then
+    say
+    say "Automatic updates are off. Run this again to update."
+  elif [ -f "$(linux_units)/open0-update.timer" ] && [ "$(systemctl --user is-enabled open0-update.timer 2>/dev/null)" = disabled ]; then
+    say
+    say "Automatic updates stay off, as you set. To turn them on:  systemctl --user enable --now open0-update.timer"
+  elif linux_auto_update; then
+    say
+    say "Open0 updates itself: once a day it checks open0.dev for a newer version. To turn that off:"
+    say "  systemctl --user disable --now open0-update.timer"
+  fi
   case "$glibc" in
     2.3[5-8] | 2.3[5-8].*)
       say
