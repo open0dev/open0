@@ -143,9 +143,10 @@ platform :ios do
        "CURRENT_PROJECT_VERSION=#{Time.now.utc.strftime('%Y%m%d%H%M')}", "OPEN0_PRERELEASE=#{pre}", log: false)
     refuse_home_paths("../.build/direct/Porthole.xcarchive")
     File.write("#{out}/export.plist", { method: "developer-id", signingStyle: "automatic", teamID: team }.to_plist)
-    # Developer ID: a certificate on this Mac, or cloud signing with the account signed in to Xcode.
+    # Developer ID: a certificate on this Mac, or Apple's cloud signing. The App Store Connect key signs in for it,
+    # like the archive step, so the export doesn't depend on an Apple ID session in Xcode (those expire).
     sh("xcodebuild", "-exportArchive", "-archivePath", "#{out}/Porthole.xcarchive", "-exportPath", out,
-       "-exportOptionsPlist", "#{out}/export.plist", "-allowProvisioningUpdates", log: false)
+       "-exportOptionsPlist", "#{out}/export.plist", *auth, log: false)
     app, zip = "#{out}/Open0.app", "#{out}/Open0.zip"
     sh("ditto", "-c", "-k", "--keepParent", app, zip)
     sh("xcrun", "notarytool", "submit", zip, "--wait", "--key", p8, "--key-id", key[:key_id], "--issuer", key[:issuer_id], log: false)
