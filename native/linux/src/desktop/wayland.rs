@@ -24,6 +24,27 @@ pub fn helper_path() -> Option<PathBuf> {
     p.exists().then_some(p)
 }
 
+/// Where the helper keeps the portal's restore token: the choice made at the computer.
+pub fn token_path() -> Option<PathBuf> {
+    let config = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    Some(config.join("open0/portal-token"))
+}
+
+/// Written by the helper when the desktop allowed sharing but can't remember it, so it asks at the
+/// computer each time.
+pub fn asks_path() -> Option<PathBuf> {
+    Some(token_path()?.with_file_name("portal-asks"))
+}
+
+/// Whether someone allowed screen sharing at the computer (`open0 allow-screen`).
+pub fn screen_allowed() -> bool {
+    let token = token_path().and_then(|p| std::fs::read_to_string(p).ok()).is_some_and(|t| !t.trim().is_empty());
+    token || asks_path().is_some_and(|p| p.exists())
+}
+
 /// The helper of the newest screen session, which input goes to.
 #[derive(Default)]
 pub struct Helpers {

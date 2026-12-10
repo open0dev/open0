@@ -107,12 +107,20 @@ pub struct LinuxDesktop {
     helpers: Arc<wayland::Helpers>,
     /// The last time `available` looked, and what it found; looking runs `systemctl`.
     checked: Mutex<Option<(Instant, Option<SessionEnv>)>>,
+    /// The last time `blocker` looked, and what it found; looking loads OpenH264.
+    blocked: Mutex<Option<(Instant, Option<String>)>>,
     log: Arc<dyn Fn(&str) + Send + Sync>,
 }
 
 impl LinuxDesktop {
     pub fn new(log: Arc<dyn Fn(&str) + Send + Sync>) -> LinuxDesktop {
-        LinuxDesktop { input: Mutex::new(None), helpers: Arc::default(), checked: Mutex::new(None), log }
+        LinuxDesktop {
+            input: Mutex::new(None),
+            helpers: Arc::default(),
+            checked: Mutex::new(None),
+            blocked: Mutex::new(None),
+            log,
+        }
     }
 
     /// The session, if there is one that can be shared now: X11 that answers, or Wayland with
@@ -134,6 +142,28 @@ impl LinuxDesktop {
         usable
     }
 
+    /// What has to be done at the computer before its screen can be shared, if anything.
+    fn blocker(&self, env: &SessionEnv) -> Option<String> {
+        let mut blocked = self.blocked.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((at, b)) = &*blocked {
+            if at.elapsed() < Duration::from_secs(2) {
+                return b.clone();
+            }
+        }
+        let b = if encoder::load().is_err() {
+            Some("Screen sharing needs OpenH264 on this computer. At the computer, run: open0 get-openh264".to_string())
+        } else if env.wayland && !wayland::screen_allowed() {
+            Some(
+                "Screen sharing isn't allowed on this computer yet. At the computer, run: open0 allow-screen"
+                    .to_string(),
+            )
+        } else {
+            None
+        };
+        *blocked = Some((Instant::now(), b.clone()));
+        b
+    }
+
     fn with_input(&self, f: impl FnOnce(&mut x11::Input)) {
         let mut input = self.input.lock().unwrap_or_else(|e| e.into_inner());
         if input.as_ref().is_none_or(|i| !i.alive()) {
@@ -153,7 +183,11 @@ impl LinuxDesktop {
 
 impl Desktop for LinuxDesktop {
     fn available(&self) -> bool {
-        self.env().is_some()
+        self.env().is_some_and(|env| self.blocker(&env).is_none())
+    }
+
+    fn unavailable_reason(&self) -> Option<String> {
+        self.blocker(&self.env()?)
     }
 
     fn displays(&self) -> Vec<DisplayInfo> {

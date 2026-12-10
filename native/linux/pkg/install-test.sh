@@ -25,18 +25,41 @@ systemctl --user restart open0.service
 echo
 "$bin/open0" get-openh264 || echo "Screen sharing needs OpenH264: install your distribution's openh264 package, or run: open0 get-openh264"
 
+# ~/.local/bin is on the PATH of new sign-ins on most systems, but not of this terminal or of
+# terminals opened before then: add it for shells started from now on.
+newpath=''
 case ":$PATH:" in
   *":$bin:"*) ;;
-  *) echo; echo "Add $bin to your PATH to type open0 directly." ;;
+  *)
+    for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
+      if [ -f "$rc" ] && ! grep -qs '# Added by Open0' "$rc"; then
+        printf '\n# Added by Open0: its commands are in %s\ncase ":$PATH:" in *":%s:"*) ;; *) export PATH="%s:$PATH" ;; esac\n' \
+          "$bin" "$bin" "$bin" >> "$rc"
+      fi
+    done
+    newpath=1
+    ;;
 esac
+
+# On a Wayland desktop, ask now for screen sharing, while someone is at the computer.
+allowed=''
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+  echo
+  "$bin/open0" allow-screen && allowed=1
+fi
+
 cat <<MSG
 
 Next:
-  $bin/open0 pair        add your iPhone, iPad or Mac (scan the QR code with Open0)
-  $bin/open0 status      what's running
+  open0 pair        add your iPhone, iPad or Mac (scan the QR code with Open0)
+  open0 status      what's running
   journalctl --user -u open0 -f      the log
-
-Screen sharing: X11 desktops share right away. On a Wayland desktop (GNOME, KDE), run
-  $bin/open0 allow-screen
-once while you're at the computer: the desktop asks to share the screen, and Open0 remembers it.
 MSG
+if [ -n "$newpath" ]; then
+  echo
+  echo "Open a new terminal to type open0, or in this one run:  export PATH=\"$bin:\$PATH\""
+fi
+if [ "${XDG_SESSION_TYPE:-}" = wayland ] && [ -z "$allowed" ]; then
+  echo
+  echo "Screen sharing on this Wayland desktop needs a yes at the computer once: run  open0 allow-screen"
+fi
