@@ -5,10 +5,14 @@ on:
     paths: ['native/**', 'scripts/bootstrap.sh', '.github/workflows/linux.yml']
   pull_request:
     paths: ['native/**', 'scripts/bootstrap.sh', '.github/workflows/linux.yml']
+  # A release tagged linux-v<version> (a beta is a prerelease) gets the tarball attached by `package`.
+  release:
+    types: [published]
 permissions:
   contents: read
 jobs:
   native:
+    if: github.event_name != 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     defaults:
@@ -85,8 +89,11 @@ jobs:
   # 22.04+, Debian 12+, Fedora 36+ and the like. open0-wayland needs PipeWire 1.0's headers, so it is
   # built on the 24.04 runner (glibc 2.39: Ubuntu 24.04+, Debian 13, Fedora 40+). Uploaded as an artifact.
   package:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'linux-v')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,9 +127,15 @@ jobs:
           cp target/release/open0-wayland target-2204/release/
       - name: Tarball
         working-directory: native
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          name="open0-linux-$version-test-$(uname -m)"
+          if [ -n "$TAG" ]; then
+            name="open0-linux-${TAG#linux-v}-$(uname -m)"
+          else
+            version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+            name="open0-linux-$version-test-$(uname -m)"
+          fi
           ./target-2204/release/open0 version
           linux/pkg/make-tarball.sh "$name" target-2204/release
           echo "NAME=$name" >> "$GITHUB_ENV"
@@ -132,3 +145,10 @@ jobs:
           path: |
             native/${{ env.NAME }}.tar.gz
             native/${{ env.NAME }}.tar.gz.sha256
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        working-directory: native
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" "$NAME.tar.gz" "$NAME.tar.gz.sha256" --clobber --repo "$GITHUB_REPOSITORY"
