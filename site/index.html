@@ -32,18 +32,9 @@
     <div class="stores"><a class="badge" href="https://apps.apple.com/app/id6841967633"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"></a><a class="badge" href="https://apps.apple.com/app/id6842048253"><img src="badges/mac-app-store.svg" width="156" height="40" alt="Download on the Mac App Store"></a></div>
   </div>
   <div class="sea">
-    <div class="scene" role="img" aria-label="Illustration: a Mac desktop shown on an iPad and an iPhone">
-      <div class="pad"><div class="desk">
-        <div class="menubar"><i></i><b></b><b></b><b></b><span></span></div>
-        <div class="win w1"><div class="tl"><i></i><i></i><i></i></div><div class="body"><aside><i></i><i></i><i></i><i></i></aside><div class="doc"><i></i><i></i><i></i><i></i><i></i></div></div></div>
-        <div class="win w2"><div class="tl"><i></i><i></i><i></i></div><div class="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
-        <div class="dock"><i></i><i></i><i></i><i></i><i></i></div>
-      </div></div>
-      <div class="phone"><pre aria-hidden="true"><u>studio</u> ~ % uptime
-up 12 days
-<u>studio</u> ~ % git pull
-Already up to date.
-<u>studio</u> ~ % <em></em></pre><div class="keys"><i>esc</i><i>tab</i><i>ctrl</i><i>|</i><i>/</i></div></div>
+    <div class="scene">
+      <figure class="pad"><img src="hero-ipad.webp" width="1200" height="900" alt="Open0 on an iPad, showing a Mac's desktop with a code editor, a chart and notes"></figure>
+      <figure class="phone"><img src="hero-iphone.webp" width="520" height="1130" alt="Open0 on an iPhone, showing a terminal on the same Mac running swift test" loading="eager"></figure>
     </div>
   </div>
 </section>
@@ -107,9 +98,9 @@ Build complete
   <h2>Get Open0</h2>
   <p class="lead">Open0 is in early testing. Put it on each Mac you want to reach, then add the Mac on your iPhone or iPad.</p>
   <div class="get">
-    <article class="pick"><h3>Mac, from GitHub</h3><p class="price">Free</p><p>Everything, including terminals on this Mac. Needs macOS 14 and Apple silicon.</p><a class="btn" href="https://github.com/open0dev/open0/releases/download/v0.6.0/Open0-0.6.0.dmg">Download the DMG</a></article>
-    <article><h3>Mac App Store</h3><p class="price">Free</p><p>Share the screen and connect to other Macs. No terminal on this Mac.</p><a class="badge" href="https://apps.apple.com/app/id6842048253"><img src="badges/mac-app-store.svg" width="156" height="40" alt="Download on the Mac App Store"></a><p class="fine">In Apple’s review now; the link works once it’s approved.</p></article>
-    <article><h3>iPhone and iPad</h3><p class="price">Free + Premium</p><p>One app for both, on iOS 17 or later. Get Help and one computer's screen are free. Premium adds more computers, the terminal, files and more: yearly, or once for life.</p><a class="badge" href="https://apps.apple.com/app/id6841967633"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"></a></article>
+    <article class="pick"><h3>Mac, from GitHub</h3><p class="price">Free</p><p>Everything, including terminals on this Mac. Needs macOS 14 and Apple silicon.</p><div class="act"><a class="dl" href="/download/mac"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12 3a1 1 0 0 1 1 1v9.59l3.3-3.3a1 1 0 1 1 1.4 1.42l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.42l3.3 3.3V4a1 1 0 0 1 1-1zM5 19h14a1 1 0 1 1 0 2H5a1 1 0 1 1 0-2z"/></svg><span><small>Download the</small>DMG for Mac</span></a></div></article>
+    <article><h3>Mac App Store</h3><p class="price">Free <span class="tag">In Apple’s review</span></p><p>Share the screen and connect to other Macs. No terminal on this Mac. The link works once Apple approves it.</p><div class="act"><a class="badge" href="https://apps.apple.com/app/id6842048253"><img src="badges/mac-app-store.svg" width="156" height="40" alt="Download on the Mac App Store"></a></div></article>
+    <article><h3>iPhone and iPad</h3><p class="price">Free + Premium</p><p>One app for both, on iOS 17 or later. Get Help and one computer's screen are free. Premium adds more computers, the terminal, files and more: yearly, or once for life.</p><div class="act"><a class="badge" href="https://apps.apple.com/app/id6841967633"><img src="badges/app-store.svg" width="120" height="40" alt="Download on the App Store"></a></div></article>
   </div>
   <div class="script"><h3>Prefer Terminal?</h3><p>This downloads the same app, checks its checksum, signature and notarization, and puts it in Applications. It never uses sudo. <a href="install.sh">Read the script</a> first if you like.</p>
   <pre tabindex="0" aria-label="Install command">curl -fsSL https://open0.dev/install.sh | sh</pre></div>
