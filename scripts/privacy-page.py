@@ -58,7 +58,7 @@ def page():
 <meta name="theme-color" content="#BFEBD3">
 <link rel="canonical" href="https://open0.dev/privacy">
 <link rel="icon" href="icon.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
