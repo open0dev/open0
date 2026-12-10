@@ -54,8 +54,8 @@
   ],
   "rewrites": [
     {
-      "source": "/download/mac",
-      "destination": "/api/mac-dmg"
+      "source": "/download/:os(mac|windows)",
+      "destination": "/api/download?os=:os"
     }
   ]
 }
