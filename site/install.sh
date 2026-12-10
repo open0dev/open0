@@ -83,8 +83,8 @@ main() {
 
 # Open0 for Linux (beta): the host, so a Mac, iPhone or iPad can open a terminal or share this
 # computer's screen. Installs for this user only (~/.local/bin and a systemd user service).
-LINUX_VERSION=0.2.0-beta.1
-LINUX_SHA256=99f38726d8ac692c3c505fb64cb3ce313014150f3ad3a9a63dbc36279a1ab0d2
+LINUX_VERSION=0.2.0-beta.2
+LINUX_SHA256=2018844eb3d4351ef08bdd18a6a6a286496f0888c3be2a5296bcc2a08e1b2fb3
 
 linux_main() {
   say "Open0 for Linux is a beta: the terminal works; screen sharing is new, so tell us what breaks"
