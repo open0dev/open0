@@ -1061,9 +1061,16 @@ impl Inner {
         let probe = hello.probe == Some(true);
         let screen = self.features.screen_now().cloned();
         let kind = match (hello.kind.unwrap_or(SessionKind::Screen), &self.features.terminals, &screen) {
+            // No questions for a person here; a newer client's kind is refused the same way.
+            (SessionKind::Approve | SessionKind::Unknown, _, _) => {
+                let reason = format!("This {} doesn't ask questions on other devices.", self.noun);
+                let refused = Refused { code: Some("notAsked".into()), ..Refused::new(reason) };
+                return tx.send_json(MessageType::Refused, &refused);
+            }
             (SessionKind::Terminal, None, _) => {
                 let reason = format!("This {} doesn't offer a terminal.", self.noun);
-                return tx.send_json(MessageType::Refused, &Refused { reason, no_terminal: Some(true) });
+                return tx
+                    .send_json(MessageType::Refused, &Refused { no_terminal: Some(true), ..Refused::new(reason) });
             }
             // A probe only checks the way in, so it is answered with what this computer has.
             (SessionKind::Screen, _, None) if probe => SessionKind::Terminal,

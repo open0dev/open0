@@ -494,6 +494,7 @@ fn session_text(s: &SessionView) -> String {
     let kind = match s.kind {
         SessionKind::Terminal => "terminal",
         SessionKind::Screen => "screen",
+        SessionKind::Approve | SessionKind::Unknown => "other",
     };
     let via = match s.access {
         Access::Help => "help",

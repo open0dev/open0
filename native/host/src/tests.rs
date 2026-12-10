@@ -678,3 +678,11 @@ fn a_desktop_nobody_is_signed_in_to_is_refused_until_someone_is() {
     assert_eq!(ok.hosts_screen, None);
     assert_eq!(ok.displays.len(), 1);
 }
+
+#[test]
+fn an_approve_session_is_refused_with_its_code() {
+    let r = rig();
+    let p = pair(&r, Access::Trusted, "nodekey:phone").unwrap();
+    let refused = connect_as(&r, &p, None, Some(SessionKind::Approve), false).err().expect("refused");
+    assert_eq!(refused.code.as_deref(), Some("notAsked"));
+}
