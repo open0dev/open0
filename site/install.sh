@@ -85,8 +85,8 @@ main() {
 # computer's screen. Installs for this user only (~/.local/bin and a systemd user service), and
 # keeps itself up to date with a daily systemd user timer that runs this script again
 # (OPEN0_AUTO_UPDATE=0 when installing leaves it off; OPEN0_AUTO_UPDATE=1 is the timer's own run).
-LINUX_VERSION=0.2.0-beta.2
-LINUX_SHA256=2018844eb3d4351ef08bdd18a6a6a286496f0888c3be2a5296bcc2a08e1b2fb3
+LINUX_VERSION=0.2.0-beta.3
+LINUX_SHA256=6e2d7c54ef999caa139b0024b3b7f4583a1fc612c9d68b3fa3d12647a998bd76
 
 linux_data() { printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/open0"; }
 linux_units() { printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"; }
