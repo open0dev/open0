@@ -104,6 +104,7 @@ pub fn install(args: &[String]) -> i32 {
     }
     println!("Wrote {}.", path.display());
     crate::screen::install_autostart();
+    crate::screen::install_app_entry(&dir);
     if !(systemctl(&["--user", "daemon-reload"]) && systemctl(&["--user", "enable", "--now", "open0.service"])) {
         return 1;
     }
@@ -111,10 +112,21 @@ pub fn install(args: &[String]) -> i32 {
         .args(["show-user", &user, "--property=Linger", "--value"])
         .output()
         .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "yes");
+    // Lingering starts the user's services at boot, before anyone signs in, so the terminal is
+    // there after a restart. Most systems let people turn it on for themselves.
     if !lingering {
-        println!(
-            "To keep Open0 running when you're logged out, and start it at boot:\n  loginctl enable-linger {user}"
-        );
+        let on = Command::new("loginctl")
+            .args(["enable-linger", &user])
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if on {
+            println!("Open0 starts when this computer does, also before anyone signs in.");
+        } else {
+            println!(
+                "To keep Open0 running when you're logged out, and start it at boot:\n  sudo loginctl enable-linger {user}"
+            );
+        }
     }
     println!("Next: `open0 pair` adds a device.");
     0
@@ -127,6 +139,7 @@ pub fn uninstall(args: &[String]) -> i32 {
     }
     systemctl(&["--user", "disable", "--now", "open0.service"]);
     crate::screen::remove_autostart();
+    crate::screen::remove_app_entry();
     let path = user_unit_path();
     match std::fs::remove_file(&path) {
         Ok(()) => println!("Removed {}.", path.display()),

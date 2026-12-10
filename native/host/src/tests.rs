@@ -18,11 +18,16 @@ struct FakeDesktop {
     inputs: Mutex<Vec<InputEvent>>,
     /// Nobody signed in to the desktop.
     away: std::sync::atomic::AtomicBool,
+    /// Why, when it says.
+    why: Mutex<Option<String>>,
 }
 
 impl Desktop for FakeDesktop {
     fn available(&self) -> bool {
         !self.away.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    fn unavailable_reason(&self) -> Option<String> {
+        self.why.lock().unwrap().clone()
     }
     fn displays(&self) -> Vec<DisplayInfo> {
         vec![DisplayInfo { id: 1, name: "Display".into(), pixel_width: 1920, pixel_height: 1080 }]
@@ -663,6 +668,10 @@ fn a_desktop_nobody_is_signed_in_to_is_refused_until_someone_is() {
     assert_eq!(p.response.hosts_screen, Some(false), "no screen while nobody is signed in");
     let refused = connect(&r, &p, None).err().expect("refused");
     assert_eq!(refused.reason, "Nobody is signed in to this computer's desktop. Use Terminal.");
+    *desktop.why.lock().unwrap() = Some("At the computer, run: open0 allow-screen".into());
+    let refused = connect(&r, &p, None).err().expect("refused");
+    assert_eq!(refused.reason, "At the computer, run: open0 allow-screen", "the desktop's own reason");
+    *desktop.why.lock().unwrap() = None;
 
     desktop.away.store(false, std::sync::atomic::Ordering::SeqCst);
     let (_, ok) = connect(&r, &p, None).unwrap();

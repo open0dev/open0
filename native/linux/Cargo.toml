@@ -31,6 +31,8 @@ open0-tailcat = { path = "../tailcat" }
 chacha20poly1305 = "0.10"
 serde.workspace = true
 sha2.workspace = true
+# Pure Rust bzip2, for unpacking Cisco's OpenH264 download (not every system has bunzip2).
+bzip2 = "0.6.1"
 serde_json.workspace = true
 
 [target.'cfg(unix)'.dependencies]

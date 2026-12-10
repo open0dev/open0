@@ -45,6 +45,39 @@ pub fn install_autostart() {
     }
 }
 
+/// The app id desktops know Open0 by (`dev.open0.Open0`): the screen sharing portal asks for an
+/// installed desktop entry with that name before it lets the helper register under it.
+pub const APP_ID: &str = "dev.open0.Open0";
+
+fn app_entry_path() -> Option<PathBuf> {
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))?;
+    Some(data.join(format!("applications/{APP_ID}.desktop")))
+}
+
+/// Writes the hidden desktop entry for `open0` in `bin_dir`.
+pub fn install_app_entry(bin_dir: &std::path::Path) {
+    let Some(path) = app_entry_path() else { return };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let text = format!(
+        "[Desktop Entry]\nType=Application\nName=Open0\nComment=Share this computer's screen and terminal with your Open0 devices\nExec={} status\nTerminal=true\nNoDisplay=true\n",
+        bin_dir.join("open0").display()
+    );
+    if let Err(e) = std::fs::write(&path, text) {
+        eprintln!("Couldn't write {}: {e}", path.display());
+    }
+}
+
+pub fn remove_app_entry() {
+    if let Some(path) = app_entry_path() {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
 pub fn remove_autostart() {
     if let Some(path) = autostart_path() {
         let _ = std::fs::remove_file(path);
@@ -138,14 +171,11 @@ pub fn get_openh264(args: &[String]) -> i32 {
         }
         let url = format!("http://ciscobinary.openh264.org/{file}.bz2");
         println!("OpenH264 Video Codec provided by Cisco Systems, Inc.\nDownloading {url}…");
-        let downloaded = Command::new("sh")
-            .args(["-c", "curl -fsSL \"$1\" | bunzip2", "sh", &url])
-            .stderr(Stdio::inherit())
-            .output();
-        let data = match downloaded {
+        let downloaded = Command::new("curl").args(["-fsSL", "--retry", "2", &url]).stderr(Stdio::inherit()).output();
+        let packed = match downloaded {
             Ok(o) if o.status.success() && !o.stdout.is_empty() => o.stdout,
             Ok(_) => {
-                eprintln!("The download failed. It needs curl and bunzip2.");
+                eprintln!("The download failed.");
                 return 1;
             }
             Err(e) => {
@@ -153,6 +183,11 @@ pub fn get_openh264(args: &[String]) -> i32 {
                 return 1;
             }
         };
+        let mut data = Vec::new();
+        if let Err(e) = std::io::Read::read_to_end(&mut bzip2::read::BzDecoder::new(&packed[..]), &mut data) {
+            eprintln!("The download didn't unpack: {e}");
+            return 1;
+        }
         let got = sha256_hex(&data);
         if got != sha {
             eprintln!("The file doesn't match Cisco's SHA-256 ({got}), so it wasn't kept.");

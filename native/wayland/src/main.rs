@@ -27,6 +27,8 @@ mod linux {
     use open0_host::Out;
     use open0_linux::desktop::encoder::{self, Encoder};
     use open0_linux::desktop::helper::{self, Command, Ready};
+    use open0_linux::desktop::wayland::{asks_path, token_path};
+    use open0_linux::screen::APP_ID;
     use open0_proto::keymap::evdev_code;
     use open0_proto::{InputEvent, MessageType, MouseButton, QualityLevel};
     use pipewire as pw;
@@ -34,7 +36,6 @@ mod linux {
     use std::collections::HashSet;
     use std::io::{self, BufRead, Write};
     use std::os::fd::OwnedFd;
-    use std::path::PathBuf;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Condvar, Mutex};
     use std::thread;
@@ -49,14 +50,6 @@ mod linux {
 
     fn log(w: &Writer, line: &str) {
         send(w, helper::HELPER_LOG, line.as_bytes());
-    }
-
-    fn token_path() -> Option<PathBuf> {
-        let config = std::env::var_os("XDG_CONFIG_HOME")
-            .map(PathBuf::from)
-            .filter(|p| p.is_absolute())
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-        Some(config.join("open0/portal-token"))
     }
 
     fn save_token(token: &str) {
@@ -81,20 +74,46 @@ mod linux {
         fd: OwnedFd,
     }
 
+    /// Asks once, keeping the choice when the desktop allows that. A desktop that refuses a kept
+    /// choice (an old token, or no persistence for apps outside a sandbox) is asked again without.
     async fn open_portal(w: &Writer) -> ashpd::Result<Portal> {
+        // Newer portals know apps outside a sandbox only by a registered id. Older ones lack the
+        // registry and use the process instead, so a failure here is fine.
+        if let Ok(id) = ashpd::AppID::try_from(APP_ID) {
+            if let Err(e) = ashpd::register_host_app(id).await {
+                eprintln!("open0-wayland: no portal app registry ({e}); going on without it");
+            }
+        }
         let token = token_path().and_then(|p| std::fs::read_to_string(p).ok()).filter(|t| !t.trim().is_empty());
+        let first = open_portal_with(w, true, token.as_deref().map(str::trim)).await;
+        match first {
+            Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Other)) => {
+                eprintln!("open0-wayland: the portal refused a kept choice; asking without one");
+                if token.is_some() {
+                    if let Some(p) = token_path() {
+                        let _ = std::fs::remove_file(p);
+                    }
+                    if let r @ Ok(_) = open_portal_with(w, true, None).await {
+                        return r;
+                    }
+                }
+                open_portal_with(w, false, None).await
+            }
+            r => r,
+        }
+    }
+
+    async fn open_portal_with(w: &Writer, persist: bool, token: Option<&str>) -> ashpd::Result<Portal> {
         let rd = RemoteDesktop::new().await?;
         let sc = Screencast::new().await?;
         let session = rd.create_session(Default::default()).await?;
-        rd.select_devices(
-            &session,
-            SelectDevicesOptions::default()
-                .set_devices(DeviceType::KEYBOARD | DeviceType::POINTER)
-                .set_persist_mode(PersistMode::ExplicitlyRevoked)
-                .set_restore_token(token.as_deref().map(str::trim)),
-        )
-        .await?
-        .response()?;
+        let devices = SelectDevicesOptions::default().set_devices(DeviceType::KEYBOARD | DeviceType::POINTER);
+        let devices = if persist {
+            devices.set_persist_mode(PersistMode::ExplicitlyRevoked).set_restore_token(token)
+        } else {
+            devices
+        };
+        rd.select_devices(&session, devices).await?.response()?;
         let modes = sc.available_cursor_modes().await.unwrap_or(CursorMode::HIDDEN);
         let cursor = if modes.contains(CursorMode::EMBEDDED) { CursorMode::EMBEDDED } else { CursorMode::HIDDEN };
         sc.select_sources(
@@ -110,8 +129,18 @@ mod linux {
             log(w, "Asking at the computer to share the screen (the desktop shows a dialog).");
         }
         let selected = rd.start(&session, None, Default::default()).await?.response()?;
-        if let Some(t) = selected.restore_token() {
-            save_token(t);
+        match selected.restore_token() {
+            Some(t) => save_token(t),
+            None if persist && token.is_some() => {}
+            None => {
+                log(w, "This desktop can't remember the choice, so it asks at the computer each time.");
+                if let Some(p) = asks_path() {
+                    if let Some(dir) = p.parent() {
+                        let _ = std::fs::create_dir_all(dir);
+                    }
+                    let _ = std::fs::write(p, "");
+                }
+            }
         }
         let stream = selected.streams().first().ok_or(ashpd::Error::NoResponse)?;
         let node = stream.pipe_wire_node_id();
@@ -464,8 +493,11 @@ mod linux {
             Ok(p) => p,
             Err(e) => {
                 let why = match e {
-                    ashpd::Error::Response(_) => {
+                    ashpd::Error::Response(ashpd::desktop::ResponseError::Cancelled) => {
                         "the request to share the screen was declined or closed at the computer".to_string()
+                    }
+                    ashpd::Error::Response(_) => {
+                        "the desktop refused to share the screen (no dialog was shown, or it failed)".to_string()
                     }
                     e => format!("the screen sharing portal answered: {e}"),
                 };

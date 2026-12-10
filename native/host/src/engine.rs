@@ -61,6 +61,10 @@ pub trait Desktop: Send + Sync {
     fn available(&self) -> bool {
         true
     }
+    /// Why the screen can't be shared now, said to the device that asks. None: nobody is signed in.
+    fn unavailable_reason(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Sends one message to the session. Returns false once the session is gone. May block while
@@ -1064,7 +1068,10 @@ impl Inner {
             // A probe only checks the way in, so it is answered with what this computer has.
             (SessionKind::Screen, _, None) if probe => SessionKind::Terminal,
             (SessionKind::Screen, _, None) if self.features.desktop.is_some() => {
-                let reason = format!("Nobody is signed in to this {}'s desktop. Use Terminal.", self.noun);
+                let reason =
+                    self.features.desktop.as_ref().and_then(|d| d.unavailable_reason()).unwrap_or_else(|| {
+                        format!("Nobody is signed in to this {}'s desktop. Use Terminal.", self.noun)
+                    });
                 return Self::refuse(tx, &reason);
             }
             (SessionKind::Screen, _, None) => {
