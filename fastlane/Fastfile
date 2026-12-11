@@ -10,6 +10,9 @@
 #   fastlane ios direct       Build, sign (Developer ID) and notarize the direct Mac download. Publishes nothing.
 #                             prerelease:rc1 makes a release candidate (tag it v<version>-rc1, mark it a pre-release).
 #   fastlane ios beta       Build, sign and upload to TestFlight (never submits for review)
+#   fastlane ios store version:0.6.10 ios_build:<n> mac_build:<n>
+#                           Upload the store text in metadata/ and metadata-mac/ and pick the builds for that
+#                           version, set to release manually. Never submits: submit in App Store Connect.
 require "tmpdir"
 default_platform(:ios)
 BUNDLE_ID = "app.porthole.ios"
@@ -125,6 +128,24 @@ platform :ios do
     upload_to_testflight(api_key: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY], app_identifier: MAC_BUNDLE_ID,
                          app_platform: "osx", pkg: lane_context[SharedValues::PKG_OUTPUT_PATH],
                          skip_waiting_for_build_processing: true)
+  end
+
+  # The App Store text (name, subtitle, description, keywords, promotional text, URLs) for both apps, and
+  # the TestFlight build each version ships. Screenshots stay as they are in App Store Connect. The version
+  # is set to "Manually release": after approval, release iPhone and Mac together by hand.
+  desc "Upload store text and choose builds for a version (manual release, no submission)"
+  lane :store do |options|
+    version = options[:version].to_s
+    UI.user_error!("version must look like 0.6.10") unless version.match?(/\A\d+\.\d+\.\d+\z/)
+    key = connect_key
+    common = { api_key: key, app_version: version, skip_binary_upload: true, skip_screenshots: true,
+               automatic_release: false, submit_for_review: false, force: true, run_precheck_before_submit: false,
+               precheck_include_in_app_purchases: false }
+    [[:ios_build, BUNDLE_ID, "ios", "./metadata"], [:mac_build, MAC_BUNDLE_ID, "osx", "./metadata-mac"]].each do |opt, id, platform, path|
+      build = options[opt].to_s
+      next UI.important("No #{opt}: skipping #{id}") if build.empty?
+      deliver(**common, app_identifier: id, platform: platform, metadata_path: path, build_number: build)
+    end
   end
 
   # The Developer ID profile for the Mac app (its keychain groups need one), fetched with the API key.

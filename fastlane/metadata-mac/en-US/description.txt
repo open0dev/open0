@@ -1,9 +1,17 @@
-Open0 lets your iPhone, iPad and other Macs see and control this Mac, and lets this Mac connect to your other Macs. Nothing on your Mac is opened to the internet.
+Open0 lets your iPhone, iPad and other Macs see and control this Mac, and lets this Mac reach your other computers: Macs, Windows PCs and Linux computers. Nothing on your Mac is opened to the internet.
 
 LIVES IN THE MENU BAR
 • See who is connected, and disconnect them with a click
 • Add a device by scanning a code, or let your tailnet decide with Tailscale
 • Help someone: see their screen when they send you a link
+
+REACH YOUR OTHER COMPUTERS
+• See and control another Mac, a Windows PC or a Linux computer from this Mac
+• Shortcuts that fit each computer: Mission Control on a Mac, Start and Task Manager on Windows, Activities on Linux
+
+VIDEO CALLS
+• Talk with someone on their iPhone, iPad or Mac during a session, with video or voice only
+• Calls are free
 
 CONNECT YOUR WAY
 • Using Tailscale? Your tailnet's access rules decide who can connect. No pairing.
@@ -17,6 +25,6 @@ PRIVATE
 
 The App Store version can't open a terminal on this Mac, because of Apple's sandbox. For that, get the free Open0 for Mac download from open0.dev. Both are open source.
 
-Open0 is not affiliated with Apple or Tailscale.
+Open0 is not affiliated with Apple, Microsoft or Tailscale.
 
 Questions: support@open0.dev
