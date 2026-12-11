@@ -720,7 +720,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
 name = "open0-helper"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "open0-host",
  "open0-proto",
@@ -734,7 +734,7 @@ dependencies = [
 
 [[package]]
 name = "open0-host"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64",
  "open0-proto",
@@ -746,7 +746,7 @@ dependencies = [
 
 [[package]]
 name = "open0-linux"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "bzip2",
  "chacha20poly1305",
@@ -765,7 +765,7 @@ dependencies = [
 
 [[package]]
 name = "open0-proto"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "aes-gcm",
  "base64",
@@ -781,7 +781,7 @@ dependencies = [
 
 [[package]]
 name = "open0-pty"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "libc",
  "open0-host",
@@ -791,7 +791,7 @@ dependencies = [
 
 [[package]]
 name = "open0-tailcat"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "libloading",
  "serde",
@@ -800,7 +800,7 @@ dependencies = [
 
 [[package]]
 name = "open0-wayland"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ashpd",
  "open0-host",
