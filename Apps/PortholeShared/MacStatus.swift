@@ -145,7 +145,7 @@ extension HostsModel {
             status[h.id] = .off(String(localized: "Pair this device to use it"))
         case .success(let ok)?:
             if ok.hostID != h.id {
-                status[h.id] = .noAccess(String(localized: "Another Mac answered at this address"))
+                status[h.id] = .noAccess(String(localized: "Another computer answered at this address"))
             } else if ok.needsApproval == true {
                 status[h.id] = .noAccess(String(localized: "Not allowed yet: connect to ask"))
                 setAllowed(false, for: h)

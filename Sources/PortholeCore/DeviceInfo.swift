@@ -14,7 +14,24 @@ public struct DeviceInfo: Codable, Sendable, Hashable {
     public var os: String?              // "macOS 27.2"
 
     public enum Kind: String, CaseIterable, Sendable {
-        case macbook, macmini, macstudio, macpro, imac, mac, iphone, ipad
+        /// `pc` is Windows (Open0 for Windows), `linux` Open0 for Linux. Both send these from the Rust host.
+        case macbook, macmini, macstudio, macpro, imac, mac, iphone, ipad, linux, pc
+    }
+
+    /// The system the other end runs, for wording and the shortcuts a session offers.
+    public enum Platform: Sendable {
+        case mac, windows, linux
+        /// A kind this version doesn't know (a newer host, or one an older version saved blank).
+        case other
+    }
+
+    public var platform: Platform {
+        switch Kind(rawValue: kind) {
+        case .macbook, .macmini, .macstudio, .macpro, .imac, .mac, .iphone, .ipad: .mac
+        case .pc: .windows
+        case .linux: .linux
+        case nil: .other
+        }
     }
 
     public init(kind: Kind, model: String?, os: String?) {
@@ -31,7 +48,8 @@ public struct DeviceInfo: Codable, Sendable, Hashable {
         case .macpro: "macpro.gen3"
         case .iphone: "iphone"
         case .ipad: "ipad"
-        case .imac, .mac, nil: "desktopcomputer"
+        case .pc: "pc"
+        case .imac, .mac, .linux, nil: "desktopcomputer"
         }
     }
 

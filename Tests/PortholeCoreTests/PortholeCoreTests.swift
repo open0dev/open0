@@ -192,15 +192,37 @@ final class MiscTests: XCTestCase {
     }
 
     func testMacShortcutsAreControlArrows() {
-        func macCodes(_ s: MacShortcut) -> [UInt16?] {
+        func macCodes(_ s: SystemShortcut) -> [UInt16?] {
             s.events.map { (e: InputEvent) -> UInt16? in if case let .key(usage, _) = e { return KeyMap.macKeyCode(forHIDUsage: usage) } else { return nil } }
         }
         XCTAssertEqual(macCodes(.missionControl), [0x3B, 0x7E, 0x7E, 0x3B])     // Control, Up
         XCTAssertEqual(macCodes(.appWindows), [0x3B, 0x7D, 0x7D, 0x3B])         // Control, Down
-        for s in MacShortcut.allCases {
-            let downs = s.events.map { (e: InputEvent) -> Bool? in if case let .key(_, down) = e { return down } else { return nil } }
-            XCTAssertEqual(downs, [true, true, false, false])                   // nothing left held
+        XCTAssertEqual(SystemShortcut.available(on: .mac), [.missionControl, .appWindows])
+    }
+
+    func testShortcutsFitEachSystemAndLeaveNothingHeld() {
+        XCTAssertEqual(SystemShortcut.available(on: .windows), [.start, .switchWindows, .taskManager])
+        XCTAssertEqual(SystemShortcut.available(on: .linux), [.activities, .runCommand])
+        XCTAssertEqual(SystemShortcut.available(on: .other), [])
+        func usages(_ s: SystemShortcut) -> [UInt16] {
+            s.events.compactMap { (e: InputEvent) -> UInt16? in if case let .key(usage, _) = e { return usage } else { return nil } }
         }
+        XCTAssertEqual(usages(.switchWindows), [0xE0, 0xE2, 0x2B, 0x2B, 0xE2, 0xE0])  // Control, Alt, Tab
+        XCTAssertEqual(usages(.runCommand), [0xE2, 0x3B, 0x3B, 0xE2])                 // Alt, F2
+        for s in SystemShortcut.allCases {
+            var held = Set<UInt16>()
+            for case let .key(usage, down) in s.events { if down { held.insert(usage) } else { held.remove(usage) } }
+            XCTAssertTrue(held.isEmpty, s.rawValue)
+        }
+    }
+
+    func testWindowsAndLinuxKindsAreKept() {
+        XCTAssertEqual(DeviceInfo(kind: .pc, model: "Windows PC", os: nil).checked.platform, .windows)
+        XCTAssertEqual(DeviceInfo(kind: .linux, model: nil, os: nil).checked.platform, .linux)
+        XCTAssertEqual(DeviceInfo(kind: .macmini, model: nil, os: nil).checked.platform, .mac)
+        var future = DeviceInfo(kind: .mac, model: nil, os: nil)
+        future.kind = "toaster"
+        XCTAssertEqual(future.checked.platform, .other)
     }
 
     func testArrowsAndFunctionKeysCarryFnFlag() {

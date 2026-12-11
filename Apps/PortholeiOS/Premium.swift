@@ -212,7 +212,7 @@ struct PaywallView: View {
 
     private var heading: String {
         switch premium.plan {
-        case .none: String(localized: "Your Macs, from anywhere")
+        case .none: String(localized: "Your computers, from anywhere")
         case .yearly: String(localized: "You have Premium")
         case .lifetime: String(localized: "You have Premium for life")
         }

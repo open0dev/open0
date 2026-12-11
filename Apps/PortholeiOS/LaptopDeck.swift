@@ -7,6 +7,7 @@ import SwiftUI
 
 struct LaptopDeck: View {
     let held: Set<UInt16>
+    var platform: DeviceInfo.Platform = .mac
     let tap: (UInt16) -> Void
     let toggle: (UInt16) -> Void
 
@@ -18,7 +19,21 @@ struct LaptopDeck: View {
         var id: UInt16 { usage }
     }
 
-    static let rows: [[Key]] = {
+    /// ⌃ and ⌥ read ctrl and alt on a PC or Linux. ⌘ stays: they turn it into Control by default, for Mac habits.
+    var rows: [[Key]] {
+        platform == .mac ? Self.macRows : Self.macRows.map { row in
+            row.map { k in
+                switch k.usage {
+                case KeyMap.HID.leftControl, KeyMap.HID.leftOption:
+                    Key(label: k.usage == KeyMap.HID.leftControl ? platform.controlLabel : platform.optionLabel,
+                        usage: k.usage, width: k.width, modifier: k.modifier)
+                default: k
+                }
+            }
+        }
+    }
+
+    static let macRows: [[Key]] = {
         func keys(_ s: String) -> [Key] {
             s.compactMap { c in InputSurfaceView.hidUsage(for: Character(c.lowercased())).map { Key(label: String(c), usage: $0) } }
         }
@@ -36,9 +51,10 @@ struct LaptopDeck: View {
 
     var body: some View {
         VStack(spacing: 5) {
-            ForEach(Self.rows.indices, id: \.self) { i in
+            let all = rows
+            ForEach(all.indices, id: \.self) { i in
                 GeometryReader { g in
-                    let row = Self.rows[i]
+                    let row = all[i]
                     let unit = (g.size.width - 5 * CGFloat(row.count - 1)) / row.reduce(0) { $0 + $1.width }
                     HStack(spacing: 5) {
                         ForEach(row) { key in

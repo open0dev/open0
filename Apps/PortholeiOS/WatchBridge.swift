@@ -135,7 +135,7 @@ final class WatchBridge: NSObject, ObservableObject {
                 return reply(false, String(localized: "This request has ended."))
             }
             guard let send = answerHandler else {
-                return reply(false, String(localized: "Update Open0 on this Mac to answer from your Watch."))
+                return reply(false, String(localized: "Update Open0 on this computer to answer from your Watch."))
             }
             let took = await send(r, allow)
             settled(id)
@@ -144,13 +144,13 @@ final class WatchBridge: NSObject, ObservableObject {
 
         case .disconnect(_, let session):
             guard let l = live.removeValue(forKey: session) else {
-                return reply(false, String(localized: "Update Open0 on this Mac to disconnect other devices from your Watch."))
+                return reply(false, String(localized: "Update Open0 on this computer to disconnect other devices from your Watch."))
             }
             l.stop()
             return reply(true, String(localized: "Disconnected."))
 
         case .stopAI:
-            return reply(false, String(localized: "Update Open0 on this Mac to stop AI apps from your Watch."))
+            return reply(false, String(localized: "Update Open0 on this computer to stop AI apps from your Watch."))
 
         case .endAll(let pause):
             let n = live.count
@@ -159,8 +159,8 @@ final class WatchBridge: NSObject, ObservableObject {
             var text = n == 1 ? String(localized: "Ended this iPhone's session.") : String(localized: "Ended this iPhone's \(n) sessions.")
             if n == 0 { text = String(localized: "This iPhone had no sessions open.") }
             // Other devices' sessions and the pause need the Mac's `endAll` (docs/WATCH.md); never claim more than happened.
-            text += " " + (pause != nil ? String(localized: "Other devices and the pause need Open0 on your Macs to be updated.")
-                                        : String(localized: "Other devices need Open0 on your Macs to be updated."))
+            text += " " + (pause != nil ? String(localized: "Other devices and the pause need Open0 on your computers to be updated.")
+                                        : String(localized: "Other devices need Open0 on your computers to be updated."))
             return reply(n > 0, text)
         }
     }

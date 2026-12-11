@@ -51,7 +51,7 @@ enum UnlockStore {
     }
 
     static func save(_ password: String, for hostID: String) throws {
-        guard UnlockSeal.isUsable(password) else { throw WireError.unexpected(String(localized: "Enter the Mac's password, up to \(UnlockSeal.maxPassword) bytes.")) }
+        guard UnlockSeal.isUsable(password) else { throw WireError.unexpected(String(localized: "Enter the computer's password, up to \(UnlockSeal.maxPassword) bytes.")) }
         guard available, let access = SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, .biometryCurrentSet, nil) else {
             throw WireError.unexpected(String(localized: "Set up Face ID or Touch ID on this device first."))
         }

@@ -43,9 +43,9 @@ struct MacsView: View {
             if hosts.hosts.isEmpty {
                 VStack(spacing: 12) {
                     AppGlyph(size: 72)
-                    Text("Control your other Macs").font(.title3.weight(.semibold))
-                    Text("Install Open0 on the other Mac, then add it here.").foregroundStyle(.secondary)
-                    Button("Add a Mac…") { adding = true }.buttonStyle(.borderedProminent).controlSize(.large)
+                    Text("Control your other computers").font(.title3.weight(.semibold))
+                    Text("Install Open0 on the other computer, then add it here.").foregroundStyle(.secondary)
+                    Button("Add a Computer…") { adding = true }.buttonStyle(.borderedProminent).controlSize(.large)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
@@ -56,7 +56,7 @@ struct MacsView: View {
         .toolbar {
             Button { openWindow(id: "help") } label: { Label("Help Someone", systemImage: "person.2.wave.2") }
                 .help("Help someone with their iPhone or iPad")
-            Button { adding = true } label: { Label("Add a Mac", systemImage: "plus") }
+            Button { adding = true } label: { Label("Add a Computer", systemImage: "plus") }
         }
         .sheet(isPresented: $adding) { AddMacSheet() }
         .sheet(item: $savingPassword) { SavePasswordSheet(host: $0) }
@@ -72,11 +72,11 @@ struct MacsView: View {
         .confirmationDialog("Forget \(removing?.name ?? "this Mac")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget"), role: .destructive) { if let r = removing { hosts.remove(r) }; removing = nil }
         }
-        .alert("Rename this Mac", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { host in
+        .alert("Rename this computer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { host in
             TextField(host.macName ?? host.name, text: $newName)
             Button("Rename") { hosts.rename(host, to: newName) }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in Text("Only changes the name in your list. Leave it empty to use the Mac's own name.") }
+        } message: { _ in Text("Only changes the name in your list. Leave it empty to use the computer's own name.") }
         .onAppear { ClientWindows.appeared(); hosts.refreshStatus() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hosts.refreshStatus() }
         .onDisappear { ClientWindows.disappeared() }
@@ -133,7 +133,7 @@ struct MacsView: View {
                 if !own { UnlockMenuItems(host: host) { savingPassword = host } }
                 if !own { Button("History…") { historyFor = host } }
                 Button("Rename…") { newName = host.name; renaming = host }
-                if !own || !hosts.syncOn { Button("Forget This Mac…", role: .destructive) { removing = host } }
+                if !own || !hosts.syncOn { Button("Forget This Computer…", role: .destructive) { removing = host } }
             } label: { Image(systemName: "ellipsis.circle") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                 .accessibilityLabel("Options for \(host.name)")
@@ -152,7 +152,7 @@ struct AddMacSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Add a Mac").font(.title2.weight(.semibold))
+            Text("Add a Computer").font(.title2.weight(.semibold))
             if finder.searching || finder.canSearch {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
@@ -170,13 +170,13 @@ struct AddMacSheet: View {
                         }
                     }
                     if !finder.searching, finder.found.isEmpty {
-                        Text("No other Macs with Open0 found.").font(.caption).foregroundStyle(.secondary)
+                        Text("No other computers with Open0 found.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
             TextField("Name, Tailscale IP or Open0 link", text: $text)
                 .textFieldStyle(.roundedBorder).onSubmit(add)
-            Text("On your tailnet: type the other Mac's name. Otherwise, choose Add a Device on that Mac, then Copy Link, and paste it here.")
+            Text("On your tailnet: type the other computer's name. Otherwise, choose Add a Device on that computer, then Copy Link, and paste it here.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let status { Text(status).foregroundStyle(busy ? Color.secondary : .orange).fixedSize(horizontal: false, vertical: true) }
             HStack {
@@ -204,7 +204,7 @@ struct AddMacSheet: View {
         status = String(localized: "Connecting…")
         Task {
             do {
-                if let invite { _ = try await hosts.add(invite) { status = String(localized: "Allow it on the other Mac if it shows this code: \($0)") } } else { _ = try await hosts.addTailnetMac(name: entry) }
+                if let invite { _ = try await hosts.add(invite) { status = String(localized: "Allow it on the other computer if it shows this code: \($0)") } } else { _ = try await hosts.addTailnetMac(name: entry) }
                 dismiss()
             } catch {
                 busy = false
@@ -265,13 +265,12 @@ struct ClientSessionView: View {
                 MacExtras(extras: model.extras)
                 Toggle(isOn: $showTrackpad) { Label("Trackpad", systemImage: "computermouse") }
                     .help("Show an on-screen trackpad")
-                // Control-Up and Control-Down here would open this Mac's Mission Control.
-                Button { model.send(.missionControl) } label: { Label("Mission Control", systemImage: "rectangle.3.group") }
-                    .help("Show Mission Control on \(model.host.name)")
-                    .disabled(model.state != .connected)
-                Button { model.send(.appWindows) } label: { Label("App Windows", systemImage: "macwindow.on.rectangle") }
-                    .help("Show the front app's windows on \(model.host.name)")
-                    .disabled(model.state != .connected)
+                // Control-Up and Control-Down here would open this Mac's Mission Control. Only the other computer's own.
+                ForEach(SystemShortcut.available(on: model.platform), id: \.self) { shortcut in
+                    Button { model.send(shortcut) } label: { Label(shortcut.title, systemImage: shortcut.symbol) }
+                        .help(shortcut.help(on: model.host.name))
+                        .disabled(model.state != .connected)
+                }
             }
             if let call = model.call, model.state == .connected { CallToolbarButton(call: call) }
             if #available(macOS 15, *) {
@@ -337,7 +336,7 @@ private struct HistoryToolbarButton: View {
 
     var body: some View {
         Button { open = true } label: { Label("Clipboard History", systemImage: "list.clipboard") }
-            .help("Recently copied items — choose one to copy here and on the Mac")
+            .help("Recently copied items — choose one to copy here and on the computer")
             .popover(isPresented: $open, arrowEdge: .bottom) {
                 ClipboardHistoryList(history: history, toBoth: true) { content in
                     history.copyLocal(content)
@@ -365,18 +364,18 @@ private struct MacExtras: View {
                     Toggle("Fit to this window", isOn: Binding(get: { extras.fitted }, set: { extras.setFitted($0) }))
                 }
             } label: { Label("Display", systemImage: "display.2") }
-                .help("Choose a display, or fit the Mac to this window")
+                .help("Choose a display, or fit the computer to this window")
         }
         if extras.hasAudio {
             Toggle(isOn: Binding(get: { extras.soundOn }, set: { extras.setSound($0) })) {
                 Label("Sound", systemImage: extras.soundOn ? "speaker.wave.2.fill" : "speaker.slash")
             }
-            .help("Play the other Mac's sound here")
+            .help("Play the other computer's sound here")
         }
         if extras.hasClipboard {
             Menu {
-                Button("Copy from the Other Mac") { extras.copyFromMac() }
-                Button("Paste to the Other Mac") { extras.pasteToMac() }
+                Button("Copy from the Other Computer") { extras.copyFromMac() }
+                Button("Paste to the Other Computer") { extras.pasteToMac() }
                 Divider()
                 Button("Send Files…") { choosing = true }
             } label: { Label("Clipboard and Files", systemImage: "doc.on.clipboard") }

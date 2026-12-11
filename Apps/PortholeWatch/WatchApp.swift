@@ -95,7 +95,7 @@ struct HomeView: View {
             }
             Section {
                 if model.state.macs.isEmpty {
-                    Text("Add a Mac in Open0 on your iPhone.")
+                    Text("Add a computer in Open0 on your iPhone.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(model.state.macs) { m in

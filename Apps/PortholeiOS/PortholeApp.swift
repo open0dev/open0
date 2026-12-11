@@ -169,7 +169,7 @@ struct HomeView: View {
                     if #available(iOS 27, *) { HelpBar() }
                 }
             }
-            .navigationTitle("Macs")
+            .navigationTitle("Computers")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showPrivacy = true } label: { Image(systemName: "gearshape") }
@@ -191,11 +191,11 @@ struct HomeView: View {
             .sheet(isPresented: $showPrivacy) { SettingsView { kind in
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { active = OpenRequest(host: DemoMac.host, kind: kind) }      // after the sheet closes
                 }.themed().environmentObject(hosts).environmentObject(clipboard) }
-            .alert("Rename this Mac", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { host in
+            .alert("Rename this computer", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { host in
                 TextField(host.macName ?? host.name, text: $newName)
                 Button("Rename") { hosts.rename(host, to: newName) }
                 Button("Cancel", role: .cancel) {}
-            } message: { _ in Text("Only changes the name in your list. Leave it empty to use the Mac's own name.") }
+            } message: { _ in Text("Only changes the name in your list. Leave it empty to use the computer's own name.") }
             .alert(naming?.title ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } }), presenting: naming) { what in
                 TextField("Group name", text: $groupName)
                 Button(what.isNew ? String(localized: "Create") : String(localized: "Rename")) { nameGroup(what) }
@@ -357,7 +357,7 @@ struct HomeView: View {
             }
         }
         Button(role: .destructive) { groups.value.forget(host.id); hosts.remove(host) } label: {
-            Label(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Mac"), systemImage: "trash")
+            Label(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Computer"), systemImage: "trash")
         }
     }
 
@@ -468,8 +468,8 @@ struct HomeView: View {
         .padding(.horizontal, 10).padding(.vertical, 5)
         .background(color.opacity(0.14), in: Capsule())
         .accessibilityElement(children: .combine)
-        .accessibilityHint(onTailnet ? String(localized: "Macs on your tailnet connect with no pairing.")
-                                     : String(localized: "Macs paired for Direct still work."))
+        .accessibilityHint(onTailnet ? String(localized: "Computers on your tailnet connect with no pairing.")
+                                     : String(localized: "Computers paired for Direct still work."))
     }
 
     private var addLocked: Bool { premium.required && !FreeTier.canAdd(hosts.hosts, premium: premium.unlocked) }
@@ -506,12 +506,12 @@ struct HomeView: View {
     private var emptyState: some View {
         VStack(spacing: 14) {
             AppGlyph(size: 72).padding(.top, 40)
-            Text("Control your Macs from anywhere").font(.title3.weight(.semibold))
-            Text("Install Open0 on your Mac, then add it here. With Tailscale there's no pairing. Without it, scan a code once.")
+            Text("Control your computers from anywhere").font(.title3.weight(.semibold))
+            Text("Install Open0 on your computer, then add it here. With Tailscale there's no pairing. Without it, scan a code once.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 .frame(maxWidth: 460)
             Button { add() } label: {
-                Label("Add a Mac", systemImage: "plus").frame(maxWidth: 260)
+                Label("Add a Computer", systemImage: "plus").frame(maxWidth: 260)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -581,7 +581,7 @@ private struct AskRoute: ViewModifier {
             Button(ConnectionMode.tailscale.label) { choose(r, .tailscale) }
             Button("Cancel", role: .cancel) {}
         } message: { _ in
-            Text("Direct uses the pairing this device already has. With Tailscale, the Mac asks to allow this device the first time. Open0 remembers your choice: change it in this Mac's info.")
+            Text("Direct uses the pairing this device already has. With Tailscale, the computer asks to allow this device the first time. Open0 remembers your choice: change it in this computer's info.")
         }
     }
 
@@ -879,7 +879,7 @@ struct AddMacView: View {
             }
             .background(style.background)
             .task { if initial == nil, onTailnet { await finder.search(hosts) } }
-            .navigationTitle("Add a Mac")
+            .navigationTitle("Add a Computer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
@@ -901,7 +901,7 @@ struct AddMacView: View {
                 }
             }
             if !finder.searching, finder.found.isEmpty {
-                Text("No other Macs with Open0 found. Macs need Open0 0.3.3 or later from GitHub to find others.")
+                Text("No other computers with Open0 found. Macs need Open0 0.3.3 or later from GitHub to find others.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             VStack(spacing: 0) {
@@ -928,7 +928,7 @@ struct AddMacView: View {
     // Tailcat: scan once; stays trusted while used.
     private var scanForm: some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle(onTailnet ? "Or scan the code on your Mac" : "Scan the code on your Mac")
+            sectionTitle(onTailnet ? "Or scan the code on your computer" : "Scan the code on your computer")
             if DataScannerViewController.isSupported && DataScannerViewController.isAvailable {
                 QRScannerView { text in
                     if !busy, let invite = PairingInvite(string: text) { add(invite) }
@@ -937,7 +937,7 @@ struct AddMacView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(.tint.opacity(0.4), lineWidth: 2))
             }
-            Text("On your Mac, open the Open0 menu and choose **Add Device**.")
+            Text("On your computer, open the Open0 menu and choose **Add Device**.")
                 .font(.footnote).foregroundStyle(.secondary)
             DisclosureGroup("Paste a link instead", isExpanded: $showPaste) {
                 HStack {
@@ -973,7 +973,7 @@ struct AddMacView: View {
                 Text("No pairing. Your tailnet's access rules decide who can connect.")
                     .font(.footnote).foregroundStyle(.secondary)
                 Button(action: addByName) {
-                    Text(busy ? String(localized: "Connecting…") : String(localized: "Add Mac")).frame(maxWidth: .infinity)
+                    Text(busy ? String(localized: "Connecting…") : String(localized: "Add Computer")).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -981,7 +981,7 @@ struct AddMacView: View {
             }
             .padding(.top, 8)
         } label: {
-            Text("Type a Mac name or Tailscale address").font(.callout)
+            Text("Type a computer name or Tailscale address").font(.callout)
         }
     }
 
@@ -992,7 +992,7 @@ struct AddMacView: View {
             Text(invite.isTailcatPairing ? String(localized: "This pairs for Direct. The link works once and expires in a few minutes.")
                                          : String(localized: "Open0 checks that it is on your tailnet. Add it only if you trust where this link came from."))
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            Button { add(invite) } label: { Text(busy ? String(localized: "Connecting…") : String(localized: "Add Mac")).frame(maxWidth: .infinity) }
+            Button { add(invite) } label: { Text(busy ? String(localized: "Connecting…") : String(localized: "Add Computer")).frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(busy)
         }
     }
@@ -1006,7 +1006,7 @@ struct AddMacView: View {
         run(invite.isTailcatPairing ? String(localized: "Pairing with \(invite.hostName)…") : String(localized: "Connecting to \(invite.hostName)…")) {
             try await hosts.add(invite) { code in
                 pairingCode = code
-                status = String(localized: "Allow it on the Mac if it shows the same code.")
+                status = String(localized: "Allow it on the computer if it shows the same code.")
             }
         }
     }

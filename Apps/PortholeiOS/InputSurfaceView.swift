@@ -555,7 +555,7 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     private func setUpAccessibility() {
         isAccessibilityElement = true
         accessibilityTraits = .allowsDirectInteraction
-        accessibilityHint = String(localized: "Gestures here control the Mac. Actions has clicks, scrolling, the keyboard and more.")
+        accessibilityHint = String(localized: "Gestures here control the computer. Actions has clicks, scrolling, the keyboard and more.")
         func action(_ name: String, _ run: @escaping (InputSurfaceView) -> Void) -> UIAccessibilityCustomAction {
             UIAccessibilityCustomAction(name: name) { [weak self] _ in
                 guard let self else { return false }

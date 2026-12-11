@@ -105,6 +105,9 @@ final class SessionModel: ObservableObject {
 
     /// What the Mac said it is, the key it proved if it answered as this Mac, the ID it gave, and the way in.
     private let onConnected: (DeviceInfo?, Data?, String, ConnectionMode) -> Void
+    /// What the computer runs: what it said when it answered, else what it said last time. A host saved before
+    /// it said anything is a Mac (only Macs were hosts then).
+    @Published private(set) var platform: DeviceInfo.Platform = .mac
     /// The Mac said whether it can open terminals.
     private let onHostsTerminal: (Bool) -> Void
     /// The Mac's person removed this device.
@@ -117,6 +120,7 @@ final class SessionModel: ObservableObject {
         self.kind = kind
         self.onConnected = onConnected
         self.onHostsTerminal = onHostsTerminal
+        platform = host.device?.platform ?? .mac
     }
 
     func start() {
@@ -144,6 +148,7 @@ final class SessionModel: ObservableObject {
                     return
                 }
                 session = s
+                if let d = s.authOK.device?.checked { platform = d.platform }
                 route = s.route
                 connectedAt = Date()
                 (fpsTotal, fpsSamples, latencyTotal, latencySamples) = (0, 0, 0, 0)
@@ -234,8 +239,8 @@ final class SessionModel: ObservableObject {
         session?.channel.send(.input, json: event)
     }
 
-    /// Mission Control or App Exposé on the other Mac.
-    func send(_ shortcut: MacShortcut) {
+    /// Mission Control on a Mac, the Start menu on a PC, and the like.
+    func send(_ shortcut: SystemShortcut) {
         shortcut.events.forEach(send)
     }
 
@@ -296,7 +301,7 @@ final class SessionModel: ObservableObject {
                 unlockSent = true
                 channel.send(.unlock, json: r)
                 try? await Task.sleep(for: .seconds(20))
-                if session?.channel === channel, unlocking { unlocking = false; unlockMessage = String(localized: "The Mac didn't answer. Type the password instead.") }
+                if session?.channel === channel, unlocking { unlocking = false; unlockMessage = String(localized: "The computer didn't answer. Type the password instead.") }
             } catch {
                 unlocking = false
                 switch error as? UnlockStore.Problem {
@@ -320,10 +325,10 @@ final class SessionModel: ObservableObject {
             unlockMessage = String(localized: "The saved password didn't work.")
         case .unknownKey:
             UnlockStore.pause(host.id)
-            unlockMessage = String(localized: "The Mac no longer accepts the saved password. Save it again.")
+            unlockMessage = String(localized: "The computer no longer accepts the saved password. Save it again.")
         case .cantType:
             UnlockStore.pause(host.id)
-            unlockMessage = String(localized: "The Mac's keyboard layout can't type the saved password.")
+            unlockMessage = String(localized: "The computer's keyboard layout can't type the saved password.")
         case .refused: unlockMessage = String(localized: "Couldn't log in. Type the password instead.")
         }
     }

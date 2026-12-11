@@ -23,7 +23,7 @@ enum AccessReminder {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Your access is about to end")
         // The Mac's name stays out of the text: it can show on the lock screen.
-        content.body = String(localized: "A Mac you haven't used for a while will remove this device soon. Open Open0 and connect to keep access.")
+        content.body = String(localized: "A computer you haven't used for a while will remove this device soon. Open Open0 and connect to keep access.")
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(60, date.timeIntervalSince(now)), repeats: false)
         try? await center.add(UNNotificationRequest(identifier: id(host.id), content: content, trigger: trigger))

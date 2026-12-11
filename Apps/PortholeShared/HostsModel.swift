@@ -255,7 +255,7 @@ final class HostsModel: ObservableObject {
             syncProblem = nil
         } catch {
             if case SyncStore.Failure.keychain(let status) = error, status == errSecInteractionNotAllowed { return }   // locked: next time
-            syncProblem = String(localized: "Couldn't reach iCloud Keychain. Your Macs here are unchanged.")
+            syncProblem = String(localized: "Couldn't reach iCloud Keychain. Your computers here are unchanged.")
         }
     }
 
@@ -354,13 +354,13 @@ final class HostsModel: ObservableObject {
             // addresses never change by themselves.
             let old = merged.routes
             if host.deviceSecret == nil, let a = old.tailscaleEndpoint, let b = host.routes.tailscaleEndpoint, a != b {
-                throw ConnectorError.noRoute(String(localized: "You already have \(merged.name), with another address. To use the new one, forget that Mac first."))
+                throw ConnectorError.noRoute(String(localized: "You already have \(merged.name), with another address. To use the new one, forget that computer first."))
             }
             if host.deviceSecret != nil, let a = old.tailcatAddress, a != host.routes.tailcatAddress {
-                throw ConnectorError.noRoute(String(localized: "You already have \(merged.name), with another address. If you reset Open0 on it, forget that Mac first."))
+                throw ConnectorError.noRoute(String(localized: "You already have \(merged.name), with another address. If you reset Open0 on it, forget that computer first."))
             }
             if let a = merged.hostKey, let b = host.hostKey, a != b {
-                throw ConnectorError.noRoute(String(localized: "You already have \(merged.name), and this Mac couldn't prove it's the same one. If you reset Open0 on it, forget that Mac first."))
+                throw ConnectorError.noRoute(String(localized: "You already have \(merged.name), and this computer couldn't prove it's the same one. If you reset Open0 on it, forget that computer first."))
             }
             if merged.hostKey == nil { merged.hostKey = host.hostKey }
             if merged.macName != nil { merged.macName = host.name } else { merged.name = host.name }
@@ -456,9 +456,9 @@ enum ConnectorError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notThisMac:
-            return String(localized: "This isn't the Mac you added: it couldn't prove it's the same Open0. If Open0 was reinstalled or reset on that Mac, remove it here and add it again.")
+            return String(localized: "This isn't the computer you added: it couldn't prove it's the same Open0. If Open0 was reinstalled or reset on that computer, remove it here and add it again.")
         case .noRoute(let why), .noTerminal(let why), .removed(let why), .notAllowed(let why), .refused(let why), .notAsked(let why): return why
-        case .notPaired: return String(localized: "This Mac needs a pairing code for Direct. Scan one from the Mac's Open0 menu.")
+        case .notPaired: return String(localized: "This computer needs a pairing code for Direct. Scan one from the computer's Open0 menu.")
         }
     }
 }
@@ -494,7 +494,7 @@ enum Connector {
                      identity: Identity) async throws -> (ByteStream, TailcatClient?, String) {
         var lastError: Error?
         if tailscaleEndpoint != nil && tailcatAddress == nil && TailscaleInterface.tailnetIPv4() == nil {
-            throw ConnectorError.noRoute(String(localized: "Turn on Tailscale on this device (same tailnet as the Mac), then try again."))
+            throw ConnectorError.noRoute(String(localized: "Turn on Tailscale on this device (same tailnet as the computer), then try again."))
         }
         if let endpoint = tailscaleEndpoint, TailscaleInterface.tailnetIPv4() != nil,
            let colon = endpoint.lastIndex(of: ":"), let p = UInt16(endpoint[endpoint.index(after: colon)...]) {
@@ -526,8 +526,8 @@ enum Connector {
         }
         if let lastError { throw lastError }
         throw ConnectorError.noRoute(tailscaleEndpoint != nil
-            ? String(localized: "This Mac uses Tailscale. Turn on Tailscale on this device (same tailnet) and try again.")
-            : String(localized: "No way to reach this Mac. Pair it again."))
+            ? String(localized: "This computer uses Tailscale. Turn on Tailscale on this device (same tailnet) and try again.")
+            : String(localized: "No way to reach this computer. Pair it again."))
     }
 
     /// Tailcat pairing: always over the throwaway pairing address in the QR.
@@ -621,7 +621,7 @@ enum Connector {
             }
             if frame.type == .refused {
                 let refused = try? frame.decodeJSON(Refused.self)
-                let why = refused?.reason ?? String(localized: "The Mac refused the connection.")
+                let why = refused?.reason ?? String(localized: "The computer refused the connection.")
                 switch refused?.code {
                 case .removed:
                     let id = host.id
@@ -641,10 +641,10 @@ enum Connector {
                 throw ConnectorError.notThisMac
             }
             if kind == .approve, ok.kind != .approve {
-                throw ConnectorError.notAsked(String(localized: "Update Open0 on the Mac to answer its questions here."))
+                throw ConnectorError.notAsked(String(localized: "Update Open0 on the computer to answer its questions here."))
             }
             if kind == .terminal, !probeOnly, ok.kind != .terminal {
-                throw ConnectorError.noRoute(String(localized: "Update Open0 on the Mac to use the terminal."))
+                throw ConnectorError.noRoute(String(localized: "Update Open0 on the computer to use the terminal."))
             }
             return OpenedSession(channel: channel, tailcatClient: client, route: route, authOK: ok, hostKey: proven)
         } catch {

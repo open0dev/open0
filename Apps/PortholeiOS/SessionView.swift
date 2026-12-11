@@ -221,7 +221,7 @@ struct SessionView: View {
                 if keyboardShown {
                     keyRow.padding(6)
                 } else if model.state == .connected {
-                    LaptopDeck(held: held, tap: { key in
+                    LaptopDeck(held: held, platform: model.platform, tap: { key in
                         surface?.tapKey(key)
                         surface?.releaseModifiers()     // for one key, as on the iPhone's own keyboard
                         held.removeAll()
@@ -447,14 +447,16 @@ struct SessionView: View {
                      showPremium: extrasOpen ? nil : { showPaywall = true }) { _ = surface?.becomeFirstResponder() }
     }
 
-    /// Shortcuts that are hard to press from here (Control-Up and Control-Down on the Mac), and the rarely used.
+    /// Shortcuts that are hard to press from here (Control-Up on a Mac, Control-Alt-Tab on a PC), only the ones
+    /// for the system it runs, and the rarely used.
     private var moreMenu: some View {
         Menu {
-            Button { sendShortcut(.missionControl) } label: { Label("Mission Control", systemImage: "rectangle.3.group") }
-                .disabled(model.state != .connected)
-            Button { sendShortcut(.appWindows) } label: { Label("App Windows", systemImage: "macwindow.on.rectangle") }
-                .disabled(model.state != .connected)
-            Divider()
+            let shortcuts = SystemShortcut.available(on: model.platform)
+            ForEach(shortcuts, id: \.self) { shortcut in
+                Button { sendShortcut(shortcut) } label: { Label(shortcut.title, systemImage: shortcut.symbol) }
+                    .disabled(model.state != .connected)
+            }
+            if !shortcuts.isEmpty { Divider() }
             Button { surface?.releaseModifiers(); held.removeAll(); showTutorial = true } label: {
                 Label("Practice Gestures", systemImage: "questionmark.circle")
             }
@@ -504,8 +506,8 @@ struct SessionView: View {
     private var keyRowKeys: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                modifier("⌃", KeyMap.HID.leftControl)
-                modifier("⌥", KeyMap.HID.leftOption)
+                modifier(model.platform.controlLabel, KeyMap.HID.leftControl)
+                modifier(model.platform.optionLabel, KeyMap.HID.leftOption)
                 modifier("⇧", KeyMap.HID.leftShift)
                 modifier("⌘", KeyMap.HID.leftCommand)
                 key("esc") { surface?.tapKey(KeyMap.HID.escape) }
@@ -600,7 +602,7 @@ struct SessionView: View {
         if surface?.toggleModifier(usage) == true { held.insert(usage) } else { held.remove(usage) }
     }
 
-    private func sendShortcut(_ shortcut: MacShortcut) {
+    private func sendShortcut(_ shortcut: SystemShortcut) {
         // Held toolbar modifiers would turn Control-Up into another shortcut.
         surface?.releaseModifiers()
         held.removeAll()

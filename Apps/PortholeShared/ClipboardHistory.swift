@@ -176,7 +176,7 @@ struct ClipboardHistoryList: View {
                     }
                 }
                 .frame(maxHeight: 320)
-                Text(toBoth ? "Copies here and on the Mac." : "Puts the item back on this clipboard.")
+                Text(toBoth ? "Copies here and on the computer." : "Puts the item back on this clipboard.")
                     .font(.caption).foregroundStyle(.secondary)
                     .padding(.horizontal, 14).padding(.vertical, 8)
             }
@@ -191,7 +191,7 @@ struct ClipboardHistoryList: View {
         #if os(macOS)
         String(localized: "Nothing copied yet. Copy text or a picture and it shows up here.")
         #else
-        String(localized: "Nothing yet. Items you paste or copy to the Mac show up here.")
+        String(localized: "Nothing yet. Items you paste or copy to the computer show up here.")
         #endif
     }
 

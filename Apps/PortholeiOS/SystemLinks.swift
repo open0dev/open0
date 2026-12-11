@@ -13,7 +13,7 @@ struct PortholeShortcuts: AppShortcutsProvider {
         AppShortcut(intent: OpenMacIntent(),
                     phrases: [     // Apple refuses "Mac" in a phrase
                         "Open \(\.$target) in \(.applicationName)", "Show \(\.$target) in \(.applicationName)", "Connect with \(.applicationName)"],
-                    shortTitle: "Open Mac", systemImageName: "desktopcomputer")
+                    shortTitle: "Open Computer", systemImageName: "desktopcomputer")
         AppShortcut(intent: OpenTerminalIntent(),
                     phrases: ["Open a terminal on \(\.$target) in \(.applicationName)", "Open a terminal in \(.applicationName)"],
                     shortTitle: "Open Terminal", systemImageName: "terminal")
@@ -40,7 +40,7 @@ enum SystemLinks {
             let a = CSSearchableItemAttributeSet(contentType: .item)
             a.displayName = m.name
             a.title = m.name
-            a.contentDescription = String(localized: "Open this Mac in Open0")
+            a.contentDescription = String(localized: "Open this computer in Open0")
             return CSSearchableItem(uniqueIdentifier: m.id, domainIdentifier: domain, attributeSet: a)
         }
         let index = CSSearchableIndex.default()

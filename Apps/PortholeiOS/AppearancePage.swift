@@ -39,7 +39,7 @@ struct AppearancePage: View {
                     ForEach(Look.allCases) { Text($0.name).tag($0) }
                 }
                 .disabled(style.forcedScheme != nil)
-                Picker("Show Macs as", selection: $layout) {
+                Picker("Show computers as", selection: $layout) {
                     ForEach(MacLayout.allCases) { Label($0.name, systemImage: $0.symbol).tag($0) }
                 }
             } footer: {
@@ -88,7 +88,7 @@ private struct ThemePreview: View {
 
     private var pane: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Macs").font(.subheadline.bold()).padding(.leading, 2)
+            Text("Computers").font(.subheadline.bold()).padding(.leading, 2)
             if layout == .cards {
                 HStack(spacing: 6) {
                     MiniMac(name: "Studio", status: .ready, card: true)
