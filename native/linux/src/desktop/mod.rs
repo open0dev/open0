@@ -222,9 +222,60 @@ impl Desktop for LinuxDesktop {
 
     fn start_video(&self, out: VideoOut) -> Box<dyn Video> {
         match self.env() {
+            // The portal can't be asked while the desktop is locked: asking then fails, and can lose
+            // the choice made at the computer. Wait for the unlock (from the app, or anywhere).
+            Some(env) if env.wayland && lock::locked() == Some(true) => {
+                (self.log)("The desktop is locked: the picture starts once it's unlocked.");
+                Box::new(AfterUnlock::start(self.helpers.clone(), env, out, self.log.clone()))
+            }
             Some(env) if env.wayland => self.helpers.start(&env, out, self.log.clone()),
             Some(env) => Box::new(video::ScreenVideo::start(env, out, self.log.clone())),
             None => Box::new(open0_host::NoVideo),
+        }
+    }
+}
+
+type Log = Arc<dyn Fn(&str) + Send + Sync>;
+
+/// A Wayland picture that starts once the desktop is unlocked.
+struct AfterUnlock {
+    inner: Arc<Mutex<Option<Box<dyn Video>>>>,
+    stopped: Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl AfterUnlock {
+    fn start(helpers: Arc<wayland::Helpers>, env: SessionEnv, out: VideoOut, log: Log) -> AfterUnlock {
+        use std::sync::atomic::Ordering;
+        let me = AfterUnlock { inner: Arc::default(), stopped: Arc::default() };
+        let (inner, stopped) = (me.inner.clone(), me.stopped.clone());
+        std::thread::spawn(move || {
+            while !stopped.load(Ordering::SeqCst) && lock::locked() == Some(true) {
+                std::thread::sleep(Duration::from_secs(1));
+            }
+            let mut slot = inner.lock().unwrap_or_else(|e| e.into_inner());
+            if !stopped.load(Ordering::SeqCst) {
+                *slot = Some(helpers.start(&env, out, log));
+            }
+        });
+        me
+    }
+}
+
+impl Video for AfterUnlock {
+    fn request_keyframe(&self) {
+        if let Some(v) = &*self.inner.lock().unwrap_or_else(|e| e.into_inner()) {
+            v.request_keyframe();
+        }
+    }
+    fn set_quality(&self, level: open0_proto::QualityLevel) {
+        if let Some(v) = &*self.inner.lock().unwrap_or_else(|e| e.into_inner()) {
+            v.set_quality(level);
+        }
+    }
+    fn stop(&self) {
+        self.stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(v) = self.inner.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            v.stop();
         }
     }
 }

@@ -78,8 +78,29 @@ pub fn status() -> i32 {
         if !s.policy.is_empty() {
             println!("Policy: {}.", s.policy.join(", "));
         }
+        #[cfg(target_os = "linux")]
+        screen_status();
         0
     })
+}
+
+/// What screen sharing needs on this computer, checked here (the CLI runs as the same user).
+#[cfg(target_os = "linux")]
+fn screen_status() {
+    use crate::desktop::{encoder, lock, wayland, SessionEnv};
+    let env = SessionEnv::find();
+    println!("Desktop: {}.", crate::desktop::describe(&env));
+    if encoder::load().is_err() {
+        println!("Screen sharing needs OpenH264: run  open0 get-openh264");
+    }
+    if env.wayland && !wayland::screen_allowed() {
+        println!("Screen sharing isn't allowed yet: run  open0 allow-screen  at the computer.");
+    }
+    match lock::locked() {
+        Some(true) => println!("The desktop is locked: devices with a saved password can unlock it."),
+        Some(false) => println!("The desktop is unlocked; devices with a saved password can unlock it when it locks."),
+        None => println!("Can't tell whether the desktop is locked, so devices can't unlock it."),
+    }
 }
 
 fn ago(secs: u64) -> String {

@@ -74,8 +74,7 @@ mod linux {
         fd: OwnedFd,
     }
 
-    /// Asks once, keeping the choice when the desktop allows that. A desktop that refuses a kept
-    /// choice (an old token, or no persistence for apps outside a sandbox) is asked again without.
+    /// Asks once, keeping the choice when the desktop allows that.
     async fn open_portal(w: &Writer) -> ashpd::Result<Portal> {
         // Newer portals know apps outside a sandbox only by a registered id. Older ones lack the
         // registry and use the process instead, so a failure here is fine.
@@ -87,16 +86,11 @@ mod linux {
         let token = token_path().and_then(|p| std::fs::read_to_string(p).ok()).filter(|t| !t.trim().is_empty());
         let first = open_portal_with(w, true, token.as_deref().map(str::trim)).await;
         match first {
-            Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Other)) => {
-                eprintln!("open0-wayland: the portal refused a kept choice; asking without one");
-                if token.is_some() {
-                    if let Some(p) = token_path() {
-                        let _ = std::fs::remove_file(p);
-                    }
-                    if let r @ Ok(_) = open_portal_with(w, true, None).await {
-                        return r;
-                    }
-                }
+            // Some desktops won't keep a choice for apps outside a sandbox: ask once more, without.
+            // A kept choice is never thrown away here: a refusal while it's in use (a locked
+            // desktop, a busy portal) mustn't cost the yes given at the computer.
+            Err(ashpd::Error::Response(ashpd::desktop::ResponseError::Other)) if token.is_none() => {
+                eprintln!("open0-wayland: the portal won't keep the choice; asking without keeping it");
                 open_portal_with(w, false, None).await
             }
             r => r,
