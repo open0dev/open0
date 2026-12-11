@@ -141,11 +141,25 @@ platform :ios do
     common = { api_key: key, app_version: version, skip_binary_upload: true, skip_screenshots: true,
                automatic_release: false, submit_for_review: false, force: true, run_precheck_before_submit: false,
                precheck_include_in_app_purchases: false }
-    [[:ios_build, BUNDLE_ID, "ios", "./metadata"], [:mac_build, MAC_BUNDLE_ID, "osx", "./metadata-mac"]].each do |opt, id, platform, path|
+    # Actions run from the repository root, so the metadata folders need full paths.
+    [[:ios_build, BUNDLE_ID, "ios", "metadata"], [:mac_build, MAC_BUNDLE_ID, "osx", "metadata-mac"]].each do |opt, id, platform, dir|
       build = options[opt].to_s
       next UI.important("No #{opt}: skipping #{id}") if build.empty?
-      deliver(**common, app_identifier: id, platform: platform, metadata_path: path, build_number: build)
+      deliver(**common, app_identifier: id, platform: platform, metadata_path: File.expand_path(dir, __dir__))
+      # deliver only attaches a build when it submits, so attach it here.
+      attach_build(id, platform == "osx" ? "MAC_OS" : "IOS", version, build)
     end
+  end
+
+  def attach_build(bundle_id, platform, version, number)
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.from(hash: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY])
+    app = Spaceship::ConnectAPI::App.find(bundle_id) or UI.user_error!("No app #{bundle_id}")
+    v = app.get_edit_app_store_version(platform: platform)
+    UI.user_error!("No editable #{platform} version #{version}") unless v && v.version_string == version
+    b = Spaceship::ConnectAPI::Build.all(app_id: app.id, build_number: number, platform: platform).first
+    UI.user_error!("No build #{number} for #{bundle_id}") unless b
+    v.select_build(build_id: b.id)
+    UI.success("#{bundle_id} #{version}: build #{number}")
   end
 
   # The Developer ID profile for the Mac app (its keychain groups need one), fetched with the API key.

@@ -4,8 +4,8 @@
 # Read it first, or set OPEN0_APPS to install somewhere other than /Applications.
 set -eu
 
-VERSION=0.6.9
-SHA256=fd6c264fc29056371d708a9f857e3c45b64e4eeb2b1cb6215311992bb560cc93
+VERSION=0.6.10
+SHA256=bd49da50262e886d47d0f08d3b129040a1276bea5bd55ba28bfd72ee71714ba0
 NAME=Open0
 URL="https://github.com/open0dev/open0/releases/download/v$VERSION/$NAME-$VERSION.dmg"
 REQUIREMENT='identifier "app.porthole.mac" and anchor apple generic and notarized'
@@ -81,12 +81,12 @@ main() {
   say "It lives in the menu bar and will ask for two permissions."
 }
 
-# Open0 for Linux (beta): the host, so a Mac, iPhone or iPad can open a terminal or share this
+# Open0 for Linux: the host, so a Mac, iPhone or iPad can open a terminal or share this
 # computer's screen. Installs for this user only (~/.local/bin and a systemd user service), and
 # keeps itself up to date with a daily systemd user timer that runs this script again
 # (OPEN0_AUTO_UPDATE=0 when installing leaves it off; OPEN0_AUTO_UPDATE=1 is the timer's own run).
-LINUX_VERSION=0.2.0-beta.4
-LINUX_SHA256=24f02abe87851c07e48704fc40a14031ae2eeb627e27413d1d3a5a8a3b65db0e
+LINUX_VERSION=0.2.1
+LINUX_SHA256=aaa8570d4e9f2a78ebbde1c6646eca5c6848a7e3cc40fa098356e76ccd92509e
 
 linux_data() { printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/open0"; }
 linux_units() { printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"; }
@@ -127,11 +127,8 @@ linux_main() {
     say "Open0 for Linux $LINUX_VERSION is up to date."
     return 0
   fi
-  say "Open0 for Linux is a beta: the terminal works; screen sharing is new, so tell us what breaks"
-  say "(support@open0.dev or github.com/open0dev/open0/issues)."
-  say
   [ "$(id -u)" != 0 ] || fail "run this as yourself, without sudo."
-  [ "$(uname -m)" = x86_64 ] || fail "the Linux beta is for 64-bit Intel and AMD (x86_64) only so far."
+  [ "$(uname -m)" = x86_64 ] || fail "Open0 for Linux is for 64-bit Intel and AMD (x86_64) only so far."
   command -v systemctl >/dev/null 2>&1 || fail "it needs systemd."
   for tool in curl tar sha256sum; do
     command -v "$tool" >/dev/null 2>&1 || fail "it needs $tool."
@@ -148,7 +145,7 @@ linux_main() {
   trap 'rm -rf "$tmp"' EXIT
   trap 'exit 1' HUP INT TERM
 
-  say "Downloading Open0 for Linux $LINUX_VERSION (beta)..."
+  say "Downloading Open0 for Linux $LINUX_VERSION..."
   curl -fL --proto '=https' --proto-redir '=https' --progress-bar -o "$tmp/open0.tar.gz" "$url" || fail "the download failed."
   [ "$(sha256sum "$tmp/open0.tar.gz" | cut -d' ' -f1)" = "$LINUX_SHA256" ] || fail "the download doesn't match its checksum."
   tar -xzf "$tmp/open0.tar.gz" -C "$tmp" || fail "the download didn't unpack."
