@@ -205,7 +205,7 @@ extension PendingApproval {
     var detail: String {
         switch request.kind {
         case .device:
-            return String(localized: "It's on your tailnet but hasn't used this Mac before. If you allow it, it can see and control the Mac until you remove it there.")
+            return String(localized: "It's on your tailnet but hasn't used this computer before. If you allow it, it can see and control the computer until you remove it there.")
         case .aiAccess:
             return String(localized: "An AI app on the Mac asked Open0. Allowing here lets it this time only; Always Allow is only on the Mac.")
         case .question:
@@ -218,7 +218,7 @@ extension PendingApproval {
         case "see": return String(localized: "see the screen")
         case "control": return String(localized: "use the mouse and keyboard")
         case "clipboard": return String(localized: "use the clipboard")
-        default: return String(localized: "use the Mac")
+        default: return String(localized: "use the computer")
         }
     }
 

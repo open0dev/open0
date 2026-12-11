@@ -35,8 +35,8 @@ struct PortholeMacApp: App {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
 
-        Window("Macs", id: "macs") {
-            LockGate(reason: String(localized: "show your Macs")) { MacsView().environmentObject(hosts) }.themed()
+        Window("Computers", id: "macs") {
+            LockGate(reason: String(localized: "show your computers")) { MacsView().environmentObject(hosts) }.themed()
                 .onAppear { hosts.ownHostID = model.server?.hostID; hosts.sync() }
                 .onReceive(model.$snapshot) { s in
                     let ts = s?.tailscale

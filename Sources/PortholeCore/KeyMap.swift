@@ -32,6 +32,8 @@ public enum KeyMap {
         public static let leftShift: UInt16 = 0xE1
         public static let leftOption: UInt16 = 0xE2
         public static let leftCommand: UInt16 = 0xE3
+        public static let f1: UInt16 = 0x3A
+        public static let f2: UInt16 = 0x3B
     }
 
     /// Arrow keys (mac codes). A real keyboard sends them with the Fn and keypad flags,
@@ -89,21 +91,55 @@ public enum KeyMap {
     ]
 }
 
-/// Mac-wide shortcuts the session toolbars send, as plain key presses the host
-/// already understands (so older hosts work too).
-public enum MacShortcut: String, CaseIterable, Sendable {
-    /// Every window and Space: Control-Up Arrow.
+/// System-wide shortcuts the session toolbars send, as plain key presses the host
+/// already understands (so older hosts work too). Each one belongs to one system.
+public enum SystemShortcut: String, CaseIterable, Sendable {
+    /// Mac: every window and Space, Control-Up Arrow.
     case missionControl
-    /// The front app's windows (App Exposé): Control-Down Arrow.
+    /// Mac: the front app's windows (App Exposé), Control-Down Arrow.
     case appWindows
+    /// Windows: the Start menu, Control-Escape (the Windows key alone would type Control
+    /// when the PC turns Command into Control, which it does by default).
+    case start
+    /// Windows: the window switcher that stays open, Control-Alt-Tab.
+    case switchWindows
+    /// Windows: Task Manager, Control-Shift-Escape.
+    case taskManager
+    /// Linux (GNOME and KDE): the overview or the app launcher, Alt-F1.
+    case activities
+    /// Linux (GNOME and KDE): run a command, Alt-F2.
+    case runCommand
+
+    public var platform: DeviceInfo.Platform {
+        switch self {
+        case .missionControl, .appWindows: .mac
+        case .start, .switchWindows, .taskManager: .windows
+        case .activities, .runCommand: .linux
+        }
+    }
+
+    /// The ones that fit a computer. One whose system isn't known gets none.
+    public static func available(on platform: DeviceInfo.Platform) -> [SystemShortcut] {
+        allCases.filter { $0.platform == platform }
+    }
+
+    typealias H = KeyMap.HID
+    private var keys: (modifiers: [UInt16], key: UInt16) {
+        switch self {
+        case .missionControl: ([H.leftControl], H.up)
+        case .appWindows: ([H.leftControl], H.down)
+        case .start: ([H.leftControl], H.escape)
+        case .switchWindows: ([H.leftControl, H.leftOption], H.tab)
+        case .taskManager: ([H.leftControl, H.leftShift], H.escape)
+        case .activities: ([H.leftOption], H.f1)
+        case .runCommand: ([H.leftOption], H.f2)
+        }
+    }
 
     public var events: [InputEvent] {
-        let key = self == .missionControl ? KeyMap.HID.up : KeyMap.HID.down
-        return [
-            .key(hidUsage: KeyMap.HID.leftControl, down: true),
-            .key(hidUsage: key, down: true),
-            .key(hidUsage: key, down: false),
-            .key(hidUsage: KeyMap.HID.leftControl, down: false),
-        ]
+        let (modifiers, key) = keys
+        return modifiers.map { .key(hidUsage: $0, down: true) }
+            + [.key(hidUsage: key, down: true), .key(hidUsage: key, down: false)]
+            + modifiers.reversed().map { .key(hidUsage: $0, down: false) }
     }
 }

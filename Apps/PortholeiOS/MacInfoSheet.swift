@@ -43,7 +43,7 @@ struct MacInfoSheet: View {
                 } header: {
                     Text("Name")
                 } footer: {
-                    Text("Only changes the name in your list. Leave it empty to use the Mac's own name.")
+                    Text("Only changes the name in your list. Leave it empty to use the computer's own name.")
                 }
 
                 Section("Connection") {
@@ -58,7 +58,7 @@ struct MacInfoSheet: View {
                         LabeledContent("Connects with", value: host.shownRoute?.label ?? String(localized: "Not paired yet"))
                     }
                     if host.noTerminal == true {
-                        LabeledContent("Terminal", value: String(localized: "Not allowed by this Mac"))
+                        LabeledContent("Terminal", value: String(localized: "Not allowed by this computer"))
                     }
                 }
 
@@ -71,7 +71,7 @@ struct MacInfoSheet: View {
                     } header: {
                         Text("Calls")
                     } footer: {
-                        Text("While Open0 is open on this device and connected to this Mac, its calls start without a tap, with your camera off. Kept on this device only.")
+                        Text("While Open0 is open on this device and connected to this computer, its calls start without a tap, with your camera off. Kept on this device only.")
                     }
                 }
 
@@ -88,7 +88,7 @@ struct MacInfoSheet: View {
                     } header: {
                         Text("Log in")
                     } footer: {
-                        Text("Unlocks this Mac when it is at the login window. Kept on this device only.")
+                        Text("Unlocks this computer when it is at the login window. Kept on this device only.")
                     }
                 }
 
@@ -102,11 +102,11 @@ struct MacInfoSheet: View {
 
                 Section {
                     Button(role: .destructive) { confirmForget = true } label: {
-                        Text(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Mac"))
+                        Text(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Computer"))
                     }
                 }
             }
-            .navigationTitle("Mac Info")
+            .navigationTitle("Computer Info")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { rename(); dismiss() } } }
             .onAppear {
@@ -118,7 +118,7 @@ struct MacInfoSheet: View {
                 SavePasswordSheet(host: host).themed()
             }
             .confirmationDialog("Forget \(host.name)?", isPresented: $confirmForget, titleVisibility: .visible) {
-                Button(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Mac"), role: .destructive) {
+                Button(hosts.syncOn ? String(localized: "Forget on All Devices") : String(localized: "Forget This Computer"), role: .destructive) {
                     hosts.remove(host)
                     dismiss()
                 }

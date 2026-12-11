@@ -140,7 +140,7 @@ final class SessionExtras: ObservableObject {
             #endif
         case .sent(let name):
             progress = nil
-            say(String(localized: "Sent \(name) to the Mac's Downloads"))
+            say(String(localized: "Sent \(name) to the computer's Downloads"))
         case .failed(let name, let why):
             progress = nil
             say("\(name): \(why)")
@@ -158,7 +158,7 @@ final class SessionExtras: ObservableObject {
         channel?.send(.clipboardRequest)
         Task {
             try? await Task.sleep(for: .seconds(30))
-            if fetch == mine, fetching { fetching = false; say(String(localized: "The Mac didn't answer. It may be asking for permission.")) }
+            if fetch == mine, fetching { fetching = false; say(String(localized: "The computer didn't answer. It may be asking for permission.")) }
         }
     }
 
@@ -177,7 +177,7 @@ final class SessionExtras: ObservableObject {
             NSPasteboard.general.setString(s, forType: .string)
             #endif
             history?.record(c)
-            say(String(localized: "Copied from the Mac"))
+            say(String(localized: "Copied from the computer"))
         case .png(let d):
             #if os(iOS)
             UIPasteboard.general.setItems([[UTType.png.identifier: d]], options: [.localOnly: true])
@@ -186,7 +186,7 @@ final class SessionExtras: ObservableObject {
             NSPasteboard.general.setData(d, forType: .png)
             #endif
             history?.record(c)
-            say(String(localized: "Copied a picture from the Mac"))
+            say(String(localized: "Copied a picture from the computer"))
         case .unavailable(let why): say(why)
         }
     }
@@ -208,7 +208,7 @@ final class SessionExtras: ObservableObject {
         guard let d = c.encoded() else { return say(String(localized: "That is too large to copy.")) }
         channel.send(.clipboard, d)
         history?.record(c)
-        say(String(localized: "Copied here and on the Mac"))
+        say(String(localized: "Copied here and on the computer"))
     }
 
     #if os(macOS)
@@ -248,7 +248,7 @@ final class SessionExtras: ObservableObject {
         displays = list.displays
         display = list.current
         fitted = list.fitted
-        if askedFit, !list.fitted, !had { say(String(localized: "The Mac has no better size for this screen.")) }
+        if askedFit, !list.fitted, !had { say(String(localized: "The computer has no better size for this screen.")) }
         askedFit = false
     }
     private var askedFit = false
@@ -283,7 +283,7 @@ struct ExtrasBanner: View {
                 .modifier(Capsuled())
                 .accessibilityElement(children: .combine)
             } else if extras.fetching {
-                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Asking the Mac…") }.modifier(Capsuled())
+                HStack(spacing: 8) { ProgressView().controlSize(.small); Text("Asking the computer…") }.modifier(Capsuled())
             }
             if let n = extras.notice { Text(n).multilineTextAlignment(.center).modifier(Capsuled()) }
         }

@@ -49,7 +49,7 @@ struct MenuPanel: View {
                 .disabled(!model.isRunning)
                 .help("Pair an iPhone, iPad or Mac with this Mac")
             ActionTile(title: "Control a Mac", symbol: "desktopcomputer") { open("macs") }
-                .help("Control another Mac")
+                .help("Control another computer")
             ActionTile(title: "Help Someone", symbol: "person.2.wave.2") { open("help") }
                 .help("Help someone with their iPhone or iPad")
         }

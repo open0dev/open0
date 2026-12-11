@@ -110,7 +110,7 @@ struct SettingsView: View {
 
     private var premiumLine: String {
         switch premium.plan {
-        case .none: String(localized: "Your Macs, from anywhere")
+        case .none: String(localized: "Your computers, from anywhere")
         case .yearly: String(localized: "You have Premium")
         case .lifetime: String(localized: "You have Premium for life")
         }
@@ -190,7 +190,7 @@ private struct SessionsPage: View {
             } header: {
                 Text("Controls")
             } footer: {
-                Text("Remembers what you paste or copy to a Mac while connected, so you can send a past item again from the session controls. Kept in memory only, never saved to disk.")
+                Text("Remembers what you paste or copy to a computer while connected, so you can send a past item again from the session controls. Kept in memory only, never saved to disk.")
             }
             if hasHinge {
                 Section("iPhone Duo") { Toggle("Nano mode when half folded", isOn: $laptop) }
@@ -223,9 +223,9 @@ private struct SecurityPage: View {
                         }
                     }
                 } header: {
-                    Text("Saved Mac passwords")
+                    Text("Saved computer passwords")
                 } footer: {
-                    Text("Kept on this device only, and read with \(AppLock.methodName) each time. To save or change one, use a Mac's menu on the home screen.")
+                    Text("Kept on this device only, and read with \(AppLock.methodName) each time. To save or change one, use a computer's menu on the home screen.")
                 }
             }
             if Backend.current != nil {
@@ -233,7 +233,7 @@ private struct SecurityPage: View {
                     Toggle("Share anonymous usage", isOn: $usage)
                         .onChange(of: usage) { _, on in Task { await Usage.setEnabled(on) } }
                 } footer: {
-                    Text("Once a day: a random ID, app version, iOS version and device type. Never your Macs, network or screen. Turning it off deletes what was sent.")
+                    Text("Once a day: a random ID, app version, iOS version and device type. Never your computers, network or screen. Turning it off deletes what was sent.")
                 }
             }
         }
@@ -247,13 +247,13 @@ private struct NotificationsPage: View {
     var body: some View {
         Form {
             Section {
-                Toggle("Notify me about my Macs", isOn: Binding(
+                Toggle("Notify me about my computers", isOn: Binding(
                     get: { push.on },
                     set: { on in Task { if on { await push.turnOn() } else { await push.turnOff() } } }))
                     .disabled(!push.available)
                 if let m = push.message { Text(m).font(.footnote).foregroundStyle(.secondary) }
             } footer: {
-                Text("When a device connects to, or is paired with, a Mac you have connected to since turning this on. Messages never name the Mac or the device.")
+                Text("When a device connects to, or is paired with, a computer you have connected to since turning this on. Messages never name the computer or the device.")
             }
         }
         .themedForm()
@@ -278,12 +278,12 @@ private struct SiriPage: View {
                     .onChange(of: watchAnswers) { watch.settingChanged() }
                     .premiumGate(.watch, locked: !premium.keepsExtras)
                 } footer: {
-                    Text("Your Watch shows your Macs and who is connected, and can end sessions. With this on, it can also answer when a Mac asks. Allow needs your Watch unlocked and on your wrist.")
+                    Text("Your Watch shows your computers and who is connected, and can end sessions. With this on, it can also answer when a computer asks. Allow needs your Watch unlocked and on your wrist.")
                 }
             }
             Section {
                 Toggle(isOn: $systemLinks.premium(premium.keepsExtras)) {
-                    HStack { Text("Show my Macs in Siri, Spotlight and widgets"); PremiumTag(unlocked: premium.keepsExtras) }
+                    HStack { Text("Show my computers in Siri, Spotlight and widgets"); PremiumTag(unlocked: premium.keepsExtras) }
                 }
                 .onChange(of: systemLinks) { hosts.publish() }
                 .premiumGate(.widgets, locked: !premium.keepsExtras)
@@ -292,7 +292,7 @@ private struct SiriPage: View {
                 }
                 .premiumGate(.lockScreen)
             } footer: {
-                Text("Only the names of your Macs and when you used them, kept on this device. Opening one still asks for your lock. The Lock Screen leaves out the name while the lock is on.")
+                Text("Only the names of your computers and when you used them, kept on this device. Opening one still asks for your lock. The Lock Screen leaves out the name while the lock is on.")
             }
         }
         .themedForm()
@@ -362,14 +362,14 @@ private struct AboutPage: View {
             Section {
                 Toggle("Surprises", isOn: $surprises)
                 if surprises {
-                    hint("hand.raised.fingers.spread", "In a session, spread five fingers over the Mac. Read the name again.")
+                    hint("hand.raised.fingers.spread", "In a session, spread five fingers over the picture. Read the name again.")
                     hint("arrow.up.arrow.down", "Three fingers remember an old code: ↑ ↑ ↓ ↓ ← →. Do it again to undo it.")
                     hint("applewatch", "On Apple Watch, hold the stop button when no one is connected.")
                 }
             } header: {
                 Text("Hidden in Open0")
             } footer: {
-                Text("They only change what this device shows. The Mac never sees them.")
+                Text("They only change what this device shows. The computer never sees them.")
             }
         }
         .themedForm()

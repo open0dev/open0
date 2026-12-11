@@ -33,9 +33,9 @@ struct PortholeWidgetBundle18: WidgetBundle {
 // MARK: - Widget
 
 struct MacsConfig: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Mac"
-    static let description = IntentDescription("Choose a Mac, or leave it empty for the one used last.")
-    @Parameter(title: "Mac") var mac: MacEntity?
+    static let title: LocalizedStringResource = "Computer"
+    static let description = IntentDescription("Choose a computer, or leave it empty for the one used last.")
+    @Parameter(title: "Computer") var mac: MacEntity?
 }
 
 struct MacsEntry: TimelineEntry {
@@ -63,8 +63,8 @@ struct MacsProvider: AppIntentTimelineProvider {
 struct MacsWidget: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "macs", intent: MacsConfig.self, provider: MacsProvider()) { MacsWidgetView(entry: $0) }
-            .configurationDisplayName("Your Macs")
-            .description("Open a Mac's screen or terminal.")
+            .configurationDisplayName("Your Computers")
+            .description("Open a computer's screen or terminal.")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -108,7 +108,7 @@ struct MacsWidgetView: View {
                 Text("Tap to open").font(.caption).foregroundStyle(.secondary)
             } else {
                 Text("Open Open0").font(.headline)
-                Text("Add a Mac to see it here").font(.caption).foregroundStyle(.secondary)
+                Text("Add a computer to see it here").font(.caption).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,8 +145,8 @@ struct MacsWidgetView: View {
 
 @available(iOS 18, *)
 struct OpenMacControlConfig: ControlConfigurationIntent {
-    static let title: LocalizedStringResource = "Open Mac"
-    @Parameter(title: "Mac") var mac: MacEntity?
+    static let title: LocalizedStringResource = "Open Computer"
+    @Parameter(title: "Computer") var mac: MacEntity?
 }
 
 @available(iOS 18, *)
@@ -158,8 +158,8 @@ struct OpenMacControl: ControlWidget {
                 Label { mac.map { Text($0.name) } ?? Text("Open0") } icon: { Image(systemName: mac?.icon ?? "desktopcomputer") }
             }
         }
-        .displayName("Open Mac")
-        .description("Opens a Mac's screen in Open0.")
+        .displayName("Open Computer")
+        .description("Opens a computer's screen in Open0.")
     }
 }
 
@@ -185,7 +185,7 @@ private struct SmallSessionView: View {
             Image(systemName: context.attributes.terminal ? "terminal" : "desktopcomputer").font(.title3)
                 .foregroundStyle(Color("AccentColor")).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                (context.attributes.mac.map { Text($0) } ?? Text("Your Mac")).font(.headline).lineLimit(1)
+                (context.attributes.mac.map { Text($0) } ?? Text("Your Computer")).font(.headline).lineLimit(1)
                 Text(timerInterval: context.state.since...context.state.since.addingTimeInterval(8 * 3600), countsDown: false)
                     .monospacedDigit().font(.footnote).foregroundStyle(.secondary)
             }
@@ -256,7 +256,7 @@ private enum SessionActivityLayout {
     private static func icon(_ c: Context) -> some View {
         Image(systemName: c.attributes.terminal ? "terminal" : "desktopcomputer").foregroundStyle(Color("AccentColor")).accessibilityHidden(true)
     }
-    private static func name(_ c: Context) -> Text { c.attributes.mac.map { Text($0) } ?? Text("Your Mac") }
+    private static func name(_ c: Context) -> Text { c.attributes.mac.map { Text($0) } ?? Text("Your Computer") }
     private static func status(_ c: Context) -> Text {
         switch c.state.phase {
         case .connected: return Text("Connected")

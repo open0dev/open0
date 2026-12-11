@@ -34,7 +34,7 @@ struct RequestView: View {
                 if !model.state.answers {
                     Text("Answers from Apple Watch are off in Open0 on your iPhone.").font(.footnote).foregroundStyle(.secondary)
                 } else if !WristCheck.available {
-                    Text("Answer on your iPhone or Mac. Allow needs a passcode on this Watch.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Answer on your iPhone or computer. Allow needs a passcode on this Watch.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
@@ -156,7 +156,7 @@ struct KillSwitchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 Text("End every session?").font(.headline)
-                Text("^[\(model.state.macsWithSessions) Mac](inflect: true) · ^[\(model.state.sessionCount) session](inflect: true)").foregroundStyle(.secondary)
+                Text("^[\(model.state.macsWithSessions) computer](inflect: true) · ^[\(model.state.sessionCount) session](inflect: true)").foregroundStyle(.secondary)
                 Toggle("Pause access for 1 hour", isOn: $pause)
                 Button(role: .destructive) { end() } label: { Text("End").frame(maxWidth: .infinity) }
                     .buttonStyle(.borderedProminent)
@@ -211,7 +211,7 @@ struct SleepyMacView: View {
                 }
                 .frame(height: 100 * unit)
                 Text("All quiet.").font(.headline)
-                Text("No one is connected, so your Macs are having a nap.")
+                Text("No one is connected, so your computers are having a nap.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .accessibilityElement(children: .combine)

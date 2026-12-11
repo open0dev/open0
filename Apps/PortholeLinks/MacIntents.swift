@@ -4,7 +4,7 @@
 import AppIntents
 
 struct MacEntity: AppEntity, Identifiable {
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Mac")
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Computer")
     static let defaultQuery = MacQuery()
     let id: String
     @Property(title: "Name") var name: String
@@ -31,10 +31,10 @@ struct MacQuery: EntityStringQuery {
 }
 
 struct OpenMacIntent: OpenIntent {
-    static let title: LocalizedStringResource = "Open Mac"
-    static let description = IntentDescription("Opens one of your Macs in Open0.")
+    static let title: LocalizedStringResource = "Open Computer"
+    static let description = IntentDescription("Opens one of your computers in Open0.")
 
-    @Parameter(title: "Mac") var target: MacEntity
+    @Parameter(title: "Computer") var target: MacEntity
     static var parameterSummary: some ParameterSummary { Summary("Open \(\.$target)") }
 
     func perform() async throws -> some IntentResult {
@@ -48,9 +48,9 @@ struct OpenMacIntent: OpenIntent {
 struct OpenTerminalIntent: AppIntent {
     static let openAppWhenRun = true
     static let title: LocalizedStringResource = "Open Terminal"
-    static let description = IntentDescription("Opens a terminal on one of your Macs in Open0.")
+    static let description = IntentDescription("Opens a terminal on one of your computers in Open0.")
 
-    @Parameter(title: "Mac") var target: MacEntity
+    @Parameter(title: "Computer") var target: MacEntity
     static var parameterSummary: some ParameterSummary { Summary("Open a terminal on \(\.$target)") }
 
     func perform() async throws -> some IntentResult {
@@ -66,7 +66,7 @@ struct OpenFromControl: AppIntent {
     static let isDiscoverable = false
     static let openAppWhenRun = true
 
-    @Parameter(title: "Mac") var mac: MacEntity?
+    @Parameter(title: "Computer") var mac: MacEntity?
 
     init() {}
     init(_ m: ListedMac?) { mac = m.map(MacEntity.init) }

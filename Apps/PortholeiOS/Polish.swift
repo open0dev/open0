@@ -81,15 +81,15 @@ private struct SpokenStatus: ViewModifier {
 struct ExtrasTip: Tip {
     static let connected = Event(id: "connected")
     var title: Text { Text("More than the picture") }
-    var message: Text? { Text("Touch ••• for the Mac's clipboard, files, sound and displays. You can also drop files on the picture.") }
+    var message: Text? { Text("Touch ••• for the computer's clipboard, files, sound and displays. You can also drop files on the picture.") }
     var image: Image? { Image(systemName: "ellipsis.circle") }
     var rules: [Rule] { #Rule(Self.connected) { $0.donations.count >= 2 } }
     var options: [TipOption] { MaxDisplayCount(3) }
 }
 
 struct FasterTip: Tip {
-    var title: Text { Text("Open a Mac faster") }
-    var message: Text? { Text("Add the Your Macs widget or the Control Center button, or ask Siri to open a Mac in Open0.") }
+    var title: Text { Text("Open a computer faster") }
+    var message: Text? { Text("Add the Your Computers widget or the Control Center button, or ask Siri to open a computer in Open0.") }
     var image: Image? { Image(systemName: "bolt") }
     var rules: [Rule] { #Rule(ExtrasTip.connected) { $0.donations.count >= 3 } }
     var options: [TipOption] { MaxDisplayCount(3) }

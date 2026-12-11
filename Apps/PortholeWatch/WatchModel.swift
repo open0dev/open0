@@ -41,7 +41,7 @@ final class WatchModel: NSObject, ObservableObject {
         if demo { return demoAnswer(command) }
         let s = WCSession.default
         guard s.activationState == .activated, s.isReachable, let data = WatchWire.encode(command) else {
-            if command != .refresh { note = String(localized: "Your iPhone isn't reachable. Answer on your iPhone or Mac.") }
+            if command != .refresh { note = String(localized: "Your iPhone isn't reachable. Answer on your iPhone or computer.") }
             return false
         }
         let reply: WatchReply? = await withCheckedContinuation { c in
@@ -52,7 +52,7 @@ final class WatchModel: NSObject, ObservableObject {
             }, errorHandler: { _ in if once.first() { c.resume(returning: nil) } })
         }
         guard let reply else {
-            if command != .refresh { note = String(localized: "Your iPhone didn't answer. Try again, or answer on your iPhone or Mac.") }
+            if command != .refresh { note = String(localized: "Your iPhone didn't answer. Try again, or answer on your iPhone or computer.") }
             return false
         }
         if let st = reply.state { take(st) }
@@ -109,7 +109,7 @@ final class WatchModel: NSObject, ObservableObject {
         case .endAll:
             let n = s.sessionCount, m = s.macsWithSessions
             for i in s.macs.indices { s.macs[i].sessions = [] }
-            note = String(AttributedString(localized: "Ended ^[\(n) session](inflect: true) on ^[\(m) Mac](inflect: true).").characters)
+            note = String(AttributedString(localized: "Ended ^[\(n) session](inflect: true) on ^[\(m) computer](inflect: true).").characters)
         }
         s.asOf = Date()
         state = s

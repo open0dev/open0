@@ -29,11 +29,11 @@ struct ExtrasPanel: View {
                         VStack(alignment: .leading, spacing: 10) { copyButton; pasteButton }
                     }
                     .premiumGate(.clipboard, locked: gate != nil, open: gate)
-                    Text("Copy gets what is on the Mac's clipboard, files included. Paste puts this device's clipboard into what you are typing in on the Mac.")
+                    Text("Copy gets what is on the computer's clipboard, files included. Paste puts this device's clipboard into what you are typing in on the computer.")
                         .font(.footnote).foregroundStyle(.secondary)
                     Divider()
                     HStack(spacing: 8) {
-                        Text("Send to the Mac's Downloads").font(.headline).accessibilityAddTraits(.isHeader)
+                        Text("Send to the computer's Downloads").font(.headline).accessibilityAddTraits(.isHeader)
                         PremiumTag(unlocked: gate == nil)
                     }
                     ViewThatFits(in: .horizontal) {
@@ -45,7 +45,7 @@ struct ExtrasPanel: View {
                 if extras.hasAudio {
                     Divider()
                     Toggle(isOn: Binding(get: { extras.soundOn }, set: { extras.setSound($0) })) {
-                        Label("Play the Mac's sound here", systemImage: "speaker.wave.2")
+                        Label("Play the computer's sound here", systemImage: "speaker.wave.2")
                     }
                 }
                 if extras.displays.count > 1 {
@@ -68,9 +68,9 @@ struct ExtrasPanel: View {
                 if extras.canFit {
                     Divider()
                     Toggle(isOn: Binding(get: { extras.fitted }, set: { extras.setFitted($0); dismiss() })) {
-                        Label("Fit the Mac to this screen", systemImage: "aspectratio")
+                        Label("Fit the computer to this screen", systemImage: "aspectratio")
                     }
-                    Text("Changes the size of the Mac's display while you are connected.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Changes the size of the computer's display while you are connected.").font(.footnote).foregroundStyle(.secondary)
                 }
             }
             .padding(18)
@@ -82,7 +82,7 @@ struct ExtrasPanel: View {
     }
 
     private var copyButton: some View {
-        Button { extras.copyFromMac(); dismiss() } label: { Label("Copy from Mac", systemImage: "doc.on.doc") }
+        Button { extras.copyFromMac(); dismiss() } label: { Label("Copy from Computer", systemImage: "doc.on.doc") }
             .buttonStyle(.bordered)
     }
 
@@ -101,7 +101,7 @@ struct ExtrasPanel: View {
             dismiss()
         }
         .buttonBorderShape(.capsule)
-        .accessibilityLabel("Paste to Mac")
+        .accessibilityLabel("Paste to Computer")
     }
 
     private var fileButton: some View {
@@ -198,7 +198,7 @@ struct ReceivedSheet: View {
                 }
                 .draggable(url)
             }
-            .navigationTitle("From the Mac")
+            .navigationTitle("From the computer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }

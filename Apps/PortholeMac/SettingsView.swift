@@ -22,7 +22,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .ai: "AI Apps"
         case .security: "Security & Privacy"
         case .notifications: "Notifications"
-        case .otherMacs: "Other Macs"
+        case .otherMacs: "Other Computers"
         case .updates: "Updates"
         case .about: "About"
         }
@@ -71,7 +71,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     static let groups: [(LocalizedStringKey, [SettingsPane])] = [
         ("This Mac", [.general, .connections, .devices, .permissions, .screen, .ai]),
         ("Privacy", [.security, .notifications]),
-        ("Controlling Other Macs", [.otherMacs]),
+        ("Controlling Other Computers", [.otherMacs]),
         ("Open0", [.updates, .about]),
     ]
 }
@@ -178,7 +178,7 @@ private struct GeneralPane: View {
             Section {
                 Toggle("Keep a clipboard history", isOn: $clipboard.enabled)
             } footer: {
-                Caption(Text("Remembers the last \(ClipboardHistory.max) things you copy, in the menu and in a session's toolbar, so you can put one back on the clipboard here and on a Mac you're connected to. Kept in memory only, never saved to disk, and passwords are skipped."))
+                Caption(Text("Remembers the last \(ClipboardHistory.max) things you copy, in the menu and in a session's toolbar, so you can put one back on the clipboard here and on a computer you're connected to. Kept in memory only, never saved to disk, and passwords are skipped."))
             }
         }
         .onAppear { name = model.settings.displayName }
@@ -718,7 +718,7 @@ private struct SecurityPane: View {
             } header: {
                 Text("Lock")
             } footer: {
-                Caption("Asks before you control another Mac, add a device, open Settings, or allow more access from the menu. It always asks again after this Mac's screen locks, which also ends sessions to other Macs. Disconnecting or removing a device never asks.")
+                Caption("Asks before you control another computer, add a device, open Settings, or allow more access from the menu. It always asks again after this Mac's screen locks, which also ends sessions to other computers. Disconnecting or removing a device never asks.")
             }
 
             if let log = model.server?.auditLogURL {

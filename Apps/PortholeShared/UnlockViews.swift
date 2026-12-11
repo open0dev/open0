@@ -49,7 +49,7 @@ struct UnlockBanner: View {
         if let m = model.unlockMessage { return m }
         guard model.macLocked, model.canUnlock else { return nil }
         // Without biometrics there is nothing to offer: type the password as before.
-        return model.canLogIn || UnlockStore.available ? String(localized: "This Mac is locked.") : nil
+        return model.canLogIn || UnlockStore.available ? String(localized: "This computer is locked.") : nil
     }
 }
 
@@ -61,7 +61,7 @@ struct SavePasswordSheet: View {
     @State private var problem: String?
 
     private var explanation: String {
-        String(localized: "The password you use to log in to this Mac. It stays on this device, protected by \(AppLock.methodName), and isn't synced. When you connect and the Mac is locked, Open0 asks for \(AppLock.methodName) and logs in. Anyone who can pass \(AppLock.methodName) here can then unlock that Mac. It can't log in after the Mac restarts.")
+        String(localized: "The password you use to log in to this computer. It stays on this device, protected by \(AppLock.methodName), and isn't synced. When you connect and the computer is locked, Open0 asks for \(AppLock.methodName) and logs in. Anyone who can pass \(AppLock.methodName) here can then unlock that computer. It can't log in after the computer restarts.")
     }
 
     private func save() {
@@ -78,7 +78,7 @@ struct SavePasswordSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SecureField("Mac password", text: $password).textContentType(.password).submitLabel(.done).onSubmit(save)
+                    SecureField("Computer password", text: $password).textContentType(.password).submitLabel(.done).onSubmit(save)
                     if let problem { Text(problem).foregroundStyle(.orange) }
                 } footer: { Text(explanation) }
             }
@@ -93,7 +93,7 @@ struct SavePasswordSheet: View {
         #else
         VStack(alignment: .leading, spacing: 12) {
             Text("Log in to \(host.name)").font(.title3.weight(.semibold))
-            SecureField("Mac password", text: $password).textFieldStyle(.roundedBorder)
+            SecureField("Computer password", text: $password).textFieldStyle(.roundedBorder)
             Text(explanation).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if let problem { Text(problem).foregroundStyle(.orange) }
             HStack {
