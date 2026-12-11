@@ -65,7 +65,7 @@ targets:
         PortholeAppGroup: "$(PORTHOLE_APP_GROUP)"
         NSSupportsLiveActivities: true
         PortholePremium: "$(PORTHOLE_PREMIUM)"   # YES only in the App Store app; empty unlocks everything
-        CFBundleShortVersionString: "0.6.9"
+        CFBundleShortVersionString: "0.6.10"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         UILaunchScreen: {}
         UIApplicationSupportsIndirectInputEvents: true
@@ -111,7 +111,7 @@ targets:
       properties:
         CFBundleDisplayName: Open0
         PortholeAppGroup: "$(PORTHOLE_APP_GROUP)"
-        CFBundleShortVersionString: "0.6.9"
+        CFBundleShortVersionString: "0.6.10"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
@@ -143,7 +143,7 @@ targets:
       path: PortholeWatch/Info.plist
       properties:
         CFBundleDisplayName: Open0
-        CFBundleShortVersionString: "0.6.9"
+        CFBundleShortVersionString: "0.6.10"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         WKApplication: true
         WKCompanionAppBundleIdentifier: app.porthole.ios
@@ -197,7 +197,7 @@ targets:
         PortholeBackendHost: "$(PORTHOLE_BACKEND_HOST)"
         PortholeSyncGroup: "$(PORTHOLE_SYNC_GROUP)"
         CFBundleDisplayName: Open0
-        CFBundleShortVersionString: "0.6.9"
+        CFBundleShortVersionString: "0.6.10"
         CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
         ITSAppUsesNonExemptEncryption: false   # the publisher's answer, see PortholeiOS
         LSApplicationCategoryType: public.app-category.utilities
@@ -276,7 +276,7 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
         GENERATE_INFOPLIST_FILE: YES
-        MARKETING_VERSION: "0.6.9"
+        MARKETING_VERSION: "0.6.10"
         CURRENT_PROJECT_VERSION: "1"
         SKIP_INSTALL: YES
   PortholeWatcherStore:
