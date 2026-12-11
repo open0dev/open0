@@ -16,6 +16,7 @@ BUNDLE_ID = "app.porthole.ios"
 WIDGETS_BUNDLE_ID = "app.porthole.ios.widgets"
 WATCH_BUNDLE_ID = "app.porthole.ios.watchkitapp"
 MAC_BUNDLE_ID = "app.porthole.mac.store"
+DIRECT_BUNDLE_ID = "app.porthole.mac"
 # fastlane's log formatter crashes on non-ASCII output without this.
 Encoding.default_external = Encoding::UTF_8
 
@@ -126,6 +127,23 @@ platform :ios do
                          skip_waiting_for_build_processing: true)
   end
 
+  # The Developer ID profile for the Mac app (its keychain groups need one), fetched with the API key.
+  def developer_id_profile(key)
+    signing = File.expand_path("~/.config/porthole/signing")
+    FileUtils.mkdir_p(signing, mode: 0o700)
+    # fastlane wants .mobileprovision even for a Mac profile.
+    get_provisioning_profile(api_key: key, app_identifier: DIRECT_BUNDLE_ID, team_id: team, output_path: signing,
+                             platform: "macos", developer_id: true, filename: "Porthole_DeveloperID.mobileprovision")
+  end
+
+  # Signs with the "Developer ID Application" certificate in the login keychain: no Xcode account needed.
+  # Only the Account Holder can make that certificate (developer.apple.com > Certificates, or Xcode).
+  def export_developer_id(archive, out, profile)
+    File.write("#{out}/export.plist", { method: "developer-id", signingStyle: "manual", signingCertificate: "Developer ID Application",
+                                        teamID: team, provisioningProfiles: { DIRECT_BUNDLE_ID => profile } }.to_plist)
+    sh("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", out, "-exportOptionsPlist", "#{out}/export.plist", log: false)
+  end
+
   desc "Build, sign and notarize the direct Mac download"
   lane :direct do |options|
     pre = options[:prerelease].to_s
@@ -133,6 +151,7 @@ platform :ios do
     key = connect_key
     Dir.chdir("../Apps") { sh("xcodegen", "generate", "--quiet") }
     p8 = File.join(File.dirname(key_path), "AuthKey_#{key[:key_id]}.p8")
+    profile = developer_id_profile(key)
     out = File.expand_path("../.build/direct")
     FileUtils.rm_rf(out)
     FileUtils.mkdir_p(out)
@@ -142,10 +161,7 @@ platform :ios do
        "-destination", "generic/platform=macOS", "-archivePath", "#{out}/Porthole.xcarchive", *auth,
        "CURRENT_PROJECT_VERSION=#{Time.now.utc.strftime('%Y%m%d%H%M')}", "OPEN0_PRERELEASE=#{pre}", log: false)
     refuse_home_paths("../.build/direct/Porthole.xcarchive")
-    File.write("#{out}/export.plist", { method: "developer-id", signingStyle: "automatic", teamID: team }.to_plist)
-    # Developer ID: a certificate on this Mac, or cloud signing with the account signed in to Xcode.
-    sh("xcodebuild", "-exportArchive", "-archivePath", "#{out}/Porthole.xcarchive", "-exportPath", out,
-       "-exportOptionsPlist", "#{out}/export.plist", "-allowProvisioningUpdates", log: false)
+    export_developer_id("#{out}/Porthole.xcarchive", out, profile)
     app, zip = "#{out}/Open0.app", "#{out}/Open0.zip"
     sh("ditto", "-c", "-k", "--keepParent", app, zip)
     sh("xcrun", "notarytool", "submit", zip, "--wait", "--key", p8, "--key-id", key[:key_id], "--issuer", key[:issuer_id], log: false)
