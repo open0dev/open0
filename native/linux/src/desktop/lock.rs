@@ -18,10 +18,23 @@ fn loginctl(args: &[&str]) -> Option<String> {
     out.status.success().then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
 }
 
-/// The id of this user's graphical session, if one is signed in.
+/// The id of this user's graphical session, if one is signed in: the user's `Display` session, or
+/// else their wayland or x11 session (some desktops don't set `Display`).
 fn session() -> Option<String> {
     let uid = unsafe { libc::getuid() }.to_string();
-    loginctl(&["show-user", &uid, "--property=Display", "--value"]).filter(|s| !s.is_empty())
+    if let Some(s) = loginctl(&["show-user", &uid, "--property=Display", "--value"]).filter(|s| !s.is_empty()) {
+        return Some(s);
+    }
+    let list = loginctl(&["list-sessions", "--no-legend"])?;
+    list.lines()
+        .filter_map(|l| {
+            let mut cols = l.split_whitespace();
+            let (id, owner) = (cols.next()?, cols.next()?);
+            (owner == uid).then(|| id.to_string())
+        })
+        .find(|id| {
+            loginctl(&["show-session", id, "--property=Type", "--value"]).is_some_and(|t| t == "wayland" || t == "x11")
+        })
 }
 
 fn locked_hint(session: &str) -> Option<bool> {

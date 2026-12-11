@@ -52,8 +52,12 @@ cat <<MSG
 
 Next:
   open0 pair        add your iPhone, iPad or Mac (scan the QR code with Open0)
-  open0 status      what's running
+  open0 status      what's running, and what screen sharing still needs
   journalctl --user -u open0 -f      the log
+
+To get in while the screen is locked: in Open0 on your iPhone, iPad or Mac, open this computer's
+info and choose "Log In Automatically…" to save this computer's password there. Locked, the app
+then unlocks it with that password (checked here) before showing the screen.
 MSG
 if [ -n "$newpath" ]; then
   echo
