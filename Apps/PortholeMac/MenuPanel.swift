@@ -8,6 +8,7 @@ import SwiftUI
 struct MenuPanel: View {
     @EnvironmentObject var model: HostModel
     @EnvironmentObject var clipboard: ClipboardHistory
+    @EnvironmentObject var hosts: HostsModel
     @Environment(\.openWindow) private var openWindow
     @Environment(\.openSettings) private var openSettings
     @State private var showHistory = false
@@ -22,12 +23,18 @@ struct MenuPanel: View {
             sessionCard
             aiCard
             actions
+            if !quickHosts.isEmpty { quickConnectCard }
             if model.snapshot?.tailcatActive == true || !(model.snapshot?.devices ?? []).isEmpty { devicesCard }
 
             footer
         }
         .padding(14)
         .frame(width: 340)
+        .onAppear {
+            hosts.learnOwn(id: model.server?.hostID, snapshot: model.snapshot)
+            if !quickHosts.isEmpty { hosts.refreshStatus() }
+        }
+        .onReceive(model.$snapshot) { hosts.learnOwn(id: model.server?.hostID, snapshot: $0) }
     }
 
     private func open(_ id: String) {
@@ -194,6 +201,38 @@ struct MenuPanel: View {
         }
     }
 
+    // MARK: Quick connect
+
+    /// Computers this Mac can control, last used first: one click shows the screen.
+    private var quickHosts: [PairedHost] {
+        hosts.hosts
+            .filter { $0.oneTime != true && !$0.needsPairing && !hosts.isThisMac($0) }
+            .sorted { ($0.lastConnected ?? .distantPast, $1.name) > ($1.lastConnected ?? .distantPast, $0.name) }
+    }
+
+    private var quickConnectCard: some View {
+        Card {
+            HStack {
+                Text("Quick Connect").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Button { open("macs") } label: {
+                    HStack(spacing: 2) { Text("All Computers"); Image(systemName: "chevron.right").imageScale(.small) }
+                }
+                .buttonStyle(.borderless).font(.caption)
+            }
+            VStack(spacing: 2) {
+                ForEach(quickHosts.prefix(4)) { host in
+                    QuickConnectRow(host: host, status: hosts.status[host.id]) { connect(host, $0) }
+                }
+            }
+        }
+    }
+
+    private func connect(_ host: PairedHost, _ kind: SessionKind) {
+        openWindow(id: "session", value: OpenRequest(hostID: host.id, kind: kind))
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
     // MARK: Devices
 
     private var devicesCard: some View {
@@ -273,6 +312,55 @@ private struct ActionTile: View {
         .background(.quaternary.opacity(hovering && enabled ? 0.9 : 0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .opacity(enabled ? 1 : 0.5)
         .onHover { hovering = $0 }
+    }
+}
+
+/// A saved computer in the panel: click the row for its screen, or the terminal button for a terminal.
+private struct QuickConnectRow: View {
+    let host: PairedHost
+    let status: MacStatus?
+    let connect: (SessionKind) -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button { connect(.screen) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: host.symbol).frame(width: 20).foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(host.name).font(.callout).lineLimit(1)
+                        HStack(spacing: 5) {
+                            StatusLight(status: status)
+                            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "rectangle.on.rectangle").foregroundStyle(.secondary).opacity(hovering ? 1 : 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Show the screen of \(host.name)")
+            .accessibilityLabel(Text("Show the screen of \(host.name)"))
+            .accessibilityValue(Text(verbatim: detail))
+            if host.noTerminal != true {
+                Button { connect(.terminal) } label: { Image(systemName: "terminal") }
+                    .buttonStyle(.borderless)
+                    .help("Open a terminal on \(host.name)")
+                    .accessibilityLabel(Text("Open a terminal on \(host.name)"))
+            }
+        }
+        .padding(.horizontal, 6).padding(.vertical, 5)
+        .background(.quaternary.opacity(hovering ? 0.8 : 0), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+        .padding(.horizontal, -6)
+        .onHover { hovering = $0 }
+    }
+
+    /// "Ready · used 2 hours ago", or why it can't be used.
+    private var detail: String {
+        let s = status ?? .checking
+        guard s == .ready, let last = host.lastConnected else { return s.label }
+        return "\(s.label) · \(String(localized: "Used \(relative(last))"))"
     }
 }
 
