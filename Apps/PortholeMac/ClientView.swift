@@ -300,7 +300,8 @@ struct ClientSessionView: View {
         switch model.state {
         case .connected: EmptyView()
         case .connecting:
-            ProgressView(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this Mac…" : "Connecting to \(model.host.name)…").foregroundStyle(.white)
+            ProgressView(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this Mac…"
+                          : model.reconnecting ? "Reconnecting to \(model.host.name)…" : "Connecting to \(model.host.name)…").foregroundStyle(.white)
         case .ended(let reason):
             VStack(spacing: 12) {
                 Text(reason).multilineTextAlignment(.center).frame(maxWidth: 360)

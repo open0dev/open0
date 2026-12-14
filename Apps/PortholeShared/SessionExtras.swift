@@ -213,12 +213,31 @@ final class SessionExtras: ObservableObject {
 
     #if os(macOS)
     func pasteToMac() {
+        // Off the main thread: an item from another Mac (Universal Clipboard) is fetched from it when read.
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let found = Self.readPasteboard()
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    switch found {
+                    case .files(let urls): self.send(urls)
+                    case .content(let c): self.paste(c)
+                    case nil: self.say(String(localized: "There is nothing to paste."))
+                    }
+                }
+            }
+        }
+    }
+
+    private enum Pasteboard { case files([URL]), content(ClipboardContent) }
+
+    private nonisolated static func readPasteboard() -> Pasteboard? {
         let board = NSPasteboard.general
-        if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty { return send(urls) }
-        if let s = board.string(forType: .string) { return paste(.text(s)) }
-        if let d = board.data(forType: .png) { return paste(.png(d)) }
-        if let t = board.data(forType: .tiff), let d = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { return paste(.png(d)) }
-        say(String(localized: "There is nothing to paste."))
+        if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty { return .files(urls) }
+        if let s = board.string(forType: .string) { return .content(.text(s)) }
+        if let d = board.data(forType: .png) { return .content(.png(d)) }
+        if let t = board.data(forType: .tiff), let d = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { return .content(.png(d)) }
+        return nil
     }
     #endif
 
