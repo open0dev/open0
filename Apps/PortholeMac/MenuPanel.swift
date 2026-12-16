@@ -48,7 +48,7 @@ struct MenuPanel: View {
             ActionTile(title: "Add Device", symbol: "qrcode") { open("pairing") }
                 .disabled(!model.isRunning)
                 .help("Pair an iPhone, iPad or Mac with this Mac")
-            ActionTile(title: "Control a Mac", symbol: "desktopcomputer") { open("macs") }
+            ActionTile(title: "Control a Computer", symbol: "desktopcomputer") { open("macs") }
                 .help("Control another computer")
             ActionTile(title: "Help Someone", symbol: "person.2.wave.2") { open("help") }
                 .help("Help someone with their iPhone or iPad")
