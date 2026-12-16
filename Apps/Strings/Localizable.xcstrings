@@ -30018,6 +30018,86 @@
         }
       }
     },
+    "Share the Clipboard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenablage teilen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir el portapapeles"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager le presse-papiers"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi gli appunti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クリップボードを共有"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar a área de transferência"
+          }
+        }
+      }
+    },
+    "Share the clipboard with computers you connect to": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zwischenablage mit Computern teilen, mit denen du dich verbindest"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartir el portapapeles con los ordenadores a los que te conectas"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partager le presse-papiers avec les ordinateurs auxquels vous vous connectez"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Condividi gli appunti con i computer a cui ti connetti"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続先のコンピュータとクリップボードを共有"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compartilhar a área de transferência com os computadores aos quais você se conecta"
+          }
+        }
+      }
+    },
     "Sharp": {
       "localizations": {
         "de": {
@@ -38066,6 +38146,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Enquanto o Open0 está aberto neste dispositivo e conectado a este computador, as chamadas dele começam sem toque, com sua câmera desligada. Guardado só neste dispositivo."
+          }
+        }
+      }
+    },
+    "While a session is open, what you copy here can be pasted on the other computer, and what you copy there with Command-C can be pasted here. Text and pictures only, and passwords are never sent. The other computer must allow copy and paste in its Open0 settings.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während eine Sitzung offen ist, kannst du hier Kopiertes auf dem anderen Computer einsetzen und dort mit Befehl-C Kopiertes hier. Nur Text und Bilder, Passwörter werden nie gesendet. Der andere Computer muss Kopieren und Einsetzen in seinen Open0-Einstellungen erlauben."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Con una sesión abierta, lo que copias aquí se puede pegar en el otro ordenador, y lo que copias allí con Comando-C se puede pegar aquí. Solo texto e imágenes, y las contraseñas nunca se envían. El otro ordenador debe permitir copiar y pegar en los ajustes de Open0."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pendant une session, ce que vous copiez ici peut être collé sur l’autre ordinateur, et ce que vous copiez là-bas avec Commande-C peut être collé ici. Texte et images uniquement, et les mots de passe ne sont jamais envoyés. L’autre ordinateur doit autoriser le copier-coller dans ses réglages Open0."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durante una sessione, ciò che copi qui può essere incollato sull’altro computer, e ciò che copi lì con Comando-C può essere incollato qui. Solo testo e immagini, e le password non vengono mai inviate. L’altro computer deve consentire copia e incolla nelle impostazioni di Open0."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッション中は、ここでコピーしたものを相手のコンピュータでペーストでき、相手側でCommand-Cでコピーしたものをここでペーストできます。テキストと画像のみで、パスワードは送信されません。相手のコンピュータのOpen0設定でコピー＆ペーストを許可する必要があります。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Com uma sessão aberta, o que você copia aqui pode ser colado no outro computador, e o que você copia lá com Command-C pode ser colado aqui. Apenas texto e imagens, e senhas nunca são enviadas. O outro computador precisa permitir copiar e colar nos ajustes do Open0."
           }
         }
       }
