@@ -9994,42 +9994,42 @@
         }
       }
     },
-    "Control a Mac": {
+    "Control a Computer": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Mac steuern"
+            "value": "Computer steuern"
           }
         },
         "es": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Controlar un Mac"
+            "value": "Controlar un ordenador"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Contrôler un Mac"
+            "value": "Contrôler un ordinateur"
           }
         },
         "it": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Controlla un Mac"
+            "value": "Controlla un computer"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Macを操作"
+            "value": "コンピュータを操作"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "needs_review",
-            "value": "Controlar um Mac"
+            "value": "Controlar um computador"
           }
         }
       }
