@@ -38,6 +38,13 @@ final class SessionExtras: ObservableObject {
     /// The fetch was the shared clipboard's, not a person's: no notice, no files.
     private var quiet = false
     private var noticeTask: Task<Void, Never>?
+    private var said: Set<String> = []
+
+    /// A reason the shared clipboard can't work, shown once a session rather than after every copy.
+    private func sayOnce(_ why: String) {
+        guard said.insert(why).inserted else { return }
+        say(why)
+    }
 
     /// The reader hands file frames over without waiting for the main actor.
     final class FilesBox: @unchecked Sendable {
@@ -113,6 +120,7 @@ final class SessionExtras: ObservableObject {
         displays = []
         display = nil
         progress = nil
+        said = []
     }
 
     // MARK: Files
@@ -174,6 +182,8 @@ final class SessionExtras: ObservableObject {
     func got(_ c: ClipboardContent) {
         // Also for one of several files.
         if case .unavailable(let why) = c, files.expecting { fetching = false; return say(why) }
+        // The computer says copy and paste is turned off there (answering the shared clipboard).
+        if case .unavailable(let why) = c, !fetching { return sayOnce(why) }
         guard fetching else { return }              // only what was asked for
         fetching = false
         #if os(macOS)
@@ -313,7 +323,10 @@ final class SessionExtras: ObservableObject {
         case .png(let d):
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setData(d, forType: .png)
-        case .unavailable: return               // locked, sharing off, a password, nothing there
+        case .unavailable(let why):
+            // Locked, turned off there, a password, nothing there: only the setting is worth a word.
+            if why.contains("Open0's settings") { sayOnce(why) }
+            return
         }
         lastShared = c
         shareChange = NSPasteboard.general.changeCount

@@ -88,7 +88,7 @@ final class SharingTests: XCTestCase {
         let run = Task { await session.run() }
         let client = MessageChannel(a)
         let ok = try await client.expect(.authOK, as: AuthOK.self, timeout: .seconds(20))
-        XCTAssertEqual(ok.acceptsClipboard, false)
+        XCTAssertEqual(ok.acceptsClipboard, true)       // offered, then refused with where to turn it on
         XCTAssertEqual(ok.acceptsFit, false)
         XCTAssertEqual(ok.acceptsAudio, true)
         XCTAssertEqual(ok.acceptsDisplays, true)

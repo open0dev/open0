@@ -76,6 +76,7 @@ final class Session: @unchecked Sendable {
     private var files: FileTransfers?
     private let clipboardQueue = DispatchQueue(label: "porthole.clipboard")
     private var clipboardAsked = Date.distantPast
+    private var toldNotShared = false
 
     /// The Mac's public key and its signature over the device's nonce, if it sent one.
     private let proof: HostServer.Proof?
@@ -148,7 +149,9 @@ final class Session: @unchecked Sendable {
         ok.acceptsCalls = hostsCalls ? true : nil
         guard info.kind == .screen else { return ok }
         let p = permissions()
-        ok.acceptsClipboard = p.shareClipboard
+        // Always offered, and checked on every use: turning the setting on works without reconnecting, and while it
+        // is off the other device is told where to turn it on instead of finding no clipboard at all.
+        ok.acceptsClipboard = true
         ok.acceptsAudio = p.shareAudio
         ok.acceptsDisplays = true
         ok.acceptsFit = p.allowResize
@@ -160,7 +163,7 @@ final class Session: @unchecked Sendable {
 
     /// Nothing comes from or goes to a locked Mac.
     private var sharing: Bool { permissions().shareClipboard && !LockScreen.isLocked }
-    private static let notShared = "Turn on Clipboard and files in Open0's settings on the Mac, and unlock it."
+    private static let notShared = "On this computer, turn on Copy, paste and exchange files in Open0's settings (Permissions), and unlock it."
 
     private func makeFiles() -> FileTransfers {
         let files = FileTransfers(channel: channel)
@@ -403,6 +406,10 @@ final class Session: @unchecked Sendable {
                     sendClipboard()
                 case .clipboard:
                     if sharing, let c = try? ClipboardContent(decoding: frame.payload) { MacClipboard.write(c) }
+                    else if !sharing, !toldNotShared, let d = ClipboardContent.unavailable(Self.notShared).encoded() {
+                        toldNotShared = true            // once a session: the shared clipboard sends often
+                        channel.send(.clipboard, d)
+                    }
                 case .fileOffer, .fileAnswer, .fileAck, .fileData:
                     files.handle(frame)
                 case .audio:
