@@ -140,6 +140,7 @@ private struct Caption: View {
 private struct GeneralPane: View {
     @EnvironmentObject var model: HostModel
     @EnvironmentObject var clipboard: ClipboardHistory
+    @AppStorage(SessionExtras.shareKey) private var shareClipboard = true
     @State private var restart = CrashGuard.enabled
     @State private var name = ""
 
@@ -174,6 +175,12 @@ private struct GeneralPane: View {
             }
 
             Section("Appearance") { AppearanceSettings() }
+
+            Section {
+                Toggle("Share the clipboard with computers you connect to", isOn: $shareClipboard)
+            } footer: {
+                Caption("While a session is open, what you copy here can be pasted on the other computer, and what you copy there with Command-C can be pasted here. Text and pictures only, and passwords are never sent. The other computer must allow copy and paste in its Open0 settings.")
+            }
 
             Section {
                 Toggle("Keep a clipboard history", isOn: $clipboard.enabled)

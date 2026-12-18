@@ -58,6 +58,11 @@ final class SessionModel: ObservableObject {
     @Published private(set) var canChangeQuality = false
     /// False when trying again can't help.
     @Published private(set) var canRetry = true
+    /// The connection dropped and this is trying again by itself.
+    @Published private(set) var reconnecting = false
+    private var reconnectTries = 0
+    /// How long to wait before each try after a drop. After the last one it asks.
+    static let reconnectDelays: [Double] = [0.5, 1, 2, 4, 8]
     private var advisor = QualityAdvisor()
     static let suggestKey = "suggestQuality"
     /// The quality to start with on cellular data or a hotspot. Missing or "high": the same as Wi-Fi.
@@ -123,9 +128,12 @@ final class SessionModel: ObservableObject {
         platform = host.device?.platform ?? .mac
     }
 
-    func start() {
+    func start() { start(retrying: false) }
+
+    private func start(retrying: Bool) {
         NetworkCost.start()
         stop()
+        if !retrying { (reconnecting, reconnectTries) = (false, 0) }
         latencyMs = nil
         suggestion = nil
         canChangeQuality = false
@@ -148,6 +156,7 @@ final class SessionModel: ObservableObject {
                     return
                 }
                 session = s
+                (reconnecting, reconnectTries) = (false, 0)
                 if let d = s.authOK.device?.checked { platform = d.platform }
                 route = s.route
                 connectedAt = Date()
@@ -202,9 +211,42 @@ final class SessionModel: ObservableObject {
                     canRetry = false
                     onHostsTerminal(false)
                 }
+                // While trying again after a drop, a Mac that can't be reached yet gets another try. One that answers
+                // and says no doesn't.
+                if reconnecting, canRetry, !Self.isRefusal(error) { return dropped(Self.describe(error)) }
+                (reconnecting, reconnectTries) = (false, 0)
                 state = .ended(Self.describe(error))
             }
         })
+    }
+
+    /// The connection dropped without the Mac saying why: try again by itself a few times, then ask.
+    private func dropped(_ reason: String) {
+        stop()
+        guard canRetry, reconnectTries < Self.reconnectDelays.count else {
+            (reconnecting, reconnectTries) = (false, 0)
+            state = .ended(reason)
+            return
+        }
+        let wait = Self.reconnectDelays[reconnectTries]
+        reconnectTries += 1
+        reconnecting = true
+        state = .connecting
+        tasks.append(Task { [weak self] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard let self, !Task.isCancelled, self.reconnecting else { return }
+            self.start(retrying: true)
+        })
+    }
+
+    /// The Mac answered and said no (as opposed to not being reachable).
+    static func isRefusal(_ error: Error) -> Bool {
+        if let c = error as? ConnectorError {
+            if case .noRoute = c { return false }       // Tailscale may be coming back too
+            return true
+        }
+        if let w = error as? WireError, case .unexpected(let text) = w, text.hasPrefix("refused: ") { return true }
+        return false
     }
 
     func stop() {
@@ -390,12 +432,14 @@ final class SessionModel: ObservableObject {
         let files = extras.files, player = extras.player
         let callLink = call?.link
         renderer.onNeedKeyframe = { channel.send(.requestKeyframe) }
+        let heard = Heard()
 
         // Reader (off the main actor): video + pongs.
         tasks.append(Task.detached { [weak self] in
             do {
                 while !Task.isCancelled {
                     let frame = try await channel.nextFrame()
+                    heard.now()
                     switch frame.type {
                     case .videoFrame:
                         if let f = try? VideoFrame(decoding: frame.payload) { renderer.enqueue(f) }
@@ -451,7 +495,11 @@ final class SessionModel: ObservableObject {
             } catch {
                 await MainActor.run {
                     // A cancelled reader belongs to an earlier connection.
-                    if !Task.isCancelled, self?.state == .connected { self?.state = .ended(String(localized: "Disconnected")) }
+                    // The Mac closing the connection cleanly means it, or its person, ended it (another device took
+                    // over, Disconnect on the Mac): ask. Anything else is the network, so try again by itself.
+                    guard !Task.isCancelled, let self, self.state == .connected else { return }
+                    if case WireError.closed = error { self.state = .ended(String(localized: "Disconnected")) }
+                    else { self.dropped(String(localized: "Disconnected")) }
                 }
             }
         })
@@ -459,13 +507,17 @@ final class SessionModel: ObservableObject {
         // Ping every second; fps counter. A Mac that stops answering is gone.
         lastPong = Date()
         tasks.append(Task { [weak self] in
+            var tick = Date()
             while !Task.isCancelled {
                 channel.send(.ping, json: Ping(t: Ping.nowMicros()))
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                if Date().timeIntervalSince(self.lastPong) > 10, self.state == .connected {
-                    self.stop()
-                    self.state = .ended(String(localized: "The connection was lost."))
+                // This loop runs on the main thread. When that was held up (macOS can stall it, for example while
+                // fetching a Universal Clipboard item), no pings went out, so the silence is ours, not the Mac's.
+                if Date().timeIntervalSince(tick) > 3 { heard.now() }
+                tick = Date()
+                if heard.seconds > 10, self.state == .connected {
+                    self.dropped(String(localized: "The connection was lost."))
                     return
                 }
                 self.fps = renderer.takeFrameCount()
@@ -497,4 +549,12 @@ final class SessionModel: ObservableObject {
         }
         return (error as? LocalizedError)?.errorDescription ?? "\(error)"
     }
+}
+
+/// When anything last came from the Mac. Set by the reader, which never waits for the main thread.
+private final class Heard: @unchecked Sendable {
+    private let lock = NSLock()
+    private var last = Date()
+    func now() { lock.withLock { last = Date() } }
+    var seconds: TimeInterval { lock.withLock { Date().timeIntervalSince(last) } }
 }

@@ -300,7 +300,8 @@ struct ClientSessionView: View {
         switch model.state {
         case .connected: EmptyView()
         case .connecting:
-            ProgressView(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this Mac…" : "Connecting to \(model.host.name)…").foregroundStyle(.white)
+            ProgressView(model.waitingForApproval ? "Waiting for \(model.host.name) to allow this Mac…"
+                          : model.reconnecting ? "Reconnecting to \(model.host.name)…" : "Connecting to \(model.host.name)…").foregroundStyle(.white)
         case .ended(let reason):
             VStack(spacing: 12) {
                 Text(reason).multilineTextAlignment(.center).frame(maxWidth: 360)
@@ -350,6 +351,7 @@ private struct HistoryToolbarButton: View {
 private struct MacExtras: View {
     @ObservedObject var extras: SessionExtras
     @State private var choosing = false
+    @AppStorage(SessionExtras.shareKey) private var share = true
 
     var body: some View {
         if extras.displays.count > 1 || extras.canFit {
@@ -377,6 +379,8 @@ private struct MacExtras: View {
                 Button("Copy from the Other Computer") { extras.copyFromMac() }
                 Button("Paste to the Other Computer") { extras.pasteToMac() }
                 Divider()
+                Toggle("Share the Clipboard", isOn: $share)
+                Divider()
                 Button("Send Files…") { choosing = true }
             } label: { Label("Clipboard and Files", systemImage: "doc.on.clipboard") }
                 .help("Copy, paste and send files. You can also drop files on the picture.")
@@ -393,6 +397,8 @@ struct RemoteScreen: NSViewRepresentable {
         let view = RemoteScreenView(renderer: model.renderer)
         let m = model
         view.onEvent = { m.send($0) }
+        view.onCopy = { m.extras.otherMayHaveCopied() }
+        view.onLeave = { m.extras.otherMayHaveCopied(after: 0) }
         DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
         return view
     }
@@ -402,7 +408,13 @@ struct RemoteScreen: NSViewRepresentable {
 /// The other Mac's picture. Pointer and keys go there while the window is in front.
 final class RemoteScreenView: NSView {
     var onEvent: ((InputEvent) -> Void)?
+    /// Command-C or Command-X went to the other computer.
+    var onCopy: (() -> Void)?
+    /// The window stopped being the one in front.
+    var onLeave: (() -> Void)?
     private let renderer: VideoRenderer
+    /// Modifier keys (Mac key codes) this view told the other computer are down.
+    private var held: Set<UInt16> = []
     private var observer: NSObjectProtocol?
 
     init(renderer: VideoRenderer) {
@@ -437,12 +449,15 @@ final class RemoteScreenView: NSView {
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = window.map {
             NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: $0, queue: .main) { [weak self] _ in
+                self?.held.removeAll()
                 self?.onEvent?(.releaseAll)
+                self?.onLeave?()
             }
         }
     }
 
     override func resignFirstResponder() -> Bool {
+        held.removeAll()
         onEvent?(.releaseAll)
         return true
     }
@@ -456,6 +471,7 @@ final class RemoteScreenView: NSView {
     }
     private func press(_ b: MouseButton, _ down: Bool, _ e: NSEvent) {
         if down { window?.makeFirstResponder(self) }
+        letGo(e)
         move(e)
         onEvent?(.button(b, down: down, clickCount: min(max(e.clickCount, 1), 3)))
     }
@@ -471,7 +487,7 @@ final class RemoteScreenView: NSView {
     override func otherMouseDown(with e: NSEvent) { press(.middle, true, e) }
     override func otherMouseUp(with e: NSEvent) { press(.middle, false, e) }
 
-    override func scrollWheel(with e: NSEvent) { onEvent?(Self.scrollEvent(e)) }
+    override func scrollWheel(with e: NSEvent) { letGo(e); onEvent?(Self.scrollEvent(e)) }
 
     static func scrollEvent(_ e: NSEvent) -> InputEvent {
         let scale = e.hasPreciseScrollingDeltas ? 1.0 : 10.0
@@ -481,7 +497,7 @@ final class RemoteScreenView: NSView {
         return .scroll(dx: e.scrollingDeltaX * scale, dy: e.scrollingDeltaY * scale, phase: phase)
     }
 
-    override func keyDown(with e: NSEvent) { key(e.keyCode, true) }
+    override func keyDown(with e: NSEvent) { letGo(e); key(e.keyCode, true) }
     override func keyUp(with e: NSEvent) { key(e.keyCode, false) }
 
     /// ⌘ shortcuts belong to the other Mac. macOS sends no keyUp for them.
@@ -489,10 +505,26 @@ final class RemoteScreenView: NSView {
         guard window?.firstResponder === self, e.type == .keyDown, e.modifierFlags.contains(.command) else {
             return super.performKeyEquivalent(with: e)
         }
+        letGo(e)
         key(e.keyCode, true)
         key(e.keyCode, false)
+        if e.keyCode == 0x08 || e.keyCode == 0x07, !e.modifierFlags.contains(.control) { onCopy?() }   // C, X
         return true
     }
+
+    /// A modifier this Mac no longer holds goes up on the other computer too. Its release can miss this view (a
+    /// shortcut macOS takes for itself, a menu or another window in front for a moment); a Control that stayed down
+    /// there turned every click into a right click until reconnecting.
+    private func letGo(_ e: NSEvent) {
+        guard !held.isEmpty else { return }
+        let now = e.modifierFlags
+        for (code, flag) in Self.modifiers where held.contains(code) && !now.contains(flag) { key(code, false) }
+    }
+
+    private static let modifiers: [(UInt16, NSEvent.ModifierFlags)] = [
+        (0x3B, .control), (0x3E, .control), (0x38, .shift), (0x3C, .shift),
+        (0x3A, .option), (0x3D, .option), (0x37, .command), (0x36, .command),
+    ]
 
     override func flagsChanged(with e: NSEvent) {
         let mask: UInt
@@ -511,6 +543,9 @@ final class RemoteScreenView: NSView {
     }
 
     private func key(_ code: UInt16, _ down: Bool) {
+        if Self.modifiers.contains(where: { $0.0 == code }) {
+            if down { held.insert(code) } else { held.remove(code) }
+        }
         if let usage = KeyMap.hidUsage(forMacKeyCode: code) { onEvent?(.key(hidUsage: usage, down: down)) }
     }
 }

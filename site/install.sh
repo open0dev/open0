@@ -4,8 +4,8 @@
 # Read it first, or set OPEN0_APPS to install somewhere other than /Applications.
 set -eu
 
-VERSION=0.6.10
-SHA256=bd49da50262e886d47d0f08d3b129040a1276bea5bd55ba28bfd72ee71714ba0
+VERSION=0.6.11
+SHA256=9f56a0508e273ffec4280cca0a86ddc7febd3f99b4ab4d3026f20f65e6c0544a
 NAME=Open0
 URL="https://github.com/open0dev/open0/releases/download/v$VERSION/$NAME-$VERSION.dmg"
 REQUIREMENT='identifier "app.porthole.mac" and anchor apple generic and notarized'
