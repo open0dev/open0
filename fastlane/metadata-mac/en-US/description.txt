@@ -7,7 +7,7 @@ LIVES IN THE MENU BAR
 
 REACH YOUR OTHER COMPUTERS
 • See and control another Mac, a Windows PC or a Linux computer from this Mac
-• Shortcuts that fit each computer: Mission Control on a Mac, Start and Task Manager on Windows, Activities on Linux
+• Shortcuts that fit each computer, like Start and Task Manager on Windows or Activities on Linux
 
 VIDEO CALLS
 • Talk with someone on their iPhone, iPad or Mac during a session, with video or voice only
@@ -19,11 +19,11 @@ CONNECT YOUR WAY
 
 PRIVATE
 • No Open0 account, ads or tracking
-• Encrypted connections, and keys kept in your Keychain
+• Encrypted connections, with keys stored securely on this Mac
 • Paired devices you stop using are removed automatically, after 30 days by default
 • A log of pairings, sessions and refused connections stays on this Mac
 
-The App Store version can't open a terminal on this Mac, because of Apple's sandbox. For that, get the free Open0 for Mac download from open0.dev. Both are open source.
+The App Store version can't open a terminal on this Mac, because of Apple's sandbox. For that, get the free Open0 download from open0.dev. Both are open source.
 
 Open0 is not affiliated with Apple, Microsoft or Tailscale.
 
