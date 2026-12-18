@@ -22,6 +22,7 @@ struct PortholeMacApp: App {
             MenuPanel()
                 .environmentObject(model)
                 .environmentObject(clipboard)
+                .environmentObject(hosts)
                 .themed()
         } label: {
             menuIcon
@@ -37,12 +38,8 @@ struct PortholeMacApp: App {
 
         Window("Computers", id: "macs") {
             LockGate(reason: String(localized: "show your computers")) { MacsView().environmentObject(hosts) }.themed()
-                .onAppear { hosts.ownHostID = model.server?.hostID; hosts.sync() }
-                .onReceive(model.$snapshot) { s in
-                    let ts = s?.tailscale
-                    let own = [s?.tailscaleEndpoint, ts?.dnsName, ts?.ipv4].compactMap { $0 }
-                    if own != hosts.ownEndpoints { hosts.ownEndpoints = own }
-                }
+                .onAppear { hosts.learnOwn(id: model.server?.hostID, snapshot: model.snapshot); hosts.sync() }
+                .onReceive(model.$snapshot) { hosts.learnOwn(id: model.server?.hostID, snapshot: $0) }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in hosts.sync() }
         }
         .defaultSize(width: 560, height: 380)
@@ -80,6 +77,16 @@ struct PortholeMacApp: App {
 }
 
 // MARK: - Shared bits
+
+extension HostsModel {
+    /// Tells the list which saved computer is this Mac, so it can't be picked.
+    func learnOwn(id: String?, snapshot s: HostSnapshot?) {
+        if let id, id != ownHostID { ownHostID = id }
+        let ts = s?.tailscale
+        let own = [s?.tailscaleEndpoint, ts?.dnsName, ts?.ipv4].compactMap { $0 }
+        if own != ownEndpoints { ownEndpoints = own }
+    }
+}
 
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content

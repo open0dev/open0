@@ -25,8 +25,8 @@ enum SampleScreens {
         let hosts = HostsModel()
         print("SampleScreens: models ready")
         let screens: [(String, AnyView, CGSize)] = [
-            ("panel", AnyView(MenuPanel().environmentObject(HostModel(sample: .sample())).environmentObject(clipboard)), CGSize(width: 340, height: 0)),
-            ("panel-in-use", AnyView(MenuPanel().environmentObject(HostModel(sample: .sample(inUse: true))).environmentObject(clipboard)), CGSize(width: 340, height: 0)),
+            ("panel", AnyView(MenuPanel().environmentObject(HostModel(sample: .sample())).environmentObject(clipboard).environmentObject(hosts)), CGSize(width: 340, height: 0)),
+            ("panel-in-use", AnyView(MenuPanel().environmentObject(HostModel(sample: .sample(inUse: true))).environmentObject(clipboard).environmentObject(hosts)), CGSize(width: 340, height: 0)),
             ("macs", AnyView(MacsView().environmentObject(hosts)), CGSize(width: 560, height: 380)),
             ("help", AnyView(HelpSomeoneView()), CGSize(width: 440, height: 420)),
         ]
