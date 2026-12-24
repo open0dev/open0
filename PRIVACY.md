@@ -3,7 +3,8 @@
 Open0 has no accounts, ads or tracking across apps, and its developers do not
 receive your screen, input, keys, Mac names or the addresses of your Macs.
 
-- **Screen and input** travel between your device and your Mac, encrypted in transit.
+- **Screen and input** travel between your device and your Mac, encrypted in transit, only while you're connected.
+  The screen is never recorded or saved, and isn't shared with anyone else.
   After a click, the Mac tells the device whether it landed in something to type in: yes or no, nothing else.
 - **Clipboard, files and sound** go encrypted between your device and your Mac, only when you ask.
 - **Kind of device:** your devices and Macs tell each other their model and system version, such as "MacBook Air, macOS 27.2", to show
