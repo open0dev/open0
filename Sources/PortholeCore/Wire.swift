@@ -47,6 +47,7 @@ public enum MessageType: UInt8, Sendable {
     case clipboardRequest = 52 // client -> host, empty, if acceptsClipboard
     case audio = 53         // client -> host, JSON AudioRequest, if acceptsAudio
     case selectDisplay = 54 // client -> host, JSON DisplayRequest, if acceptsDisplays
+    case pointer = 55       // client -> host, JSON PointerRequest, if acceptsPointer
 
     // Terminal sessions (never mixed with video or input)
     case terminalData = 64   // either way, raw bytes

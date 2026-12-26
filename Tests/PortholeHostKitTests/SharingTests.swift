@@ -92,6 +92,7 @@ final class SharingTests: XCTestCase {
         XCTAssertEqual(ok.acceptsFit, false)
         XCTAssertEqual(ok.acceptsAudio, true)
         XCTAssertEqual(ok.acceptsDisplays, true)
+        XCTAssertEqual(ok.acceptsPointer, true)
         XCTAssertFalse(ok.displays.isEmpty)
         XCTAssertTrue(ok.displays.contains { $0.id == ok.display })
 

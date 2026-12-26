@@ -278,7 +278,22 @@ final class SessionModel: ObservableObject {
     }
 
     func send(_ event: InputEvent) {
-        session?.channel.send(.input, json: event)
+        session?.channel.sendInput(event)
+    }
+
+    /// The computer can leave its own pointer out of the picture while this device draws it.
+    var canHidePointer: Bool { state == .connected && session?.authOK.acceptsPointer == true }
+
+    func showPointerInPicture(_ shown: Bool) {
+        guard canHidePointer else { return }
+        session?.channel.send(.pointer, json: PointerRequest(shown: shown))
+    }
+
+    /// The last round trip in ms, or how long the computer has been silent if that is worse. Nil until the first answer.
+    var lagNow: Int? {
+        guard state == .connected, let latencyMs else { return nil }
+        // A late answer is a slow one, even before it arrives.
+        return max(latencyMs, Int(Date().timeIntervalSince(lastPong) * 1000) - 1000)
     }
 
     /// Mission Control on a Mac, the Start menu on a PC, and the like.
@@ -409,10 +424,8 @@ final class SessionModel: ObservableObject {
     }
 
     private func watchQuality() {
-        guard canChangeQuality, let ms = latencyMs else { return }
-        // A late answer is a slow one, even before it arrives.
-        let late = Int(Date().timeIntervalSince(lastPong) * 1000) - 1000
-        advisor.add(max(ms, late), level: quality, now: LockPolicy.now())
+        guard canChangeQuality, let ms = lagNow else { return }
+        advisor.add(ms, level: quality, now: LockPolicy.now())
         let wanted = UserDefaults.standard.object(forKey: Self.suggestKey) as? Bool ?? true
         let next = wanted ? advisor.suggestion : nil
         if suggestion != next { suggestion = next }

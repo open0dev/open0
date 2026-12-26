@@ -132,6 +132,8 @@ public struct AuthOK: Codable, Sendable {
     public var display: UInt32?
     /// The host can change a display's size to suit the client.
     public var acceptsFit: Bool?
+    /// The host can leave its pointer out of the picture (`PointerRequest`).
+    public var acceptsPointer: Bool?
     /// What the host is.
     public var device: DeviceInfo?
     /// The Mac's public signing key, and its signature over `Hello.hostNonce` (see `HostProof`).
@@ -292,6 +294,13 @@ public struct Ping: Codable, Sendable {
 public struct TextFocusState: Codable, Sendable, Equatable {
     public var typing: Bool
     public init(typing: Bool) { self.typing = typing }
+}
+
+/// Whether the picture shows the host's pointer. A client on a slow connection draws the pointer itself while it
+/// moves, and the one in the picture would trail behind it. Every session starts with it shown.
+public struct PointerRequest: Codable, Sendable, Equatable {
+    public var shown: Bool
+    public init(shown: Bool) { self.shown = shown }
 }
 
 public enum MouseButton: String, Codable, Sendable {

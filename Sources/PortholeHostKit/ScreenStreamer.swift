@@ -102,18 +102,12 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
         try makeEncoder()
 
         let filter = await Self.filter(display)
-        let cfg = SCStreamConfiguration()
-        cfg.width = width
-        cfg.height = height
-        cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(config.fps))
-        cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        cfg.showsCursor = true
-        cfg.queueDepth = 5
-
-        let s = SCStream(filter: filter, configuration: cfg, delegate: self)
+        let shown = pointerLock.withLock { pointerShown }
+        let s = SCStream(filter: filter, configuration: configuration(pointer: shown), delegate: self)
         try s.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
         try await s.startCapture()
         stream = s
+        if pointerLock.withLock({ pointerShown }) != shown { updatePointer() }      // asked for while starting
 
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100))
@@ -124,6 +118,42 @@ final class ScreenStreamer: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
             await self?.updateFilter().value
         }
         hostLog("Capturing display \(display.displayID) at \(width)x\(height) @\(config.fps)fps, \(codec), \(config.bitrate / 1_000_000) Mbps")
+    }
+
+    private func configuration(pointer: Bool) -> SCStreamConfiguration {
+        let cfg = SCStreamConfiguration()
+        cfg.width = width
+        cfg.height = height
+        cfg.minimumFrameInterval = CMTime(value: 1, timescale: CMTimeScale(config.fps))
+        cfg.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        cfg.showsCursor = pointer
+        cfg.queueDepth = 5
+        return cfg
+    }
+
+    private let pointerLock = NSLock()
+    private var pointerShown = true
+    private var pointerChain: Task<Void, Never>?
+
+    /// Shows the pointer in the picture or leaves it out. Safe from any thread, also before `start`.
+    func setPointer(shown: Bool) {
+        let changed = pointerLock.withLock { () -> Bool in
+            defer { pointerShown = shown }
+            return pointerShown != shown
+        }
+        if changed { updatePointer() }
+    }
+
+    /// One after another, each reading the newest wish, so the last one asked for is the one that stays.
+    private func updatePointer() {
+        pointerLock.withLock {
+            let previous = pointerChain
+            pointerChain = Task { [weak self] in
+                await previous?.value
+                guard let self, let stream = self.stream else { return }
+                try? await stream.updateConfiguration(self.configuration(pointer: self.pointerLock.withLock { self.pointerShown }))
+            }
+        }
     }
 
     /// The display without the windows Open0 keeps out of its own capture (the call window).
