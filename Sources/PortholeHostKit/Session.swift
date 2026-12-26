@@ -60,6 +60,8 @@ final class Session: @unchecked Sendable {
     private let injector = InputInjector()
     private let textFocus = TextFocus()
     private var streamer: ScreenStreamer?
+    /// Off while the client draws the pointer itself. Kept when capture restarts.
+    private let pointerShown = LockedValue(true)
     private let statsLock = NSLock()
     private var sentFrames = 0, sentBytes = 0
     private func countFrame(bytes: Int) { statsLock.withLock { sentFrames += 1; sentBytes += bytes } }
@@ -154,6 +156,7 @@ final class Session: @unchecked Sendable {
         ok.acceptsClipboard = true
         ok.acceptsAudio = p.shareAudio
         ok.acceptsDisplays = true
+        ok.acceptsPointer = true
         ok.acceptsFit = p.allowResize
         ok.display = display
         return ok
@@ -342,6 +345,7 @@ final class Session: @unchecked Sendable {
         let s = ScreenStreamer(display: display, config: streamConfig.at(level))
         let channel = self.channel
         s.shouldEncode = { channel.pendingDroppable < 2 }
+        s.setPointer(shown: pointerShown.withLock { $0 })
         let budget = callBudget.withLock { $0 }
         if budget > 0 { s.setCallBudget(budget) }
         s.onSecond = { [weak self] cutting in self?.onScreenSecond?(cutting) }
@@ -402,6 +406,11 @@ final class Session: @unchecked Sendable {
                     channel.pong(frame)
                 case .requestKeyframe:
                     streamer?.requestKeyframe()
+                case .pointer:
+                    if let on = try? frame.decodeJSON(PointerRequest.self).shown {
+                        pointerShown.withLock { $0 = on }
+                        streamer?.setPointer(shown: on)
+                    }
                 case .clipboardRequest:
                     sendClipboard()
                 case .clipboard:

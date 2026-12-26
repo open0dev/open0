@@ -24,7 +24,7 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         didSet {
             // Folding mid-drag changes the mode; never leave the Mac's button held.
             guard mode != oldValue else { return }
-            echo.hide()
+            endEcho()
             if dragging { endDrag() }
         }
     }
@@ -52,6 +52,11 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
     var laptop = false { didSet { if laptop != oldValue { setNeedsLayout() } } }
     /// How late the picture is, in ms (a round trip). Nil when unknown.
     var lag: () -> Int? = { nil }
+    /// The computer can leave its own pointer out of the picture, so the drawn one isn't followed by a late twin.
+    var canHidePointer: () -> Bool = { false }
+    var onPointerInPicture: ((Bool) -> Void)?
+    private var pictureHidesPointer = false
+    private var idle: DispatchWorkItem?
     private let echo = PointerEcho()
     private var slow = false
     /// This finger places the pointer (we know where it is) instead of nudging it from wherever it is.
@@ -212,7 +217,35 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         let ms = lag()
         slow = PointerEcho.wanted(lag: ms, before: slow)
         placeEcho()
-        if slow { echo.show(for: PointerEcho.linger(lag: ms)) } else { echo.hide() }
+        guard slow else { return endEcho() }
+        guard canHidePointer() else { return echo.show(for: PointerEcho.linger(lag: ms)) }
+        if !pictureHidesPointer {
+            pictureHidesPointer = true
+            onPointerInPicture?(false)
+        }
+        // Once it rests, the computer's own comes back (it also shows its shape), and ours goes when that has arrived.
+        echo.show(for: 60)
+        idle?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            showPointerInPicture()
+            echo.show(for: PointerEcho.linger(lag: lag()))
+        }
+        idle = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
+    private func showPointerInPicture() {
+        idle?.cancel()
+        idle = nil
+        guard pictureHidesPointer else { return }
+        pictureHidesPointer = false
+        onPointerInPicture?(true)
+    }
+
+    private func endEcho() {
+        showPointerInPicture()
+        echo.hide()
     }
 
     @objc private func onPinch(_ g: UIPinchGestureRecognizer) {
@@ -302,7 +335,7 @@ final class InputSurfaceView: UIView, UIKeyInput, UIGestureRecognizerDelegate {
         zoom.video = renderer.videoSize
         let n = zoom.point(at: p)
         pointer = n
-        echo.hide()             // the finger, Pencil or system pointer shows the place
+        endEcho()             // the finger, Pencil or system pointer shows the place
         return (Double(n.x), Double(n.y))
     }
 

@@ -104,6 +104,7 @@ name. The client connects to each on port 7300 to see which run Open0.
 | `clipboardRequest` 52 | client→host | empty, if `acceptsClipboard`. Answered by `clipboard` or a file offer |
 | `audio` 53 | client→host | `{on}`, if `acceptsAudio` |
 | `selectDisplay` 54 | client→host | `{id?, fitWidth?, fitHeight?}`, if `acceptsDisplays` (`acceptsFit` for a size; 0×0 gives the display its own size back) |
+| `pointer` 55 | client→host | `{shown}`, if `acceptsPointer`: whether the picture shows the host's pointer. Shown at the start of every session. A client hides it while it draws the pointer itself |
 | `clipboard` 72 | both | `kind u8 (0 unavailable, 1 text, 2 PNG) · bytes`. Text to 1 MiB, pictures to 8 MiB. From the host only as an answer |
 | `fileOffer` 73, `fileAnswer` 74 | both | `{id, name, size}`, `{id, ok, fromSender, reason?}`. The host offers only as an answer |
 | `fileData` 75, `fileAck` 76 | both | 32 KiB chunks and `{id, written}`; at most 256 KiB unacknowledged, 4 GB per file, one at a time |

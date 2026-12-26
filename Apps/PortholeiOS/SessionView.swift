@@ -785,6 +785,8 @@ struct SurfaceRepresentable: UIViewRepresentable {
         let m = model
         view.onEvent = { event in m.send(event) }
         view.lag = { [weak m] in m?.lagNow }
+        view.canHidePointer = { [weak m] in m?.canHidePointer == true }
+        view.onPointerInPicture = { [weak m] in m?.showPointerInPicture($0) }
         view.mode = mode
         view.onZoom = onZoom
         view.onKeyboardHeight = onKeyboardHeight

@@ -235,6 +235,7 @@ final class LaunchFeatureTests: XCTestCase {
         XCTAssertNil(ok.acceptsAudio)
         XCTAssertNil(ok.acceptsDisplays)
         XCTAssertNil(ok.acceptsFit)
+        XCTAssertNil(ok.acceptsPointer)
         XCTAssertNil(ok.display)
     }
 

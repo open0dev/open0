@@ -281,6 +281,14 @@ final class SessionModel: ObservableObject {
         session?.channel.sendInput(event)
     }
 
+    /// The computer can leave its own pointer out of the picture while this device draws it.
+    var canHidePointer: Bool { state == .connected && session?.authOK.acceptsPointer == true }
+
+    func showPointerInPicture(_ shown: Bool) {
+        guard canHidePointer else { return }
+        session?.channel.send(.pointer, json: PointerRequest(shown: shown))
+    }
+
     /// The last round trip in ms, or how long the computer has been silent if that is worse. Nil until the first answer.
     var lagNow: Int? {
         guard state == .connected, let latencyMs else { return nil }
