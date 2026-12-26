@@ -93,11 +93,15 @@ struct SessionView: View {
             if laptop {
                 laptopDeck
             } else {
-                controls.padding(.top, 8)
+                controls.padding(.top, 8).zIndex(1)        // never under a trackpad moved up there
                 if keyboardShown {
                     VStack { Spacer(); keyRow.padding(6).sessionGlass(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                 } else if trackpadOpen {
                     AnyView(trackpadPanel)       // type-erased for the reason in `controlBar`
+                    if expanded, barAtBottom {
+                        VStack { Spacer(); controlBar.padding(.bottom, 12) }
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    }
                 } else if expanded {
                     VStack { Spacer(); controlBar.padding(.bottom, 12) }
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -399,7 +403,10 @@ struct SessionView: View {
     // MARK: Floating controls
 
     /// The bar sits at the bottom, where thumbs are, unless the keyboard or the trackpad is there.
-    private var barAtBottom: Bool { !laptop && !keyboardShown && !trackpadOpen }
+    private var barAtBottom: Bool { !laptop && !keyboardShown && (!trackpadOpen || panelAtTop) }
+
+    /// The trackpad was moved to where the open control bar would be on top.
+    private var panelAtTop: Bool { panelRect.map { $0.minY < spaceInsets.top + 52 + 130 } ?? false }
 
     private var controls: some View {
         VStack(spacing: 8) {
@@ -486,7 +493,7 @@ struct SessionView: View {
         // the moment a session's bar first showed (0.6.7). AnyView keeps the type small; the bar is cheap to redraw.
         let pointer = AnyView(pointerButtons), clip = AnyView(clipboardButtons), more = AnyView(moreMenu)
         return VStack(spacing: 8) {
-            if barAtBottom, pointerMode == .trackpad, model.state == .connected {
+            if barAtBottom, !trackpadOpen, pointerMode == .trackpad, model.state == .connected {
                 HStack(spacing: 8) { clickButtons }
             }
             if !keyboardShown, !laptop, !held.isEmpty {
