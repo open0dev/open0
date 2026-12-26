@@ -167,7 +167,7 @@ public final class MessageChannel: @unchecked Sendable {
     /// Piece size for large normal-lane frames, once the peer reassembles them. Nil = whole frames.
     private var fragmentSize: Int?
 
-    private enum Kind { case plain, droppable, sound, callAudio, callVideo }
+    private enum Kind { case plain, droppable, sound, callAudio, callVideo, pointer }
 
     private struct Outgoing {
         let data: Data
@@ -195,6 +195,12 @@ public final class MessageChannel: @unchecked Sendable {
             items = waiting.filter { !match($0) }
             head = 0
             return gone
+        }
+        /// Puts `item` in place of the newest one if both are of `kind`, returning the old one.
+        mutating func replaceNewest(_ kind: Kind, with item: Outgoing) -> Outgoing? {
+            guard !isEmpty, let last = items.last, last.kind == kind else { return nil }
+            items[items.count - 1] = item
+            return last
         }
         /// Removes the oldest item of `kind`, returning it.
         mutating func removeOldest(_ kind: Kind) -> Outgoing? {
@@ -296,7 +302,7 @@ public final class MessageChannel: @unchecked Sendable {
         lock.lock()
         queuedBytes -= item.data.count
         switch item.kind {
-        case .plain: break
+        case .plain, .pointer: break
         case .droppable: pending -= 1
         case .sound: pendingSound -= 1
         case .callAudio: pendingCallAudioCount -= 1
@@ -422,6 +428,28 @@ public final class MessageChannel: @unchecked Sendable {
     public func send<T: Encodable>(_ type: MessageType, json value: T) -> Bool {
         guard let payload = try? JSONEncoder().encode(value) else { return false }
         return send(type, payload)
+    }
+
+    /// Input, in order. When the network is behind, a new pointer position replaces one that is still waiting right
+    /// before it, so the pointer goes where the finger is now instead of retracing the way there. Clicks, keys and
+    /// relative moves are never replaced.
+    @discardableResult
+    public func sendInput(_ event: InputEvent) -> Bool {
+        guard case .pointerMove = event else { return send(.input, json: event) }
+        guard let payload = try? JSONEncoder().encode(event) else { return false }
+        let item = Outgoing(data: Wire.encode(.input, payload), kind: .pointer)
+        lock.lock()
+        guard !closed else { lock.unlock(); return false }
+        if let old = normal.replaceNewest(.pointer, with: item) {
+            queuedBytes += item.data.count - old.data.count
+            lock.unlock()
+            return true
+        }
+        guard queuedBytes + item.data.count <= Self.maxQueuedBytes else { lock.unlock(); close(); return false }
+        let w = enqueue(.input, item)
+        lock.unlock()
+        w?.yield()
+        return true
     }
 
     /// Reads the next frame. Throws `WireError.closed` at EOF.

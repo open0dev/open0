@@ -115,6 +115,8 @@ name. The client connects to each on port 7300 to see which run Open0.
 dy>0 = fingers moved down · `key{hidUsage, down}` USB HID page 7 ·
 `text(String)` · `releaseAll`.
 
+A client that is behind may skip `pointerMove`s that a newer one directly follows; it never skips anything else.
+
 ## Fragments (0.6.6)
 
 One TCP stream carries everything, so a large message being written holds up everything behind it, call audio included.

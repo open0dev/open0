@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.13
+
+- iPhone and iPad: on a slow connection the pointer now follows your finger at once. The app draws it where it is
+  going and the picture catches up. When the network falls behind, waiting pointer moves are skipped instead of
+  replayed, so the pointer goes straight to where your finger is. No update is needed on the computer.
+- iPhone and iPad: move the on-screen trackpad by the strip on top and resize it with the arrows at either end. It
+  keeps its place, one for upright and one for sideways. Double-tap the strip, or More > Reset Trackpad, to put it back.
+
 ## Linux (early, build from source)
 
 The first parts of Open0 for Linux (docs/LINUX.md, milestones 0 to 2). No app update is needed.

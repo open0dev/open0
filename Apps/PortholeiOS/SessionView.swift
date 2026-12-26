@@ -38,6 +38,10 @@ struct SessionView: View {
     @AppStorage(autoKeyboardKey) private var autoKeyboard = true
     @AppStorage(laptopKey) private var laptopAllowed = true
     @AppStorage(TrackpadLayout.key) private var showTrackpad = false
+    /// Where the person put the trackpad and how large. Empty = the usual place.
+    @AppStorage(TrackpadLayout.tallKey) private var placeTall = ""
+    @AppStorage(TrackpadLayout.wideKey) private var placeWide = ""
+    @GestureState private var panelDrag: PanelDrag?
     @AppStorage(hingeKey) private var hasHinge = false
     /// Keep the controls open instead of tucking them away after connecting.
     @AppStorage(pinKey) private var pinControls = false
@@ -73,7 +77,7 @@ struct SessionView: View {
     var body: some View {
         ZStack(alignment: .top) {
             Color.black.ignoresSafeArea()
-            SurfaceRepresentable(model: model, mode: pointerMode, laptop: laptop, trackpad: padRect, onZoom: { zoom = $0 }, onKeyboardHeight: { softKeyboardHeight = $0 }) {
+            SurfaceRepresentable(model: model, mode: pointerMode, laptop: laptop, trackpad: panelRect, onZoom: { zoom = $0 }, onKeyboardHeight: { softKeyboardHeight = $0 }) {
                 surface = $0
                 $0.sessionActions = sessionActions
             }
@@ -93,7 +97,7 @@ struct SessionView: View {
                 if keyboardShown {
                     VStack { Spacer(); keyRow.padding(6).sessionGlass(RoundedRectangle(cornerRadius: 14, style: .continuous)) }
                 } else if trackpadOpen {
-                    trackpadPanel
+                    AnyView(trackpadPanel)       // type-erased for the reason in `controlBar`
                 } else if expanded {
                     VStack { Spacer(); controlBar.padding(.bottom, 12) }
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -102,7 +106,7 @@ struct SessionView: View {
                 }
             }
             if let call = model.call {
-                CallOverlay(call: call, bottomInset: trackpadOpen ? (padRect?.height ?? 200) + 24 : (expanded ? 150 : 80))
+                CallOverlay(call: call, bottomInset: callInset)
             }
             if showTutorial {
                 TutorialView(mode: pointerMode) {
@@ -178,40 +182,132 @@ struct SessionView: View {
         showTrackpad && !laptop && !keyboardShown && !showTutorial && model.state == .connected
     }
 
-    private var padRect: CGRect? {
+    /// Where the panel rests. While it is dragged only the panel moves; the picture follows when it is let go.
+    private var panelRect: CGRect? {
         guard trackpadOpen, spaceSize.width > 0 else { return nil }
-        return TrackpadLayout.pad(panelRect)
+        return placement?.panel(in: panelSpace)
+            ?? TrackpadLayout.panel(in: spaceSize, bottomInset: spaceInsets.bottom, trailingInset: spaceInsets.trailing)
     }
 
-    private var panelRect: CGRect {
-        TrackpadLayout.panel(in: spaceSize, bottomInset: spaceInsets.bottom, trailingInset: spaceInsets.trailing)
+    /// Everywhere the panel can go: clear of the notch and of the status buttons on top.
+    private var panelSpace: CGRect {
+        let m = TrackpadLayout.margin, top = spaceInsets.top + 52
+        return CGRect(x: spaceInsets.leading + m, y: top,
+                      width: max(spaceSize.width - spaceInsets.leading - spaceInsets.trailing - 2 * m, 1),
+                      height: max(spaceSize.height - top - spaceInsets.bottom - m, 1))
     }
 
-    private var trackpadPanel: some View {
-        let panel = panelRect
-        return VStack(spacing: 6) {
-            // Only drawn: touches pass through to the session surface.
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(Color.white.opacity(0.1))
-                .strokeBorder(Color.white.opacity(strongEdges ? 0.7 : 0.3), lineWidth: strongEdges ? 2 : 1)
-                .frame(height: max(panel.height - TrackpadLayout.buttons, 0))
-                .allowsHitTesting(false)
-            HStack(spacing: 6) {
-                PadButton(name: "Click") { surface?.holdButton(.left, down: $0) } tap: { surface?.buttonClick(.left) }
-                PadButton(name: "Right-click") { surface?.holdButton(.right, down: $0) } tap: { surface?.buttonClick(.right) }
-            }
-            .frame(height: TrackpadLayout.buttons - 6)
+    private var placement: TrackpadLayout.Placement? {
+        .init(stored: TrackpadLayout.docked(in: spaceSize) ? placeTall : placeWide)
+    }
+
+    private func setPlacement(_ panel: CGRect?) {
+        let stored = panel.map { TrackpadLayout.Placement($0, in: panelSpace).stored } ?? ""
+        if TrackpadLayout.docked(in: spaceSize) { placeTall = stored } else { placeWide = stored }
+    }
+
+    /// Keeps a call's picture clear of a trackpad in the lower half.
+    private var callInset: CGFloat {
+        guard let panel = panelRect else { return expanded ? 150 : 80 }
+        guard panel.midY > spaceSize.height / 2 else { return 80 }
+        return max(80, min(spaceSize.height - spaceInsets.bottom - panel.minY - 36, spaceSize.height * 0.6))
+    }
+
+    fileprivate struct PanelDrag: Equatable {
+        enum Part { case all, leftCorner, rightCorner }
+        var part: Part
+        var by: CGSize
+    }
+
+    private func apply(_ drag: PanelDrag, to panel: CGRect) -> CGRect {
+        switch drag.part {
+        case .all: TrackpadLayout.moved(panel, by: drag.by, in: panelSpace)
+        case .leftCorner, .rightCorner:
+            TrackpadLayout.resized(panel, by: drag.by, leftCorner: drag.part == .leftCorner, in: panelSpace)
         }
-        .frame(width: panel.width, height: panel.height)
-        .background {
-            // Over the picture it must stay visible on light windows.
-            if !TrackpadLayout.docked(in: spaceSize) {
-                Color.clear.sessionGlass(RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(-6).allowsHitTesting(false)
+    }
+
+    private func panelGesture(_ part: PanelDrag.Part) -> some Gesture {
+        // Global, because the panel itself moves under the finger.
+        DragGesture(minimumDistance: 3, coordinateSpace: .global)
+            .updating($panelDrag) { v, drag, _ in drag = PanelDrag(part: part, by: v.translation) }
+            .onEnded { v in
+                guard let panel = panelRect else { return }
+                setPlacement(apply(PanelDrag(part: part, by: v.translation), to: panel))
             }
+    }
+
+    /// Drag the strip to move the panel, or an arrow at either end to resize it. Double-tap: back to the usual place.
+    private var panelHandle: some View {
+        HStack(spacing: 0) {
+            panelCorner(.leftCorner)
+            Capsule().fill(Color.white.opacity(strongEdges ? 0.9 : 0.5))
+                .frame(width: 40, height: 5)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) { setPlacement(nil) }
+                .gesture(panelGesture(.all))
+                .accessibilityElement()
+                .accessibilityLabel("Move trackpad")
+                .accessibilityAdjustableAction { step(.all, $0 == .increment ? CGSize(width: 0, height: -80) : CGSize(width: 0, height: 80)) }
+                .accessibilityAction(named: "Reset Trackpad") { setPlacement(nil) }
+            panelCorner(.rightCorner)
         }
-        .position(x: panel.midX, y: panel.midY)
-        .ignoresSafeArea()
-        .foregroundStyle(.white)
+        .frame(height: TrackpadLayout.handle)
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func panelCorner(_ part: PanelDrag.Part) -> some View {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+            .font(.footnote.weight(.semibold))
+            .rotationEffect(.degrees(part == .leftCorner ? 0 : 90))
+            .foregroundStyle(.white.opacity(strongEdges ? 1 : 0.7))
+            .frame(width: 48, height: TrackpadLayout.handle)
+            .contentShape(Rectangle())
+            .gesture(panelGesture(part))
+            .accessibilityElement()
+            .accessibilityLabel("Resize trackpad")
+            .accessibilityAdjustableAction { direction in
+                let by: CGFloat = direction == .increment ? 40 : -40
+                step(part, CGSize(width: part == .leftCorner ? -by : by, height: -by))
+            }
+            .accessibilityHidden(part == .rightCorner)      // one is enough
+    }
+
+    private func step(_ part: PanelDrag.Part, _ by: CGSize) {
+        guard let panel = panelRect else { return }
+        setPlacement(apply(PanelDrag(part: part, by: by), to: panel))
+    }
+
+    @ViewBuilder private var trackpadPanel: some View {
+        if let rest = panelRect {
+            let panel = panelDrag.map { apply($0, to: rest) } ?? rest
+            VStack(spacing: 0) {
+                panelHandle
+                // Only drawn: touches pass through to the session surface.
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color.white.opacity(0.1))
+                    .strokeBorder(Color.white.opacity(strongEdges ? 0.7 : 0.3), lineWidth: strongEdges ? 2 : 1)
+                    .frame(height: TrackpadLayout.pad(panel).height)
+                    .allowsHitTesting(false)
+                HStack(spacing: 6) {
+                    PadButton(name: "Click") { surface?.holdButton(.left, down: $0) } tap: { surface?.buttonClick(.left) }
+                    PadButton(name: "Right-click") { surface?.holdButton(.right, down: $0) } tap: { surface?.buttonClick(.right) }
+                }
+                .frame(height: TrackpadLayout.buttons - 6)
+                .padding(.top, 6)
+            }
+            .frame(width: panel.width, height: panel.height)
+            .background {
+                // Over the picture it must stay visible on light windows.
+                if !TrackpadLayout.docked(in: spaceSize) || placement != nil || panelDrag != nil {
+                    Color.clear.sessionGlass(RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(-6).allowsHitTesting(false)
+                }
+            }
+            .position(x: panel.midX, y: panel.midY)
+            .ignoresSafeArea()
+            .foregroundStyle(.white)
+        }
     }
 
     private var laptopDeck: some View {
@@ -461,6 +557,9 @@ struct SessionView: View {
             Button { surface?.releaseModifiers(); held.removeAll(); showTutorial = true } label: {
                 Label("Practice Gestures", systemImage: "questionmark.circle")
             }
+            if trackpadOpen, placement != nil {
+                Button { setPlacement(nil) } label: { Label("Reset Trackpad", systemImage: "arrow.counterclockwise") }
+            }
             Toggle(isOn: $pinControls) { Label("Keep Controls Open", systemImage: "pin") }
             Button { expanded = false } label: { Label("Hide Controls", systemImage: "eye.slash") }
         } label: {
@@ -685,6 +784,7 @@ struct SurfaceRepresentable: UIViewRepresentable {
         let view = InputSurfaceView(renderer: model.renderer)
         let m = model
         view.onEvent = { event in m.send(event) }
+        view.lag = { [weak m] in m?.lagNow }
         view.mode = mode
         view.onZoom = onZoom
         view.onKeyboardHeight = onKeyboardHeight
