@@ -406,7 +406,11 @@ struct SessionView: View {
     private var barAtBottom: Bool { !laptop && !keyboardShown && (!trackpadOpen || panelAtTop) }
 
     /// The trackpad was moved to where the open control bar would be on top.
-    private var panelAtTop: Bool { panelRect.map { $0.minY < spaceInsets.top + 52 + 130 } ?? false }
+    private var panelAtTop: Bool {
+        guard placement != nil, let panel = panelRect else { return false }     // its usual place is clear of the bar
+        // One row of controls, or two on a small upright phone.
+        return panel.minY < spaceInsets.top + 52 + (TrackpadLayout.docked(in: spaceSize) ? 130 : 84)
+    }
 
     private var controls: some View {
         VStack(spacing: 8) {
