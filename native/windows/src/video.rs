@@ -21,6 +21,8 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITH
 struct Control {
     stop: AtomicBool,
     keyframe: AtomicBool,
+    /// The client draws the pointer itself: leave ours out of the picture.
+    hide_pointer: AtomicBool,
     quality: Mutex<Option<QualityLevel>>,
 }
 
@@ -49,6 +51,9 @@ impl Video for ScreenVideo {
     }
     fn set_quality(&self, level: QualityLevel) {
         *self.control.quality.lock().unwrap_or_else(|e| e.into_inner()) = Some(level);
+    }
+    fn set_pointer(&self, shown: bool) {
+        self.control.hide_pointer.store(!shown, Ordering::SeqCst);
     }
     fn stop(&self) {
         self.control.stop.store(true, Ordering::SeqCst);
@@ -86,6 +91,7 @@ fn run(control: &Control, out: &VideoOut) {
         logged = false;
         let mut encoder: Option<Encoder> = None;
         let mut dirty = true;
+        let mut hidden = false;
         let mut last_encode = Instant::now() - Duration::from_secs(1);
 
         while !control.stop.load(Ordering::SeqCst) {
@@ -103,6 +109,8 @@ fn run(control: &Control, out: &VideoOut) {
                 Update::Changed => dirty = true,
                 Update::Nothing => {}
             }
+            let hide = control.hide_pointer.load(Ordering::SeqCst);
+            dirty |= std::mem::replace(&mut hidden, hide) != hide;
             let keyframe = control.keyframe.load(Ordering::SeqCst);
             if !capture.has_image || !(dirty || keyframe || encoder.is_none()) || last_encode.elapsed() < interval {
                 continue;
@@ -129,7 +137,7 @@ fn run(control: &Control, out: &VideoOut) {
             }
 
             composed.clone_from(&capture.image);
-            if let (true, Some(shape)) = (capture.pointer_visible, &capture.pointer) {
+            if let (true, Some(shape)) = (capture.pointer_visible && !hidden, &capture.pointer) {
                 let stride = capture.width as usize * 4;
                 let (x, y) = capture.pointer_at;
                 pixels::draw_cursor(&mut composed, capture.width, capture.height, stride, shape, x, y);
@@ -192,6 +200,13 @@ mod tests {
         let asked = Instant::now();
         video.request_keyframe();
         thread::sleep(Duration::from_secs(1));
+        // The pointer rests, so only leaving it out and drawing it again change the picture.
+        for shown in [false, true] {
+            let before = sent.lock().unwrap().len();
+            video.set_pointer(shown);
+            thread::sleep(Duration::from_millis(600));
+            assert!(sent.lock().unwrap().len() > before, "a new picture with the pointer shown: {shown}");
+        }
         video.set_quality(QualityLevel::Low);
         thread::sleep(Duration::from_secs(2));
         video.stop();

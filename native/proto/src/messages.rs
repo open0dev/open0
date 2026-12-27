@@ -159,6 +159,9 @@ pub struct AuthOk {
     /// The host sends `lockState` and takes `unlockKey` and `unlock` (screen sessions only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepts_unlock: Option<bool>,
+    /// The host can leave its pointer out of the picture (`PointerRequest`; screen sessions only).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepts_pointer: Option<bool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -242,6 +245,13 @@ pub enum QualityLevel {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QualityRequest {
     pub level: QualityLevel,
+}
+
+/// Whether the picture shows the host's pointer. A client on a slow connection draws it itself
+/// while it moves. Every session starts with it shown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PointerRequest {
+    pub shown: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -21,6 +21,8 @@ use std::time::{Duration, Instant};
 struct Control {
     stop: AtomicBool,
     keyframe: AtomicBool,
+    /// The client draws the pointer itself: leave ours out of the picture.
+    hide_pointer: AtomicBool,
     quality: Mutex<Option<QualityLevel>>,
 }
 
@@ -45,6 +47,9 @@ impl Video for ScreenVideo {
     }
     fn set_quality(&self, level: QualityLevel) {
         *self.control.quality.lock().unwrap_or_else(|e| e.into_inner()) = Some(level);
+    }
+    fn set_pointer(&self, shown: bool) {
+        self.control.hide_pointer.store(!shown, Ordering::SeqCst);
     }
     fn stop(&self) {
         self.control.stop.store(true, Ordering::SeqCst);
@@ -82,6 +87,7 @@ fn run(env: &SessionEnv, control: &Control, out: &VideoOut, log: &Log) {
         let mut last_encode = Instant::now() - Duration::from_secs(10);
         let mut last_look = last_encode;
         let mut checked_size = Instant::now();
+        let mut hidden = false;
 
         while !control.stop.load(Ordering::SeqCst) {
             if let Some(l) = control.quality.lock().unwrap_or_else(|e| e.into_inner()).take() {
@@ -109,8 +115,10 @@ fn run(env: &SessionEnv, control: &Control, out: &VideoOut, log: &Log) {
                     continue 'session;
                 }
             };
+            let hide = control.hide_pointer.load(Ordering::SeqCst);
+            let toggled = std::mem::replace(&mut hidden, hide) != hide;
             let keyframe = control.keyframe.load(Ordering::SeqCst);
-            if !(changed || keyframe || encoder.is_none() || last_encode.elapsed() > REFRESH) {
+            if !(changed || toggled || keyframe || encoder.is_none() || last_encode.elapsed() > REFRESH) {
                 continue;
             }
 
@@ -131,7 +139,7 @@ fn run(env: &SessionEnv, control: &Control, out: &VideoOut, log: &Log) {
 
             composed.clone_from(&screen.image);
             let stride = screen.width as usize * 4;
-            if let Some(shape) = &screen.pointer {
+            if let (false, Some(shape)) = (hidden, &screen.pointer) {
                 let (x, y) = screen.pointer_at;
                 pixels::draw_cursor(&mut composed, screen.width, screen.height, stride, shape, x, y);
             }
@@ -202,6 +210,13 @@ mod tests {
         let asked = Instant::now();
         video.request_keyframe();
         thread::sleep(Duration::from_secs(1));
+        // The pointer rests, so only leaving it out and drawing it again change the picture.
+        for shown in [false, true] {
+            let before = sent.lock().unwrap().len();
+            video.set_pointer(shown);
+            thread::sleep(Duration::from_millis(600));
+            assert!(sent.lock().unwrap().len() > before, "a new picture with the pointer shown: {shown}");
+        }
         video.set_quality(QualityLevel::Low);
         thread::sleep(Duration::from_secs(2));
         video.stop();

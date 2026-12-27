@@ -18,7 +18,11 @@ fn main() {
 }
 
 #[cfg(target_os = "linux")]
+mod cursor;
+
+#[cfg(target_os = "linux")]
 mod linux {
+    use crate::cursor::{self, Pointer};
     use ashpd::desktop::remote_desktop::{Axis, DeviceType, KeyState, RemoteDesktop, SelectDevicesOptions};
     use ashpd::desktop::screencast::{CursorMode, Screencast, SelectSourcesOptions, SourceType};
     use ashpd::desktop::{PersistMode, Session};
@@ -109,7 +113,11 @@ mod linux {
         };
         rd.select_devices(&session, devices).await?.response()?;
         let modes = sc.available_cursor_modes().await.unwrap_or(CursorMode::HIDDEN);
-        let cursor = if modes.contains(CursorMode::EMBEDDED) { CursorMode::EMBEDDED } else { CursorMode::HIDDEN };
+        // Told apart from the picture, the pointer can be left out while the device draws its own.
+        let cursor = [CursorMode::METADATA, CursorMode::EMBEDDED]
+            .into_iter()
+            .find(|m| modes.contains(*m))
+            .unwrap_or(CursorMode::HIDDEN);
         sc.select_sources(
             &session,
             SelectSourcesOptions::default()
@@ -143,13 +151,15 @@ mod linux {
         Ok(Portal { rd, session, node, logical, fd })
     }
 
-    /// The latest picture from PipeWire, BGRA, tightly packed.
+    /// The latest picture from PipeWire, BGRA, tightly packed, and the pointer to draw on it.
     #[derive(Default)]
     struct Frame {
+        /// Counts changes to either, from the first picture on.
         seq: u64,
         width: u32,
         height: u32,
         data: Vec<u8>,
+        pointer: Pointer,
     }
 
     #[derive(Default)]
@@ -158,6 +168,97 @@ mod linux {
         ready: Condvar,
         keyframe: AtomicBool,
         quality: Mutex<Option<QualityLevel>>,
+    }
+
+    impl Shared {
+        fn show_pointer(&self, shown: bool) {
+            let mut frame = self.frame.lock().unwrap_or_else(|e| e.into_inner());
+            if frame.pointer.shown != shown {
+                frame.pointer.shown = shown;
+                self.pointer_changed(&mut frame);
+            }
+        }
+
+        /// Has the same picture encoded again, if there is one yet.
+        fn pointer_changed(&self, frame: &mut Frame) {
+            if frame.seq > 0 {
+                frame.seq += 1;
+                self.ready.notify_all();
+            }
+        }
+    }
+
+    /// A buffer from the stream, given back when dropped. `pw::buffer::Buffer` doesn't say how
+    /// long a piece of metadata is, which reading the pointer's picture safely needs.
+    struct Buffer<'s> {
+        raw: *mut pw::sys::pw_buffer,
+        stream: &'s pw::stream::Stream,
+    }
+
+    impl<'s> Buffer<'s> {
+        fn next(stream: &'s pw::stream::Stream) -> Option<Self> {
+            // SAFETY: the buffer goes back to the same stream, once, in drop.
+            let raw = unsafe { stream.dequeue_raw_buffer() };
+            (!raw.is_null()).then_some(Buffer { raw, stream })
+        }
+
+        /// The cursor metadata's bytes.
+        fn cursor(&self) -> Option<&[u8]> {
+            // SAFETY: PipeWire keeps the buffer, its list of metadata and each piece's `size`
+            // bytes mapped until the buffer is given back.
+            unsafe {
+                let b = (*self.raw).buffer.as_ref()?;
+                if b.metas.is_null() {
+                    return None;
+                }
+                let metas = std::slice::from_raw_parts(b.metas, b.n_metas as usize);
+                let m = metas.iter().find(|m| m.type_ == spa::sys::SPA_META_Cursor && !m.data.is_null())?;
+                Some(std::slice::from_raw_parts(m.data as *const u8, m.size as usize))
+            }
+        }
+
+        fn data(&mut self) -> Option<&mut spa::buffer::Data> {
+            // SAFETY: as above. `Data` is a transparent wrapper of `spa_data`.
+            unsafe {
+                let b = (*self.raw).buffer.as_ref()?;
+                if b.n_datas == 0 {
+                    return None;
+                }
+                (b.datas as *mut spa::buffer::Data).as_mut()
+            }
+        }
+    }
+
+    impl Drop for Buffer<'_> {
+        fn drop(&mut self) {
+            // SAFETY: taken from this stream in `next`.
+            unsafe { self.stream.queue_raw_buffer(self.raw) }
+        }
+    }
+
+    fn pod(object: spa::pod::Object) -> Option<Vec<u8>> {
+        let value = spa::pod::Value::Object(object);
+        let done = spa::pod::serialize::PodSerializer::serialize(io::Cursor::new(Vec::new()), &value).ok()?;
+        Some(done.0.into_inner())
+    }
+
+    /// Asks for the pointer beside each picture.
+    fn cursor_param() -> Option<Vec<u8>> {
+        use spa::pod::{ChoiceValue, Property, Value};
+        use spa::utils::{Choice, ChoiceEnum, ChoiceFlags, Id};
+        let (default, min, max) = cursor::META_SIZE;
+        let size = ChoiceEnum::Range { default: default as i32, min: min as i32, max: max as i32 };
+        pod(spa::pod::Object {
+            type_: spa::utils::SpaTypes::ObjectParamMeta.as_raw(),
+            id: spa::param::ParamType::Meta.as_raw(),
+            properties: vec![
+                Property::new(spa::sys::SPA_PARAM_META_type, Value::Id(Id(spa::sys::SPA_META_Cursor))),
+                Property::new(
+                    spa::sys::SPA_PARAM_META_size,
+                    Value::Choice(ChoiceValue::Int(Choice(ChoiceFlags::empty(), size))),
+                ),
+            ],
+        })
     }
 
     /// Runs PipeWire on this thread, keeping `shared.frame` up to date. Returns if it can't connect.
@@ -179,7 +280,7 @@ mod linux {
         let (f1, f2, w1) = (format.clone(), format.clone(), w.clone());
         let _listener = stream
             .add_local_listener_with_user_data(())
-            .param_changed(move |_, _, id, param| {
+            .param_changed(move |stream, _, id, param| {
                 let Some(param) = param else { return };
                 if id != spa::param::ParamType::Format.as_raw() {
                     return;
@@ -188,16 +289,28 @@ mod linux {
                 if f.parse(param).is_ok() {
                     log(&w1, &format!("Screen stream: {}x{} {:?}", f.size().width, f.size().height, f.format()));
                 }
+                let meta = cursor_param();
+                if let Some(meta) = meta.as_deref().and_then(spa::pod::Pod::from_bytes) {
+                    if let Err(e) = stream.update_params(&mut [meta]) {
+                        log(&w1, &format!("Can't ask for the pointer: {e}"));
+                    }
+                }
             })
             .process(move |stream, _| {
-                let Some(mut buffer) = stream.dequeue_buffer() else { return };
-                let datas = buffer.datas_mut();
-                let Some(d) = datas.first_mut() else { return };
+                let Some(mut buffer) = Buffer::next(stream) else { return };
+                if let Some(meta) = buffer.cursor() {
+                    let mut frame = shared.frame.lock().unwrap_or_else(|e| e.into_inner());
+                    if frame.pointer.update(meta) {
+                        shared.pointer_changed(&mut frame);
+                    }
+                }
+                let Some(d) = buffer.data() else { return };
                 let (size, offset, stride) =
                     (d.chunk().size() as usize, d.chunk().offset() as usize, d.chunk().stride() as usize);
                 let info = *f2.lock().unwrap_or_else(|e| e.into_inner());
                 let (width, height) = (info.size().width, info.size().height);
-                if size == 0 || width == 0 || height == 0 {
+                let stale = d.chunk().flags().contains(spa::buffer::ChunkFlags::CORRUPTED);
+                if size == 0 || stale || width == 0 || height == 0 {
                     return; // no new picture (a pointer-only update)
                 }
                 let Some(bytes) = d.data() else { return };
@@ -264,11 +377,7 @@ mod linux {
                 spa::utils::Fraction { num: 240, denom: 1 }
             ),
         );
-        let values: Vec<u8> =
-            spa::pod::serialize::PodSerializer::serialize(io::Cursor::new(Vec::new()), &spa::pod::Value::Object(obj))
-                .map_err(|_| pw::Error::CreationFailed)?
-                .0
-                .into_inner();
+        let values = pod(obj).ok_or(pw::Error::CreationFailed)?;
         let mut params = [spa::pod::Pod::from_bytes(&values).ok_or(pw::Error::CreationFailed)?];
         stream.connect(
             spa::utils::Direction::Input,
@@ -315,6 +424,7 @@ mod linux {
                 }
                 std::mem::swap(&mut pic, &mut frame.data);
                 frame.data.clone_from(&pic);
+                frame.pointer.draw(&mut pic, frame.width, frame.height);
                 (frame.width, frame.height, frame.seq)
             };
             if !announced {
@@ -534,6 +644,7 @@ mod linux {
                     shared.keyframe.store(true, Ordering::SeqCst);
                     shared.ready.notify_all();
                 }
+                Ok(Command::Pointer { shown }) => shared.show_pointer(shown),
                 Ok(Command::Quality { level }) => {
                     *shared.quality.lock().unwrap_or_else(|e| e.into_inner()) = Some(level)
                 }

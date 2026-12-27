@@ -1,5 +1,11 @@
 # Changelog
 
+## Windows and Linux (next version)
+
+- Windows and Linux: while the iPhone or iPad draws the pointer on a slow connection, the computer leaves its own out of
+  the picture, so no second pointer trails behind. Needs 0.6.13 on the iPhone or iPad. Linux with Wayland needs a
+  desktop that can send the pointer apart from the picture, as GNOME does.
+
 ## 0.6.13
 
 - iPhone and iPad: on a slow connection the pointer now follows your finger at once. The app draws it where it is
