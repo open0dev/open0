@@ -1,6 +1,6 @@
 # Changelog
 
-## Windows and Linux (next version)
+## Windows and Linux 0.2.2
 
 - Windows and Linux: while the iPhone or iPad draws the pointer on a slow connection, the computer leaves its own out of
   the picture, so no second pointer trails behind. Needs 0.6.13 on the iPhone or iPad. Linux with Wayland needs a
