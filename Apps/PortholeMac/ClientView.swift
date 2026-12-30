@@ -149,6 +149,10 @@ struct AddMacSheet: View {
     @State private var status: String?
     @State private var busy = false
     @StateObject private var finder = MacFinder()
+    /// Starts with the Linux steps showing, for `SampleScreens`.
+    private let showLinux: Bool
+
+    init(showLinux: Bool = false) { self.showLinux = showLinux }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -178,6 +182,7 @@ struct AddMacSheet: View {
                 .textFieldStyle(.roundedBorder).onSubmit(add)
             Text("On your tailnet: type the other computer's name. Otherwise, choose Add a Device on that computer, then Copy Link, and paste it here.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            LinuxSetup(expanded: showLinux).font(.callout)
             if let status { Text(status).foregroundStyle(busy ? Color.secondary : .orange).fixedSize(horizontal: false, vertical: true) }
             HStack {
                 Spacer()
