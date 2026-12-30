@@ -22572,46 +22572,6 @@
         }
       }
     },
-    "Open a new terminal there and run:": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Öffne dort ein neues Terminal und führe Folgendes aus:"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Abre allí un terminal nuevo y ejecuta:"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Ouvrez-y un nouveau terminal et exécutez :"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Apri lì un nuovo terminale ed esegui:"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "そのコンピュータで新しいターミナルを開き、次を実行します:"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "needs_review",
-            "value": "Abra um novo terminal nele e execute:"
-          }
-        }
-      }
-    },
     "Open a terminal on %@": {
       "localizations": {
         "de": {
@@ -38626,6 +38586,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quando um dispositivo conecta, desconecta, emparelha, é removido ou recusado. Eles permanecem neste Mac."
+          }
+        }
+      }
+    },
+    "When it finishes, run:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Führe danach Folgendes aus:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cuando termine, ejecuta:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Une fois terminé, exécutez :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Al termine, esegui:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "完了したら、次を実行します:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quando terminar, execute:"
           }
         }
       }

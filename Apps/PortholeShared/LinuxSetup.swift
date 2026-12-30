@@ -9,7 +9,8 @@ import SwiftUI
 
 struct LinuxSetup: View {
     static let install = "curl -fsSL https://open0.dev/install.sh | sh"
-    static let pair = "open0 pair"
+    // The full path: the terminal that ran the installer doesn't have ~/.local/bin on its PATH yet.
+    static let pair = "~/.local/bin/open0 pair"
 
     @State private var expanded: Bool
     #if os(macOS)
@@ -24,7 +25,7 @@ struct LinuxSetup: View {
                 step(1, "In a terminal on the Linux computer, install Open0:") {
                     command(Self.install) { sendButton }
                 }
-                step(2, "Open a new terminal there and run:") {
+                step(2, "When it finishes, run:") {
                     command(Self.pair) { EmptyView() }
                 }
                 #if os(macOS)
