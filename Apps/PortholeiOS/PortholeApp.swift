@@ -234,6 +234,7 @@ struct HomeView: View {
                     _ = try? await hosts.add(invite)
                 }
                 if UserDefaults.standard.string(forKey: "settings") != nil { showPrivacy = true }
+                if UserDefaults.standard.string(forKey: "add") != nil { showAdd = true }
                 #endif
                 await FeatureFlags.refresh(platform: "ios")
                 await Usage.countToday(platform: "ios", device: UIDevice.current.userInterfaceIdiom == .pad ? "tablet" : "phone")
@@ -953,7 +954,17 @@ struct AddMacView: View {
                 .padding(.top, 6)
             }
             .font(.footnote)
+            LinuxSetup(expanded: Self.startLinux).font(.footnote)
         }
+    }
+
+    /// `-add linux` in Debug builds opens this screen with the Linux steps showing, for screenshots.
+    private static var startLinux: Bool {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "add") == "linux"
+        #else
+        return false
+        #endif
     }
 
     // Tailscale: type the Mac's name.

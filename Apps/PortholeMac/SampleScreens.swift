@@ -28,6 +28,7 @@ enum SampleScreens {
             ("panel", AnyView(MenuPanel().environmentObject(HostModel(sample: .sample())).environmentObject(clipboard).environmentObject(hosts)), CGSize(width: 340, height: 0)),
             ("panel-in-use", AnyView(MenuPanel().environmentObject(HostModel(sample: .sample(inUse: true))).environmentObject(clipboard).environmentObject(hosts)), CGSize(width: 340, height: 0)),
             ("macs", AnyView(MacsView().environmentObject(hosts)), CGSize(width: 560, height: 380)),
+            ("add-linux", AnyView(AddMacSheet(showLinux: true).environmentObject(hosts)), CGSize(width: 420, height: 0)),
             ("help", AnyView(HelpSomeoneView()), CGSize(width: 440, height: 420)),
         ]
         for (i, (name, view, size)) in screens.enumerated() {
