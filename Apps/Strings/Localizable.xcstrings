@@ -10874,6 +10874,46 @@
         }
       }
     },
+    "Copy the link it shows and paste it above. Then allow this device in that terminal.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Kopiere den angezeigten Link und setze ihn oben ein. Erlaube dann dieses Gerät in jenem Terminal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copia el enlace que muestra y pégalo arriba. Después, permite este dispositivo en ese terminal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copiez le lien affiché et collez-le ci-dessus. Autorisez ensuite cet appareil dans ce terminal."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copia il link mostrato e incollalo qui sopra. Poi consenti questo dispositivo in quel terminale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "表示されたリンクをコピーして上に貼り付けます。次に、そのターミナルでこのデバイスを許可します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Copie o link exibido e cole-o acima. Depois, permita este dispositivo nesse terminal."
+          }
+        }
+      }
+    },
     "Copy, paste and exchange files": {
       "localizations": {
         "de": {
@@ -16246,6 +16286,46 @@
         }
       }
     },
+    "In a terminal on the Linux computer, install Open0:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Installiere Open0 in einem Terminal auf dem Linux-Computer:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "En un terminal del ordenador Linux, instala Open0:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Dans un terminal sur l'ordinateur Linux, installez Open0 :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "In un terminale sul computer Linux, installa Open0:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "LinuxコンピュータのターミナルでOpen0をインストールします:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Em um terminal no computador Linux, instale o Open0:"
+          }
+        }
+      }
+    },
     "In use": {
       "localizations": {
         "de": {
@@ -19328,6 +19408,46 @@
           "stringUnit": {
             "state": "needs_review",
             "value": "Requer o Open0 Premium."
+          }
+        }
+      }
+    },
+    "Needs Ubuntu 22.04 or later, or a similar system, on a 64-bit Intel or AMD computer. Don't use sudo.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Erfordert Ubuntu 22.04 oder neuer oder ein ähnliches System auf einem 64-Bit-Computer mit Intel oder AMD. Verwende kein sudo."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Requiere Ubuntu 22.04 o posterior, o un sistema similar, en un ordenador Intel o AMD de 64 bits. No uses sudo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Nécessite Ubuntu 22.04 ou version ultérieure, ou un système similaire, sur un ordinateur Intel ou AMD 64 bits. N'utilisez pas sudo."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Richiede Ubuntu 22.04 o successivo, o un sistema simile, su un computer Intel o AMD a 64 bit. Non usare sudo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "64ビットのIntelまたはAMDコンピュータで動作するUbuntu 22.04以降、または同等のシステムが必要です。sudoは使わないでください。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Requer o Ubuntu 22.04 ou posterior, ou um sistema semelhante, em um computador Intel ou AMD de 64 bits. Não use sudo."
           }
         }
       }
@@ -28858,6 +28978,46 @@
         }
       }
     },
+    "Scan the code it shows, or paste its link. Then allow this device in that terminal.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Scanne den angezeigten Code oder setze den Link ein. Erlaube dann dieses Gerät in jenem Terminal."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Escanea el código que muestra o pega su enlace. Después, permite este dispositivo en ese terminal."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Scannez le code affiché ou collez son lien. Autorisez ensuite cet appareil dans ce terminal."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Scansiona il codice mostrato o incolla il link. Poi consenti questo dispositivo in quel terminale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "表示されたコードをスキャンするか、リンクを貼り付けます。次に、そのターミナルでこのデバイスを許可します。"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Escaneie o código exibido ou cole o link. Depois, permita este dispositivo nesse terminal."
+          }
+        }
+      }
+    },
     "Scan the code on your computer": {
       "localizations": {
         "de": {
@@ -30098,6 +30258,46 @@
         }
       }
     },
+    "Setting up a Linux computer?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Einen Linux-Computer einrichten?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "¿Quieres configurar un ordenador Linux?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Configurer un ordinateur Linux ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Vuoi configurare un computer Linux?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Linuxコンピュータを設定しますか?"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Configurar um computador Linux?"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "de": {
@@ -30134,6 +30334,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ajustes"
+          }
+        }
+      }
+    },
+    "Share Command": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Befehl teilen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Compartir comando"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Partager la commande"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Condividi comando"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "コマンドを共有"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Compartilhar Comando"
           }
         }
       }
@@ -38346,6 +38586,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quando um dispositivo conecta, desconecta, emparelha, é removido ou recusado. Eles permanecem neste Mac."
+          }
+        }
+      }
+    },
+    "When it finishes, run:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Führe danach Folgendes aus:"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Cuando termine, ejecuta:"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Une fois terminé, exécutez :"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Al termine, esegui:"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "完了したら、次を実行します:"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "needs_review",
+            "value": "Quando terminar, execute:"
           }
         }
       }
