@@ -175,6 +175,17 @@ linux_main() {
       say "Screen sharing on Wayland needs Ubuntu 24.04 or a similar newer system. Here it works when you"
       say "sign in with an X11 session (\"Ubuntu on Xorg\"); the terminal works either way." ;;
   esac
+
+  # Last, so it isn't scrolled away. The full path when this terminal can't find open0 yet.
+  if [ "${OPEN0_AUTO_UPDATE:-}" != 1 ]; then
+    bin=${OPEN0_BIN:-"$HOME/.local/bin"}
+    case ":$PATH:" in
+      *":$bin:"*) pair='open0 pair' ;;
+      *) pair="$bin/open0 pair" ;;
+    esac
+    say
+    say "To add your iPhone, iPad or Mac, run:  $pair"
+  fi
 }
 
 case "$(uname -s)" in
