@@ -241,20 +241,26 @@ type Log = Arc<dyn Fn(&str) + Send + Sync>;
 struct AfterUnlock {
     inner: Arc<Mutex<Option<Box<dyn Video>>>>,
     stopped: Arc<std::sync::atomic::AtomicBool>,
+    /// The client asked for no pointer, perhaps while there was no picture yet.
+    hide_pointer: Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl AfterUnlock {
     fn start(helpers: Arc<wayland::Helpers>, env: SessionEnv, out: VideoOut, log: Log) -> AfterUnlock {
         use std::sync::atomic::Ordering;
-        let me = AfterUnlock { inner: Arc::default(), stopped: Arc::default() };
-        let (inner, stopped) = (me.inner.clone(), me.stopped.clone());
+        let me = AfterUnlock { inner: Arc::default(), stopped: Arc::default(), hide_pointer: Arc::default() };
+        let (inner, stopped, hide) = (me.inner.clone(), me.stopped.clone(), me.hide_pointer.clone());
         std::thread::spawn(move || {
             while !stopped.load(Ordering::SeqCst) && lock::locked() == Some(true) {
                 std::thread::sleep(Duration::from_secs(1));
             }
             let mut slot = inner.lock().unwrap_or_else(|e| e.into_inner());
             if !stopped.load(Ordering::SeqCst) {
-                *slot = Some(helpers.start(&env, out, log));
+                let video = helpers.start(&env, out, log);
+                if hide.load(Ordering::SeqCst) {
+                    video.set_pointer(false);
+                }
+                *slot = Some(video);
             }
         });
         me
@@ -270,6 +276,14 @@ impl Video for AfterUnlock {
     fn set_quality(&self, level: open0_proto::QualityLevel) {
         if let Some(v) = &*self.inner.lock().unwrap_or_else(|e| e.into_inner()) {
             v.set_quality(level);
+        }
+    }
+    fn set_pointer(&self, shown: bool) {
+        // Under the lock, so the thread above either sees this or has a picture to tell.
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        self.hide_pointer.store(!shown, std::sync::atomic::Ordering::SeqCst);
+        if let Some(v) = &*inner {
+            v.set_pointer(shown);
         }
     }
     fn stop(&self) {

@@ -23,6 +23,19 @@ struct FakeDesktop {
     /// The lock screen, on a fake that has one; its password is "pw".
     lock: Mutex<Option<bool>>,
     starts: std::sync::atomic::AtomicUsize,
+    /// What each picture was told about the pointer, with the number of the start it belongs to.
+    pointer: Arc<Mutex<Vec<(usize, bool)>>>,
+}
+
+struct FakeVideo(usize, Arc<Mutex<Vec<(usize, bool)>>>);
+
+impl Video for FakeVideo {
+    fn request_keyframe(&self) {}
+    fn set_quality(&self, _: QualityLevel) {}
+    fn set_pointer(&self, shown: bool) {
+        self.1.lock().unwrap().push((self.0, shown));
+    }
+    fn stop(&self) {}
 }
 
 impl Desktop for FakeDesktop {
@@ -55,7 +68,7 @@ impl Desktop for FakeDesktop {
         self.inputs.lock().unwrap().push(event.clone());
     }
     fn start_video(&self, out: VideoOut) -> Box<dyn Video> {
-        self.starts.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let start = self.starts.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
         let format = video::VideoFormat {
             codec: video::VideoCodec::H264,
             width: 1920,
@@ -63,7 +76,7 @@ impl Desktop for FakeDesktop {
             parameter_sets: vec![vec![0x67], vec![0x68]],
         };
         out(MessageType::VideoFormat, format.encoded());
-        Box::new(NoVideo)
+        Box::new(FakeVideo(start, self.pointer.clone()))
     }
 }
 
@@ -260,6 +273,7 @@ fn trusted_device_pairs_connects_and_controls() {
     assert_eq!(ok.via, ConnectionMode::Tailcat);
     assert_eq!(ok.auto_revoke_days, Some(30));
     assert_eq!(ok.accepts_quality, Some(true));
+    assert_eq!(ok.accepts_pointer, Some(true));
     assert_eq!(ok.hosts_terminal, Some(false));
     assert_eq!(ok.displays.len(), 1);
     assert_eq!(ok.device.as_ref().unwrap().kind, "pc");
@@ -273,6 +287,11 @@ fn trusted_device_pairs_connects_and_controls() {
     c.next().unwrap();
     assert_eq!(r.desktop.inputs.lock().unwrap()[0], InputEvent::Key { hid_usage: 4, down: true });
     assert_eq!(r.host.snapshot().session.unwrap().device_name, "Ann's iPhone");
+    c.tx.send(MessageType::Pointer, br#"{"shown":false}"#).unwrap();
+    c.tx.send(MessageType::Pointer, br#"{"shown":true}"#).unwrap();
+    c.tx.send(MessageType::Ping, br#"{"t":7}"#).unwrap();
+    c.next().unwrap();
+    assert_eq!(*r.desktop.pointer.lock().unwrap(), [(1, false), (1, true)]);
 
     c.stream.close();
     wait_until("session end", || r.host.snapshot().session.is_none());
@@ -541,7 +560,7 @@ fn a_server_offers_a_terminal_and_refuses_the_screen() {
     let (mut c, ok) = connect_as(&r, &p, None, Some(SessionKind::Terminal), false).unwrap();
     assert_eq!(ok.kind, Some(SessionKind::Terminal));
     assert_eq!(ok.hosts_terminal, Some(true));
-    assert!(ok.displays.is_empty() && ok.accepts_quality.is_none());
+    assert!(ok.displays.is_empty() && ok.accepts_quality.is_none() && ok.accepts_pointer.is_none());
     let key = terminal_key(&p.response.device_id);
     // The size the client asked for, clamped.
     wait_until("attach", || logged(&terminals).contains(&format!("attach {key} 500x40")));
@@ -739,6 +758,7 @@ fn a_saved_password_unlocks_once_per_session() {
     c.tx.send_json(MessageType::UnlockKey, &other).unwrap();
 
     let starts = r.desktop.starts.load(std::sync::atomic::Ordering::SeqCst);
+    c.tx.send_json(MessageType::Pointer, &PointerRequest { shown: false }).unwrap();
     let sealed = seal("pw", &key, &state.nonce, &ok.host_id).unwrap();
     c.tx.send_json(MessageType::Unlock, &UnlockRequest { id: key.id.clone(), sealed: sealed.clone() }).unwrap();
     let result: UnlockResult = next_of(&mut c, &[MessageType::UnlockResult, MessageType::UnlockReady]).json().unwrap();
@@ -755,6 +775,8 @@ fn a_saved_password_unlocks_once_per_session() {
         r.desktop.starts.load(std::sync::atomic::Ordering::SeqCst) > starts,
         "the picture restarts after unlocking"
     );
+    let told = r.desktop.pointer.lock().unwrap().clone();
+    assert_eq!(told, [(starts, false), (starts + 1, false)], "and still leaves the pointer out");
 
     // A key is the device's own, and goes with it.
     *r.desktop.lock.lock().unwrap() = Some(true);

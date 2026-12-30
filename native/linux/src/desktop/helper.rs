@@ -31,6 +31,7 @@ pub enum Command {
     Input { event: InputEvent, command_as_control: bool },
     Keyframe,
     Quality { level: QualityLevel },
+    Pointer { shown: bool },
 }
 
 pub fn write_frame(w: &mut impl Write, kind: u8, payload: &[u8]) -> io::Result<()> {
@@ -78,6 +79,8 @@ mod tests {
         let c = Command::Input { event: InputEvent::PointerMove { x: 0.5, y: 0.5 }, command_as_control: true };
         let line = serde_json::to_string(&c).unwrap();
         assert_eq!(serde_json::from_str::<Command>(&line).unwrap(), c);
+        let p = Command::Pointer { shown: false };
+        assert_eq!(serde_json::from_str::<Command>(&serde_json::to_string(&p).unwrap()).unwrap(), p);
         let q = serde_json::to_string(&Command::Quality { level: QualityLevel::Low }).unwrap();
         assert!(matches!(serde_json::from_str::<Command>(&q).unwrap(), Command::Quality { level: QualityLevel::Low }));
     }

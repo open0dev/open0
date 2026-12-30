@@ -161,6 +161,8 @@ pub fn terminal_key(device_id: &str) -> String {
 pub trait Video: Send {
     fn request_keyframe(&self);
     fn set_quality(&self, level: QualityLevel);
+    /// Whether the picture shows the pointer. It does until told otherwise.
+    fn set_pointer(&self, shown: bool);
     fn stop(&self);
 }
 
@@ -170,6 +172,7 @@ pub struct NoVideo;
 impl Video for NoVideo {
     fn request_keyframe(&self) {}
     fn set_quality(&self, _: QualityLevel) {}
+    fn set_pointer(&self, _: bool) {}
     fn stop(&self) {}
 }
 
@@ -1176,6 +1179,7 @@ impl Inner {
                 device: Some(self.device.clone()),
                 host_key: host_proof.is_some().then(|| host_proof::public_key(&key).to_vec()),
                 accepts_unlock: unlock.is_some().then_some(true),
+                accepts_pointer: (kind == SessionKind::Screen).then_some(true),
                 host_proof,
             },
         )?;
@@ -1341,12 +1345,14 @@ impl Inner {
             });
         }
         let mut unlock_used = false;
+        let mut pointer_shown = true;
         let result = (|| -> io::Result<()> {
             while let Some(frame) = rx.next_frame()? {
                 heard();
                 if unlocked.swap(false, Ordering::SeqCst) {
                     video.stop();
                     video = desktop.start_video(out.clone());
+                    video.set_pointer(pointer_shown);
                 }
                 match frame.kind {
                     MessageType::Ping if frame.payload.len() <= MAX_PING => {
@@ -1356,6 +1362,12 @@ impl Inner {
                     MessageType::Quality => {
                         if let Ok(q) = frame.json::<QualityRequest>() {
                             video.set_quality(q.level);
+                        }
+                    }
+                    MessageType::Pointer => {
+                        if let Ok(p) = frame.json::<PointerRequest>() {
+                            pointer_shown = p.shown;
+                            video.set_pointer(p.shown);
                         }
                     }
                     MessageType::Input => {

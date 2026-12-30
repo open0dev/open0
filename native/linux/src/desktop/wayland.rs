@@ -157,6 +157,9 @@ impl Video for HelperVideo {
     fn set_quality(&self, level: QualityLevel) {
         self.send(Command::Quality { level });
     }
+    fn set_pointer(&self, shown: bool) {
+        self.send(Command::Pointer { shown });
+    }
     fn stop(&self) {
         // Dropping the last hold kills the helper, which ends the portal session.
         self.running.lock().unwrap_or_else(|e| e.into_inner()).take();

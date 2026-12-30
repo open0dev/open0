@@ -270,7 +270,8 @@ or client change. About 9.5 weeks to GNOME, KDE, wlroots and X11 with hardware e
   map, remapping a spare key code for characters it lacks.
 - **Wayland (GNOME, KDE, others with xdg-desktop-portal):** `open0d` starts `open0-wayland` (a
   separate program, since it links PipeWire) for each screen session. It opens one RemoteDesktop
-  portal session with a monitor ScreenCast source (pointer embedded), asks to keep the choice
+  portal session with a monitor ScreenCast source (the pointer as metadata, which it draws in or leaves out; embedded
+  where that isn't offered), asks to keep the choice
   (`persist_mode = 2`; the restore token is kept in `~/.config/open0/portal-token`, 0600), reads the
   PipeWire stream in shared memory (BGRx/BGRA/RGBx/RGBA), encodes with the same OpenH264 path, and
   sends input with the portal's `Notify*` calls (text as keysyms). `open0 allow-screen` asks once at
@@ -312,7 +313,8 @@ as people log in and out, while `open0d` runs from boot. So the screen lives in 
 | X11 (XFCE, MATE, Cinnamon, older LTS) | XShm + XDamage, cursor from XFixes (`x11rb`) | XTest | No dialog | Works |
 
 - One portal session for capture and input: one dialog, one token, pointer coordinates on the stream.
-  `cursor_mode` embedded where offered, else metadata drawn in by `pixels.rs`.
+  `cursor_mode` metadata where offered, drawn in by `pixels.rs`, so the pointer can be left out while the
+  device draws its own (`pointer` in PROTOCOL.md); else embedded.
 - GNOME 50 removed the X11 session, so Wayland is the release gate; X11 is the first backend in code
   only because it has no consent step and runs under Xvfb in CI.
 - Keys: a HID usage → evdev table in `open0-proto` next to the scan code table; Command → Ctrl as on
