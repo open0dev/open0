@@ -4,8 +4,8 @@
 
 # Open0
 
-**Your Macs' screens and terminals, on your iPhone, iPad and other Macs.**<br>
-Over Tailscale, or the built-in Tailcat. No VNC, no port forwarding, nothing exposed to the internet.
+**Your computer's screen, terminal and calls, on your iPhone, iPad and Mac.**<br>
+Reach a Mac, a Windows PC or a Linux computer, over Tailscale (Mac) or the built-in Tailcat. No VNC, no port forwarding, nothing exposed to the internet.
 
 [![License](https://img.shields.io/github/license/open0dev/open0?color=006B47)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/open0dev/open0?include_prereleases&color=006B47)](https://github.com/open0dev/open0/releases)
@@ -23,7 +23,7 @@ Over Tailscale, or the built-in Tailcat. No VNC, no port forwarding, nothing exp
 ![Tailscale](https://img.shields.io/badge/works%20with-Tailscale-242424?logo=tailscale)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-006B47)](CONTRIBUTING.md)
 
-[**Website**](https://open0.dev/) · [**Download for Mac**](https://github.com/open0dev/open0/releases) · [**iPhone and iPad**](https://apps.apple.com/app/id6841967633) · [**How to use it**](#use-it) · [**Security**](SECURITY.md) · [**Support**](mailto:support@open0.dev)
+[**Website**](https://open0.dev/) · [**Download for Mac, Windows or Linux**](https://open0.dev/#get) · [**iPhone and iPad**](https://apps.apple.com/app/id6841967633) · [**How to use it**](#use-it) · [**Security**](SECURITY.md) · [**Support**](mailto:support@open0.dev)
 
 <sub>Mac App Store: coming soon.</sub>
 
@@ -45,7 +45,9 @@ Over Tailscale, or the built-in Tailcat. No VNC, no port forwarding, nothing exp
 
 - **Screen:** HEVC video with touch, trackpad, keyboard and Pencil. Quality can be changed while connected.
 - **Nano mode:** half fold an iPhone Duo and it works like a tiny laptop, with your Mac above and a keyboard and trackpad below.
-- **Terminal:** a real shell on your Mac that survives a dropped connection. Off until you allow it.
+- **Video calls:** talk with the person at the Mac, with video or voice only, without leaving the session. Calls are free.
+- **Windows and Linux too:** see and control a Windows PC, or a Linux computer's screen and terminal. Clipboard, files, sound and calls work with a Mac only for now.
+- **Terminal:** a real shell on a Mac or a Linux computer that survives a dropped connection. Off until you allow it.
 - **Clipboard, files, sound and displays:** copy and paste both ways, exchange files, hear the Mac, switch displays or fit the Mac to your screen.
 - **Siri, Shortcuts, Spotlight, widgets and Control Center** open a Mac, and open sessions show on the Lock Screen.
 - **Demo Mac:** try it all without a Mac or a connection.
